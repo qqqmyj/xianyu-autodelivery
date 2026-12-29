@@ -27,6 +27,7 @@ type replySessionRoleStore interface {
 // 本地查询失败、商品缺失、缺少身份或查询期间账号切换均禁止自动回复，聊天消息仍正常观察和保存。
 func (d *messageDispatcher) canAutoReply(ctx context.Context, message ChatMessage) bool {
 	if strings.TrimSpace(message.ItemID) == "" {
+		d.logger.Info("消息缺少商品标识，跳过自动回复（测试请从商品页点我想要发起会话）", "chat_id", message.ChatID)
 		return false
 	}
 	// handler 是已经完成消息落库的业务处理器；缺少角色仓储时采用拒绝回复的保守语义。
@@ -34,11 +35,13 @@ func (d *messageDispatcher) canAutoReply(ctx context.Context, message ChatMessag
 	// roleStore、supported 保存会话角色仓储及能力标识。
 	roleStore, supported := handler.(replySessionRoleStore)
 	if !supported {
+		d.logger.Warn("当前账号处理器不支持会话角色核验，跳过自动回复", "chat_id", message.ChatID)
 		return false
 	}
 	// selfID 是凭证快照中的非敏感平台用户标识。
 	selfID := protocol.TransCookies(d.currentCookie())["unb"]
 	if strings.TrimSpace(selfID) == "" {
+		d.logger.Warn("账号凭证缺少平台用户标识，跳过自动回复", "chat_id", message.ChatID)
 		return false
 	}
 	// session、roleErr 是与当前商品绑定的本地角色结论及查询错误。

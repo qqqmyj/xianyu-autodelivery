@@ -34,11 +34,11 @@ interface AccountAISnapshot {
 /** errorMessage 把未知异常转换成可展示的中文提示。 */
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err || '请求失败'));
 
-/** isReplyLog 过滤出与自动回复/AI 决策直接相关的运行日志。 */
+/** isReplyLog 保留引擎与 WebSocket 的运行日志，避免遗漏「跳过自动回复」等门禁日志。 */
 const isReplyLog = (row: RuntimeLogRow): boolean => {
+  if (row.source === 'engine' || row.source === 'ws') return true;
   const text = `${row.message || ''} ${row.error || ''}`;
-  if (row.source === 'engine' && /回复|AI|拦截|人工|关键词|规则/.test(text)) return true;
-  return /自动回复|AI 回复|防复读机|人工介入|AI 已启用/.test(text);
+  return /自动回复|AI 回复|防复读机|人工介入|AI 已启用|跳过自动回复|商品不在当前账号/.test(text);
 };
 
 /** explainLog 把日志转成用户能直接看懂的中文原因。 */
@@ -49,6 +49,11 @@ const explainLog = (text: string): string => {
   if (text.includes('人工介入暂停窗口')) return '原因：会话处于人工接管窗口，自动回复暂停';
   if (text.includes('回复生成期间收到买家新消息')) return '原因：买家连续发消息，前一条生成被取消并合并到下一条';
   if (text.includes('自动回复未命中任何规则')) return '原因：没命中关键词，且 AI 未生成回复';
+  if (text.includes('消息缺少商品标识')) return '原因：这条会话没有商品 ID（多半是直接从聊天列表发的），软件只回复从商品页发起的咨询';
+  if (text.includes('商品不在当前账号本地商品清单')) return '原因：买家咨询的商品没同步到本软件，请到「商品管理 → 同步商品」后再测';
+  if (text.includes('未通过自动回复资格核验')) return '原因：会话商品归属或身份核验未通过，详见相邻几条日志';
+  if (text.includes('处理聊天消息失败')) return '原因：买家消息落库失败，自动回复不会执行';
+  if (text.includes('处理自动回复失败')) return '原因：自动回复执行出错，请查看紧跟其后的错误详情';
   if (text.includes('自动回复已发送')) return '结果：自动回复已成功发出';
   if (text.includes('AI 端点不支持图片')) return '提示：服务商不支持图片识别，已自动改为纯文字';
   return '';
@@ -77,7 +82,7 @@ export const AIDiagnosticModal: React.FC<AIDiagnosticModalProps> = ({ onClose, o
         getAccountDetails(),
         getAllAISettings(),
         runContractRequest(signal => contractClient.GET('/api/v1/logs/runtime', {
-          params: { query: { limit: 200, source: 'engine' } },
+          params: { query: { limit: 300 } },
           signal,
         })) as unknown as { entries?: RuntimeLogRow[] },
       ]);
@@ -100,7 +105,7 @@ export const AIDiagnosticModal: React.FC<AIDiagnosticModalProps> = ({ onClose, o
         };
       }));
       const entries = Array.isArray(logPage?.entries) ? logPage.entries : [];
-      setLogs(entries.filter(isReplyLog).slice(-25).reverse());
+      setLogs(entries.filter(isReplyLog).slice(-30).reverse());
     } catch (err) {
       setFeedback({ ok: false, text: `读取诊断信息失败：${errorMessage(err)}` });
     } finally {
@@ -169,13 +174,19 @@ export const AIDiagnosticModal: React.FC<AIDiagnosticModalProps> = ({ onClose, o
     if (needsFullService && !anyFullService) {
       return '账号 AI 仍是「仅砍价」或未开启：「你是 / 你好 / 在吗」这类普通消息不触发 AI，请点「全部账号开启全场景」。';
     }
+    const noItem = logs.find(row => (row.message || '').includes('消息缺少商品标识'));
+    if (noItem) return '买家会话没有商品 ID：软件只自动回复从商品详情页点「我想要」发起的咨询，直接从聊天列表发消息不会触发。';
+    const notOwned = logs.find(row => (row.message || '').includes('商品不在当前账号本地商品清单'));
+    if (notOwned) return '买家咨询的商品不在本地商品库：请先到「商品管理 → 同步商品」，同步后再让买家重新发起咨询。';
+    const notEligible = logs.find(row => (row.message || '').includes('未通过自动回复资格核验'));
+    if (notEligible) return '会话未通过自动回复资格核验，请看下方最近日志里的具体原因（商品归属 / 账号身份）。';
     if (logs.some(row => (row.message || '').includes('防复读机拦截跳过'))) {
       return '近期已发过完全相同的回复，被防复读机拦截；现在窗口已缩到 3 分钟且只比对最近一条。';
     }
     if (logs.some(row => (row.message || '').includes('自动回复已发送'))) {
       return '最近已有自动回复成功发出；买家连发消息会合并等待约 1 秒后统一回复。';
     }
-    return '暂未看到回复决策日志：请让买家发一条新消息，再点右上角刷新。';
+    return `当前显示最近 ${logs.length} 条引擎/连接日志，但没有看到回复决策记录：请用小号从商品详情页点「我想要」发一条新消息，再点右上角刷新。`;
   })();
 
   return createPortal(
@@ -200,6 +211,10 @@ export const AIDiagnosticModal: React.FC<AIDiagnosticModalProps> = ({ onClose, o
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 break-words font-medium">{conclusion}</span>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-line/70 bg-surface-subtle px-3 py-2.5 text-xs leading-relaxed text-muted">
+            <span className="font-bold text-ink">小号测试正确方式：</span>先在「商品管理 → 同步商品」把在卖的商品同步进来，再让小号从<span className="font-semibold text-ink">商品详情页点「我想要」</span>发起聊天提问；直接从聊天列表点开会话发文字不会带商品 ID，软件按设计不自动回复。
           </div>
 
           <div className="rounded-xl border border-line/70 bg-surface-subtle px-3 py-2.5 text-xs space-y-1.5">
@@ -258,8 +273,8 @@ export const AIDiagnosticModal: React.FC<AIDiagnosticModalProps> = ({ onClose, o
           )}
 
           <div className="space-y-1.5">
-            <div className="text-xs font-bold text-ink">最近回复决策日志</div>
-            {logs.length === 0 ? <div className="text-xs text-muted">暂无相关日志，让买家发一条消息后再刷新。</div> : logs.map((row, index) => {
+            <div className="text-xs font-bold text-ink">最近引擎与连接日志（{logs.length} 条）</div>
+            {logs.length === 0 ? <div className="text-xs text-muted">暂无引擎日志，让买家发一条消息后再刷新。</div> : logs.map((row, index) => {
               const text = `${row.message || ''}${row.error ? `｜${row.error}` : ''}`;
               const hint = explainLog(text);
               return (

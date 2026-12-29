@@ -390,6 +390,7 @@ func (d *messageDispatcher) fireDebounced(chatID string, deadline time.Time) {
 	ctx = logging.With(ctx, slog.String("account", d.cookieID), slog.String("chat_id", lastMessage.ChatID), slog.String("item_id", lastMessage.ItemID))
 	if !d.canAutoReply(ctx, lastMessage) {
 		// 不允许自动回复的会话（商品不属于本账号、缺少身份等）不会有回复轮次消费等待消息，必须主动丢弃以免滞留。
+		d.logger.Info("会话未通过自动回复资格核验，本次买家消息不回复", "chat_id", chatID, "item_id", lastMessage.ItemID)
 		d.reply.discardPending(chatID)
 		return
 	}
