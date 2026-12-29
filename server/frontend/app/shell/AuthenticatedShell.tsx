@@ -144,14 +144,29 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
 
   useEffect(() => {
     const controller = new AbortController();
+    /** nativeVersion 优先读独立 APK 注入的权威版本号，避免内核未注入构建信息时显示 dev/unknown。 */
+    const nativeVersion = (() => {
+      try {
+        const host = typeof window !== 'undefined'
+          ? window as unknown as { XianyuStatus?: { appVersion?: () => string } }
+          : undefined;
+        return String(host?.XianyuStatus?.appVersion?.() || '');
+      } catch {
+        return '';
+      }
+    })();
     getHealth({ signal: controller.signal })
-      .then((response) =>
+      .then((response) => {
+        const rawVersion = String(response.version || '');
+        const rawCommit = String(response.commit || '');
         setBuildInfo({
-          version: String(response.version || '1.0.0'),
-          commit: String(response.commit || 'oss'),
-        })
-      )
-      .catch(() => {});
+          version: nativeVersion || (!rawVersion || rawVersion === 'dev' ? '1.0.0' : rawVersion),
+          commit: !rawCommit || rawCommit === 'unknown' ? '安卓独立版' : rawCommit,
+        });
+      })
+      .catch(() => {
+        if (nativeVersion) setBuildInfo({ version: nativeVersion, commit: '安卓独立版' });
+      });
     return () => controller.abort();
   }, []);
 

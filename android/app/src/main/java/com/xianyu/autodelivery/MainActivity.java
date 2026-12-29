@@ -237,6 +237,7 @@ public class MainActivity extends Activity {
                 pageError = false;
                 hideLoading();
                 injectStats(view);
+                injectAppVersion(view);
                 WallpaperPrefs.inject(MainActivity.this, view);
                 if (pendingReloadToast) {
                     pendingReloadToast = false;
@@ -570,6 +571,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 读取 APK 的权威版本号，避免服务端未注入构建信息时显示 dev/unknown。 */
+    private String appVersionName() {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "" : info.versionName;
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** 把 APK 的权威版本号注入网页，作为前端展示运行版本的兜底来源。 */
+    private void injectAppVersion(WebView view) {
+        try {
+            String js = "try{window.__XY_APP_VERSION__=" + org.json.JSONObject.quote(appVersionName()) + ";}catch(e){}";
+            view.evaluateJavascript(js, null);
+        } catch (Exception ignored) {
+        }
+    }
+
     public class StatusBridge {
         @JavascriptInterface
         public void onBrowserNotify(String title, String body) {
@@ -589,6 +609,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isDarkTheme() {
             return ThemeUtil.isDark(MainActivity.this);
+        }
+
+        /** 供「运行版本」读取 APK 的权威版本号，避免显示 dev/unknown。 */
+        @JavascriptInterface
+        public String appVersion() {
+            return appVersionName();
         }
 
         /** 网页登录勾选「记住账号密码」后同步给原生本地服务客户端，避免后台改密后原生功能 401。 */

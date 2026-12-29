@@ -188,11 +188,11 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
         <div className="mt-4 space-y-3">
           <WallpaperSlider
             disabled={!usable}
-            hint="壁纸图片本身的显示浓度"
-            label="壁纸透明度"
+            hint="壁纸图片本身的显示浓度，越高越明显"
+            label="壁纸浓度"
             max={100}
             min={0}
-            onChange={/* opacityChange 实时调整壁纸透明度。 */ value => update({ opacity: value })}
+            onChange={/* opacityChange 实时调整壁纸浓度。 */ value => update({ opacity: value })}
             unit="%"
             value={config.opacity}
           />
@@ -218,13 +218,13 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
           />
           <WallpaperSlider
             disabled={!usable}
-            hint="卡片越透明，透出的壁纸越多；文字不清时调高"
-            label="卡片不透明度"
-            max={100}
-            min={40}
-            onChange={/* cardAlphaChange 实时调整卡片通透度。 */ value => update({ cardAlpha: value })}
+            hint="数值越大，卡片/抽屉透出的壁纸越多；文字看不清时调小"
+            label="卡片透明度"
+            max={75}
+            min={0}
+            onChange={/* cardTransparencyChange 实时调整卡片透明度（与原生 cardAlpha 反向映射）。 */ value => update({ cardAlpha: 100 - value })}
             unit="%"
-            value={config.cardAlpha}
+            value={100 - config.cardAlpha}
           />
         </div>
 

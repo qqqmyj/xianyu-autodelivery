@@ -37,10 +37,10 @@ public final class WallpaperPrefs {
     /** Config 是壁纸的全部可调参数。 */
     public static final class Config {
         public boolean enabled = true;
-        public int opacity = 70;      // 壁纸不透明度 0~100
+        public int opacity = 85;      // 壁纸浓度 0~100
         public int blur = 4;          // 模糊半径 0~20 px
-        public int dim = 20;          // 暗化遮罩 0~70 %
-        public int cardAlpha = 88;    // 卡片不透明度 40~100 %
+        public int dim = 12;          // 暗化遮罩 0~70 %
+        public int cardAlpha = 68;    // 卡片不透明度 25~100 %
         public String fit = "cover";  // cover / contain / tile
         public String scope = "both"; // both / light / dark
         public int version = 1;       // 换图递增，避免 WebView 缓存旧图
@@ -71,7 +71,14 @@ public final class WallpaperPrefs {
                 if (o.has("opacity")) c.opacity = clamp(o.optInt("opacity", c.opacity), 0, 100);
                 if (o.has("blur")) c.blur = clamp(o.optInt("blur", c.blur), 0, 20);
                 if (o.has("dim")) c.dim = clamp(o.optInt("dim", c.dim), 0, 70);
-                if (o.has("cardAlpha")) c.cardAlpha = clamp(o.optInt("cardAlpha", c.cardAlpha), 40, 100);
+                if (o.has("cardAlpha")) c.cardAlpha = clamp(o.optInt("cardAlpha", c.cardAlpha), 25, 100);
+                // 旧版默认参数（壁纸 70% + 暗化 20% + 卡片 88%）几乎不透出背景，升级时一次性放宽到通透默认值；
+                // 用户手动调过任意一项则保持原设置不变。
+                if (o.optInt("opacity", -1) == 70 && o.optInt("dim", -1) == 20 && o.optInt("cardAlpha", -1) == 88) {
+                    c.opacity = 85;
+                    c.dim = 12;
+                    c.cardAlpha = 68;
+                }
                 if (o.has("fit")) {
                     String v = o.optString("fit", "cover");
                     if ("contain".equals(v) || "tile".equals(v) || "cover".equals(v)) c.fit = v;

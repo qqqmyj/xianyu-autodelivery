@@ -10,7 +10,7 @@ export interface WallpaperConfig {
   blur: number;
   /** dim 是壁纸暗化遮罩强度（0~70），用于保证文字可读。 */
   dim: number;
-  /** cardAlpha 是卡片与页面表面的不透明度（40~100），越小越能透出壁纸。 */
+  /** cardAlpha 是卡片与页面表面的不透明度（25~100），越小越能透出壁纸。 */
   cardAlpha: number;
   /** fit 是壁纸填充方式：cover 覆盖 / contain 适应 / tile 平铺。 */
   fit: 'cover' | 'contain' | 'tile';
@@ -37,10 +37,10 @@ interface NativeWallpaperBridge {
 /** DEFAULT_WALLPAPER_CONFIG 是首次启用时的默认参数，保证文字清晰可读。 */
 export const DEFAULT_WALLPAPER_CONFIG: WallpaperConfig = {
   enabled: true,
-  opacity: 70,
+  opacity: 85,
   blur: 4,
-  dim: 20,
-  cardAlpha: 88,
+  dim: 12,
+  cardAlpha: 68,
   fit: 'cover',
   scope: 'both',
   version: 1,
@@ -61,7 +61,12 @@ export const readWallpaperConfig = (): WallpaperConfig | null => {
   try {
     const parsed: unknown = JSON.parse(bridge.getConfig?.() || '{}');
     if (!parsed || typeof parsed !== 'object') return null;
-    return { ...DEFAULT_WALLPAPER_CONFIG, ...(parsed as Partial<WallpaperConfig>) };
+    const merged = { ...DEFAULT_WALLPAPER_CONFIG, ...(parsed as Partial<WallpaperConfig>) };
+    // 兼容旧版默认参数：旧默认几乎不透出壁纸，首次读取时自动放宽到通透默认值。
+    if (merged.opacity === 70 && merged.dim === 20 && merged.cardAlpha === 88) {
+      return { ...merged, opacity: DEFAULT_WALLPAPER_CONFIG.opacity, dim: DEFAULT_WALLPAPER_CONFIG.dim, cardAlpha: DEFAULT_WALLPAPER_CONFIG.cardAlpha };
+    }
+    return merged;
   } catch {
     return null;
   }
