@@ -24,6 +24,10 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
   const [loading, setLoading] = useState(true);
   // saving 表示任务设置是否正在保存。
   const [saving, setSaving] = useState(false);
+  // saved 表示最近一次保存是否成功，用于在弹窗底部显示明确反馈。
+  const [saved, setSaved] = useState(false);
+  // savedTimer 控制成功提示的显示时长。
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // running 保存当前执行中的任务类型。
   const [running, setRunning] = useState<'' | AccountTaskType>('');
   // error 保存最近一次任务操作错误。
@@ -48,6 +52,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     setSummary(null);
     setError('');
     setSaving(false);
+    setSaved(false);
     setRunning('');
     setRetryAction(null);
     setLoading(true);
@@ -62,7 +67,20 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     return /* 当前回调处理用户交互或异步状态变化。 */ () => controller.abort();
   }, [account.id]);
 
-  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => /* 当前回调同步 React 副作用和资源生命周期。 */ () => requestController.current?.abort(), []);
+  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => /* 当前回调同步 React 副作用和资源生命周期。 */ () => {
+    requestController.current?.abort();
+    if (savedTimer.current !== null) clearTimeout(savedTimer.current);
+  }, []);
+
+  /** 更新任务设置草稿，并在用户改动后清除已保存提示。 */
+  const updateForm = useCallback<React.Dispatch<React.SetStateAction<AccountTaskSettings>>>(value => {
+    if (savedTimer.current !== null) {
+      clearTimeout(savedTimer.current);
+      savedTimer.current = null;
+    }
+    setSaved(false);
+    setForm(value);
+  }, []);
 
   /** 保存任务设置并在成功后同步账号列表。 */
   const save = useCallback(/* 当前回调封装可复用的交互处理逻辑。 */ async (): Promise<void> => {
@@ -74,6 +92,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     const controller = new AbortController();
     requestController.current = controller;
     setSaving(true);
+    setSaved(false);
     setError('');
     setRetryAction(null);
     try {
@@ -81,9 +100,13 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
       const stored = await updateAccountTaskSettings(account.id, form, { signal: controller.signal });
       if (!isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal)) return;
       setForm(stored);
+      setSaved(true);
+      if (savedTimer.current !== null) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 2400);
       onSaved(stored);
     } catch (/* saveError 表示保存错误。 */ saveError) {
       if (isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal) && !isAccountTaskAbortError(saveError)) {
+        setSaved(false);
         setError(accountTaskErrorMessage(saveError, '保存失败'));
         setRetryAction(/* 当前回调处理用户交互或异步状态变化。 */ () => save);
       }
@@ -102,6 +125,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     const controller = new AbortController();
     requestController.current = controller;
     setRunning(taskType);
+    setSaved(false);
     setError('');
     setSummary(null);
     setRetryAction(null);
@@ -130,5 +154,5 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     if (retryAction) await retryAction();
   }, [retryAction]);
 
-  return { form, loading, saving, running, summary, error, retryAvailable: retryAction !== null, setForm, save, run, retry };
+  return { form, loading, saving, saved, running, summary, error, retryAvailable: retryAction !== null, setForm: updateForm, save, run, retry };
 };

@@ -1,5 +1,6 @@
-import { CalendarClock,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
-import React from 'react';
+import { CalendarClock,CheckCircle2,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
+import React,{ useEffect,useRef } from 'react';
+import { showToast } from '../../../../shared/browser/toast';
 import { AccountDetail,AccountTaskSettings } from '../api';
 import { useAccountAutomation } from '../accountAutomationHooks';
 
@@ -20,7 +21,44 @@ const Toggle: React.FC<{/** checked 表示开关当前是否选中。 */ checked
 // AccountAutomationModal 渲染账号自动化设置弹窗。
 const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) => {
   // automationState 是账号任务 feature Hook 提供的表单和动作状态。
-  const { form, loading, saving, running, error, summary, retryAvailable, setForm, save, run, retry } = useAccountAutomation({ account, onSaved });
+  const { form, loading, saving, saved, running, error, summary, retryAvailable, setForm, save, run, retry } = useAccountAutomation({ account, onSaved });
+  // closeRef 保存最新的关闭回调，避免自动关闭定时器受父组件重渲染影响。
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // prevSaved 记录上一次保存成功状态，确保只提示一次。
+  const prevSaved = useRef(false);
+  // shownError 记录已提示过的错误内容，避免重复弹提示。
+  const shownError = useRef('');
+
+  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
+    if (saved && !prevSaved.current) {
+      prevSaved.current = true;
+      showToast('已保存账号自动任务', 'success', 1800);
+      // 让用户先看到「已保存」提示，再自动关闭弹窗返回账号页。
+      const timer = setTimeout(/* 当前回调处理用户交互或异步状态变化。 */ () => closeRef.current(), 900);
+      return /* 当前回调处理用户交互或异步状态变化。 */ () => clearTimeout(timer);
+    }
+    if (!saved) prevSaved.current = false;
+    return undefined;
+  }, [saved]);
+
+  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
+    if (error && error !== shownError.current) {
+      shownError.current = error;
+      showToast(error, 'error', 2600);
+    }
+    if (!error) shownError.current = '';
+  }, [error]);
+
+  /** 保存时立即给出按下反馈，并在文案缺失时明确告知原因。 */
+  const handleSave = (): void => {
+    if (form.auto_rate_enabled && !form.rate_content.trim()) {
+      showToast('请先填写统一好评文案再保存', 'error', 2200);
+      return;
+    }
+    showToast('正在保存…', 'info', 700);
+    void save();
+  };
 
   return (
     <div className="modal-overlay-centered">
@@ -135,16 +173,26 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               本次发现 {summary.found} 项，成功 {summary.success}，失败 {summary.failed}，跳过 {summary.skipped}。{summary.message || ''}
             </div>
           )}
-          {error && <div className="flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"><span>{error}</span>{retryAvailable && <button type="button" className="font-bold underline" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void retry()}>重试</button>}</div>}
         </div>
 
         <div className="modal-footer">
+          {saved && (
+            <div className="mb-3 flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />已保存，账号自动任务设置已生效
+            </div>
+          )}
+          {error && (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-400/50 bg-red-600 px-4 py-2.5 text-sm font-bold text-white">
+              <span>{error}</span>
+              {retryAvailable && <button type="button" className="shrink-0 underline" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void retry()}>重试</button>}
+            </div>
+          )}
           <div className="flex w-full gap-3">
             <button type="button" onClick={onClose} disabled={saving || running !== ''}
               className="flex-1 rounded-xl bg-gray-100 px-6 py-3 font-bold text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50">关闭</button>
-            <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void save()} disabled={saving || running !== '' || (form.auto_rate_enabled && !form.rate_content.trim())}
+            <button type="button" onClick={handleSave} disabled={saving || running !== ''}
               className="ios-btn-primary flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-3 font-bold disabled:opacity-50">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}保存
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? '保存中…' : '保存'}
             </button>
           </div>
         </div>

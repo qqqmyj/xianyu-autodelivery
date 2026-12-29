@@ -19,6 +19,8 @@ export type AccountAutomationState = {
   loading: boolean;
   /** 保存设置状态。 */
   saving: boolean;
+  /** 最近一次保存是否成功。 */
+  saved: boolean;
   /** 当前运行中的任务类型。 */
   running: '' | AccountTaskType;
   /** 最近一次任务统计。 */
