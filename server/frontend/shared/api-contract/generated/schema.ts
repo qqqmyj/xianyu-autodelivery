@@ -2764,6 +2764,8 @@ export interface components {
             account_id: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            auto_flower_delivery_hint?: boolean;
+            flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -2775,6 +2777,8 @@ export interface components {
             account_id?: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            auto_flower_delivery_hint?: boolean;
+            flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -3564,6 +3568,8 @@ export interface components {
             profile_error: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            auto_flower_delivery_hint?: boolean;
+            flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;

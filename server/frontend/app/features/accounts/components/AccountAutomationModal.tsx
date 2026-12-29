@@ -69,10 +69,30 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <h4 className="font-black text-slate-900">自动求小红花</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">买家确认收货后，向买家发送求赠小红花卡片；同一订单只求一次。</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">发货成功后立刻提醒买家送小红花，确认收货后自动推送官方求赠卡片；同一订单各执行一次。</p>
                   </div>
                   <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
                 </div>
+                {form.auto_flower_enabled === true && (
+                  <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-800">发货后立即提醒求花</div>
+                        <p className="mt-0.5 text-[11px] leading-4 text-slate-500">发货完成时在会话中发一条求花提醒，不用等确认收货。</p>
+                      </div>
+                      <Toggle checked={form.auto_flower_delivery_hint !== false} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint !== false) }))} label="发货后立即提醒求花" />
+                    </div>
+                    {form.auto_flower_delivery_hint !== false && (
+                      <div className="mt-3">
+                        <label className="block text-xs font-extrabold text-slate-600">自定义提醒文案（留空使用默认）</label>
+                        <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
+                          placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
+                          className="mt-2 h-20 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-5 text-slate-800 placeholder:text-slate-400 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="mt-4 flex items-center justify-end gap-3">
                   <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
                     className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50">

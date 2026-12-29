@@ -244,6 +244,7 @@ func NewWithDependencies(store *db.Store, senders SenderProvider, logger *slog.L
 		executeAction:            center.executeActionWithProof,
 		hasNotifier:              func() bool { return center.dependencies.notifier != nil },
 		notifyResult:             center.notifyResult,
+		afterDelivery:            center.afterDeliveryFlowerHint,
 		orderDetailAvailable:     func() bool { return center.dependencies.fetcher != nil },
 	}
 	return center
@@ -748,4 +749,54 @@ func buildTriggerKey(task Task) string {
 		return task.TriggerType + ":" + task.UpdateKey
 	}
 	return ""
+}
+
+// defaultFlowerHintText 是发货成功后提醒买家送小红花的默认文案。
+const defaultFlowerHintText = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+
+// afterDeliveryFlowerHint 在付款发货成功后立即向买家发送一次求小红花提醒。
+// 闲鱼官方求花卡片只能在买家确认收货后推送，因此发货刚完成时先用会话提醒承接；
+// 买家确认收货后由 auto_flower 任务自动补推官方求花卡片，同一订单各只执行一次。
+func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task) error {
+	if c == nil || c.store == nil || c.senders == nil || task.AccountID == "" || task.OrderID == "" {
+		return nil
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		return fmt.Errorf("读取账号求花设置: %w", err)
+	}
+	if !settings.AutoFlowerEnabled || !settings.AutoFlowerDeliveryHint {
+		return nil
+	}
+	if task.ChatID == "" || task.BuyerID == "" {
+		return nil
+	}
+	runKey := "flower_hint:" + task.AccountID + ":" + task.OrderID
+	repository := newStoreAccountTaskRepository(c.store)
+	claimed, err := repository.ClaimRun(ctx, db.AccountTaskRun{
+		RunKey: runKey, CookieID: task.AccountID, TaskType: "auto_flower_hint", TargetID: task.OrderID,
+	}, time.Now().UTC().Unix())
+	if err != nil {
+		return fmt.Errorf("登记发货后求花提醒: %w", err)
+	}
+	if !claimed {
+		return nil
+	}
+	finish := func(status string, success, failed int, message string) error {
+		return repository.FinishRun(ctx, runKey, status, success, failed, message, 0)
+	}
+	sender, ok := c.senders.Sender(task.AccountID)
+	if !ok {
+		finishErr := finish("failed", 0, 1, "账号未在线，无法发送发货后求花提醒")
+		return errors.Join(errors.New("账号未在线，无法发送发货后求花提醒"), finishErr)
+	}
+	text := strings.TrimSpace(settings.FlowerHintText)
+	if text == "" {
+		text = defaultFlowerHintText
+	}
+	if sendErr := sender.SendText(ctx, task.ChatID, task.BuyerID, text); sendErr != nil {
+		finishErr := finish("failed", 0, 1, sendErr.Error())
+		return errors.Join(sendErr, finishErr)
+	}
+	return finish("success", 1, 0, "")
 }

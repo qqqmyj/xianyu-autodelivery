@@ -79,6 +79,10 @@ type cookieSummaryResponse struct {
 	AutoRateEnabled bool `json:"auto_rate_enabled"`
 	// AutoFlowerEnabled 表示自动求小红花计划是否启用。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
+	// AutoFlowerDeliveryHint 表示发货成功后是否立即提醒买家送小红花。
+	AutoFlowerDeliveryHint bool `json:"auto_flower_delivery_hint"`
+	// FlowerHintText 是发货成功后的自定义求花提醒文案。
+	FlowerHintText string `json:"flower_hint_text"`
 	// RateContent 是自动评价文案。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示自动擦亮计划是否启用。

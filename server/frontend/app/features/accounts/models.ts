@@ -84,6 +84,8 @@ export interface AccountDetail {
 	auto_rate_enabled?: boolean;
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
+	auto_flower_delivery_hint?: boolean;
+	flower_hint_text?: string;
 	/** 自动评价使用的文案。 */
 	rate_content?: string;
 	/** 是否启用每日擦亮。 */
@@ -110,6 +112,8 @@ export interface AccountTaskSettings {
 	auto_rate_enabled: boolean;
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
+	auto_flower_delivery_hint?: boolean;
+	flower_hint_text?: string;
 	/** 自动评价文案。 */
 	rate_content: string;
 	/** 是否启用每日擦亮。 */
@@ -278,6 +282,8 @@ export interface AccountSummaryResponse {
   auto_rate_enabled: boolean;
   /** 自动求小红花计划开关。 */
   auto_flower_enabled?: boolean;
+  auto_flower_delivery_hint?: boolean;
+  flower_hint_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
   /** 自动擦亮计划开关。 */
@@ -409,6 +415,8 @@ export interface AccountTaskSettingsResponse {
   auto_rate_enabled: boolean;
   /** 是否启用自动求小红花。 */
   auto_flower_enabled?: boolean;
+  auto_flower_delivery_hint?: boolean;
+  flower_hint_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
   /** 是否启用自动擦亮。 */

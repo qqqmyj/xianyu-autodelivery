@@ -6,7 +6,8 @@ import automationapp "xianyu-go/internal/application/automation"
 func newApplicationAccountTaskSettingsResponse(settings automationapp.AccountTaskSettings) accountTaskSettingsResponse {
 	return accountTaskSettingsResponse{
 		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
-		AutoFlowerEnabled: settings.AutoFlowerEnabled, RateContent: settings.RateContent,
+		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
+		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
 		LastRateScanAt: settings.LastRateScanAt, LastPolishDate: settings.LastPolishDate, LastPolishAt: settings.LastPolishAt,
 	}
