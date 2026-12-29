@@ -82,6 +82,14 @@ func (a *Adapter) ChatSessionRole(ctx context.Context, accountID, chatID, itemID
 	return a.chat.SessionRole(ctx, accountID, chatID, itemID)
 }
 
+// ChatSessionItemID 返回同一会话已确认绑定的本地商品 ID；没有可靠角色结论时返回空串。
+func (a *Adapter) ChatSessionItemID(ctx context.Context, accountID, chatID string) (string, error) {
+	if a == nil || a.store == nil || a.store.Chats == nil || strings.TrimSpace(accountID) == "" || strings.TrimSpace(chatID) == "" {
+		return "", nil
+	}
+	return a.store.Chats.SessionItemID(ctx, accountID, chatID)
+}
+
 // ItemBelongsToAccount 判断商品是否仍在当前账号的有效本地商品集合中。
 // 本地归属是自动回复识别卖家角色的确定证据；查询只返回存在性，不读取或解密 Cookie、Token 等敏感字段。
 func (a *Adapter) ItemBelongsToAccount(ctx context.Context, accountID, itemID string) (bool, error) {

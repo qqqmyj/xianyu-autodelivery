@@ -15,12 +15,53 @@ type replyLocalItemOwnership interface {
 	ItemBelongsToAccount(ctx context.Context, accountID, itemID string) (bool, error)
 }
 
+// replySessionItemResolver 从本地会话恢复同会话消息缺失的商品标识。
+// 闲鱼在同一会话的后续消息提醒深链中通常不再携带 itemId，只有已经过卖家角色核验的会话才允许恢复。
+type replySessionItemResolver interface {
+	// ChatSessionItemID 返回会话已确认绑定的本地商品 ID；没有可靠绑定时返回空串。
+	ChatSessionItemID(ctx context.Context, accountID, chatID string) (string, error)
+}
+
 // replySessionRoleStore 是消息处理器读取和保存会话级买卖角色所需的最小本地能力。
 type replySessionRoleStore interface {
 	// ChatSessionRole 读取账号、会话和商品共同绑定的角色结论。
 	ChatSessionRole(ctx context.Context, accountID, chatID, itemID string) (db.ChatSession, error)
 	// SaveChatSessionRole 保存首次本地商品归属结果，商品发生变化时不得覆盖新会话状态。
 	SaveChatSessionRole(ctx context.Context, accountID, chatID, itemID, accountRole, buyerUserID, sellerUserID, roleSource string) error
+}
+
+// resolveSessionItemID 为同一会话中未携带商品 ID 的后续买家消息恢复本地会话商品。
+// 只有商品仍属于当前账号本地商品库时才恢复；恢复后的消息继续走完整的角色与商品归属门禁。
+func (d *messageDispatcher) resolveSessionItemID(ctx context.Context, chat ChatMessage) string {
+	if strings.TrimSpace(chat.ItemID) != "" || strings.TrimSpace(chat.ChatID) == "" {
+		return chat.ItemID
+	}
+	handler := d.currentHandler()
+	lookup, supported := handler.(replySessionItemResolver)
+	owner, owned := handler.(replyLocalItemOwnership)
+	if !supported || !owned {
+		return ""
+	}
+	// itemID 是本地会话已绑定的商品标识。
+	itemID, err := lookup.ChatSessionItemID(ctx, chat.AccountID, chat.ChatID)
+	if err != nil {
+		d.logger.WarnContext(ctx, "读取会话绑定商品失败，跳过商品标识恢复", "err", err, "chat_id", chat.ChatID)
+		return ""
+	}
+	itemID = strings.TrimSpace(itemID)
+	if itemID == "" {
+		return ""
+	}
+	belongs, err := owner.ItemBelongsToAccount(ctx, chat.AccountID, itemID)
+	if err != nil {
+		d.logger.WarnContext(ctx, "核验会话绑定商品归属失败", "err", err, "chat_id", chat.ChatID)
+		return ""
+	}
+	if !belongs {
+		return ""
+	}
+	d.logger.InfoContext(ctx, "同会话后续消息未带商品标识，已从本地会话恢复", "chat_id", chat.ChatID, "item_id", itemID)
+	return itemID
 }
 
 // canAutoReply 核验 message 的会话商品是否仍属于当前账号的本地商品库；ctx 来自账号生命周期。

@@ -23,6 +23,21 @@ func (s *ChatStore) SessionRole(ctx context.Context, cookieID, chatID, itemID st
 	return session, err
 }
 
+// SessionItemID 返回会话已确认绑定的本地商品 ID；没有可靠的卖家角色绑定时返回空串。
+// 闲鱼在同一会话的后续消息推送中往往不再附带 itemId 深链，自动回复链据此恢复会话商品。
+func (s *ChatStore) SessionItemID(ctx context.Context, cookieID, chatID string) (string, error) {
+	// itemID 保存与角色结论一致的商品标识。
+	var itemID string
+	// err 只读取非敏感会话列，且要求角色已绑定到本地商品并确认为卖家。
+	err := s.DB.QueryRowContext(ctx, `SELECT item_id FROM chat_sessions
+		WHERE cookie_id=? AND chat_id=? AND account_role='seller'
+		AND item_id<>'' AND role_item_id=item_id`, cookieID, chatID).Scan(&itemID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return itemID, err
+}
+
 // UpdateSessionRole 持久化会话与商品绑定的买卖双方结论，不创建不存在的会话。
 func (s *ChatStore) UpdateSessionRole(ctx context.Context, cookieID, chatID, itemID, accountRole, buyerUserID, sellerUserID, roleSource string) error {
 	// result、err 保存带商品条件的角色更新结果，避免旧消息覆盖已经切换商品的会话。

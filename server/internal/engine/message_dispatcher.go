@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -232,6 +233,10 @@ func (d *messageDispatcher) handleMessageContext(ctx context.Context, decrypted 
 	// chat 用于本次流程后续判断的聊天
 	chat := extractChatMessage(decrypted, d.cookieID, d.currentCookie())
 	if chat != nil && chat.Text != "" {
+		// 同会话后续消息常不带商品深链；先从本地会话恢复已确认绑定的商品，再进入去重与自动回复门禁。
+		if strings.TrimSpace(chat.ItemID) == "" {
+			chat.ItemID = d.resolveSessionItemID(ctx, *chat)
+		}
 		chat.ObservedAt = observedAt
 		if !d.markAndCheckDedup(decrypted, chat) {
 			return

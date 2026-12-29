@@ -211,6 +211,20 @@ func (r *ReplyService) hasRecentManualOutgoing(ctx context.Context, chatID strin
 			}
 		}
 	}
+	// AI 生成的动态回复不在关键词表里；从对话历史读取本会话最近的助手回复，避免把机器人自己发的消息误判为人工介入。
+	if aiRows, err := r.store.DB.QueryContext(ctx,
+		`SELECT content FROM ai_conversations WHERE cookie_id=? AND chat_id=? AND role='assistant' ORDER BY id DESC LIMIT 20`,
+		r.cookieID, chatID); err == nil {
+		for aiRows.Next() {
+			var content string
+			if aiRows.Scan(&content) == nil {
+				if t := strings.TrimSpace(content); t != "" {
+					autoTexts[t] = true
+				}
+			}
+		}
+		aiRows.Close()
+	}
 	rows, err := r.store.DB.QueryContext(ctx,
 		`SELECT COALESCE(content,'') FROM chat_messages
 		 WHERE cookie_id=? AND chat_id=? AND direction='outgoing' AND created_at>=?
