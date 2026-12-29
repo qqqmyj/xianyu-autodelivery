@@ -113,6 +113,11 @@ func (r storeAccountTaskRepository) DueAutoFlowerOrderIDs(ctx context.Context, c
 	return r.store.AccountTasks.DueAutoFlowerOrderIDs(ctx, cookieID, limit)
 }
 
+// DueAutoFlowerOrderIDsByTrigger 按账号配置的求花时机读取本地候选订单。
+func (r storeAccountTaskRepository) DueAutoFlowerOrderIDsByTrigger(ctx context.Context, cookieID string, limit int, trigger string) ([]string, error) {
+	return r.store.AccountTasks.DueAutoFlowerOrderIDsByTrigger(ctx, cookieID, limit, trigger)
+}
+
 // DueReceiveFlowerOrderIDs 委托读取本地待收小红花候选订单。
 func (r storeAccountTaskRepository) DueReceiveFlowerOrderIDs(ctx context.Context, cookieID string, limit int, includeShipped bool) ([]string, error) {
 	return r.store.AccountTasks.DueReceiveFlowerOrderIDs(ctx, cookieID, limit, includeShipped)

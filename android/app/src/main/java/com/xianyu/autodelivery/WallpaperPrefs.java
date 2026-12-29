@@ -306,6 +306,10 @@ public final class WallpaperPrefs {
         String customSurface = ".ios-card,.ios-input,.ios-btn-secondary";
         sb.append(withPrefix("html[data-wallpaper=\"on\"] ", customSurface))
           .append("{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
+          .append("html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-container,"
+                + "html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-header,"
+                + "html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-footer"
+                + "{background-color:rgb(var(--color-white) / ").append(cardS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"] .ios-btn-secondary:hover{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}");
@@ -316,6 +320,9 @@ public final class WallpaperPrefs {
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
               .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
+              .append(off).append(".modal-overlay-centered .modal-container,")
+              .append(off).append(".modal-overlay-centered .modal-header,")
+              .append(off).append(".modal-overlay-centered .modal-footer{background-color:rgb(var(--color-white))!important;}")
               .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle))!important;}");
         } else if ("dark".equals(c.scope)) {
             String off = "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) ";
@@ -323,6 +330,9 @@ public final class WallpaperPrefs {
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
               .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
+              .append(off).append(".modal-overlay-centered .modal-container,")
+              .append(off).append(".modal-overlay-centered .modal-header,")
+              .append(off).append(".modal-overlay-centered .modal-footer{background-color:rgb(var(--color-white))!important;}")
               .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface))!important;}");
         }
         return sb.toString();

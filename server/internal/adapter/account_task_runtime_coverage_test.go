@@ -63,7 +63,7 @@ func TestAccountTaskRepositoryCRUDAndRunMapping(t *testing.T) {
 		t.Fatalf("default settings=%+v err=%v", defaultSettings, defaultErr)
 	}
 	// settings 是待持久化的账号任务设置。
-	settings := automationapp.AccountTaskSettings{CookieID: "cid", AutoRateEnabled: true, RateContent: "交易愉快", AutoPolishEnabled: true, PolishTime: "08:30", LastRateScanAt: 11, LastPolishDate: "2026-08-26", LastPolishAt: 22}
+	settings := automationapp.AccountTaskSettings{CookieID: "cid", AutoRateEnabled: true, AutoFlowerTrigger: db.AutoFlowerTriggerDelivery, RateContent: "交易愉快", AutoPolishEnabled: true, PolishTime: "08:30", LastRateScanAt: 11, LastPolishDate: "2026-08-26", LastPolishAt: 22}
 	// saveErr 保存账号任务设置写入错误。
 	saveErr := repository.SaveSettings(ctx, settings)
 	if saveErr != nil {

@@ -382,6 +382,10 @@ func openServerInfrastructure(ctx context.Context, startup serverStartupConfig, 
 	slog.SetDefault(logger)
 	// 打开数据库前先清理膨胀的诊断日志并压缩 SQLite 文件，避免长期挂机后备份与存储空间失控。
 	db.CompactSQLiteOnStartup(ctx, startup.resolvedDBURL)
+	// 运行期每 6 小时安全清理诊断记录并截断 WAL，避免挂机期间再次膨胀到数百 MB。
+	if db.SQLiteFilePath(startup.resolvedDBURL) != "" {
+		go runSQLiteStorageJanitor(ctx, startup.resolvedDBURL, logger)
+	}
 	// database 和 dialect 表示已打开数据库及其 SQL 方言；database 的关闭责任转移给返回值。
 	database, dialect, err := db.Open(ctx, startup.resolvedDBURL)
 	if err != nil {
@@ -769,4 +773,22 @@ func ensureAdminIfMissing(ctx context.Context, store *db.Store, email, password 
 		return false, err
 	}
 	return true, nil
+}
+
+// runSQLiteStorageJanitor 周期性清理可再生的诊断日志并截断 WAL，
+// 不替换数据库文件，避免长连接持有旧 inode；文件级 VACUUM 仅在启动时执行。
+func runSQLiteStorageJanitor(ctx context.Context, dbURL string, logger *slog.Logger) {
+	ticker := time.NewTicker(6 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			deleted := db.PruneSQLiteOnline(ctx, dbURL)
+			if deleted > 0 && logger != nil {
+				logger.Info("运行期数据库瘦身完成", "deleted_rows", deleted)
+			}
+		}
+	}
 }

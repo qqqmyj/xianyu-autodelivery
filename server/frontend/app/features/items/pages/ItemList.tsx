@@ -386,11 +386,11 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
   }, [itemAISettingsTarget]);
 
   return (
-    <div className="min-w-0 space-y-8 animate-fade-in">
+    <div className="min-w-0 space-y-4 sm:space-y-6 animate-fade-in">
       <PageHeader title="商品管理" description="同步与管理在售商品，支持单品上架与本地草稿管理。">
         <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[168px]">
-              <User className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <div className="relative w-full sm:w-auto sm:min-w-[168px]">
+              <User className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <select
                 id="item-sync-account"
                 aria-label="选择要同步商品的账号"
@@ -407,14 +407,14 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             <button
                 onClick={handleSync}
                 disabled={loading || !selectedAccount}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-canvas transition disabled:opacity-45"
+                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-canvas transition disabled:opacity-45"
             >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 同步商品
             </button>
             <button
               onClick={openPublishModal}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-xs"
+              className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-contrast px-3.5 py-2 text-xs font-semibold text-on-contrast hover:opacity-90 transition"
             >
               <PackagePlus className="w-3.5 h-3.5" />
               发布新商品
@@ -423,16 +423,16 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
       </PageHeader>
 
       {accounts.length > 0 && (
-        <div role="tablist" aria-label="按账号快捷切换商品" className="flex flex-wrap items-center gap-2">
+        <div role="tablist" aria-label="按账号快捷切换商品" className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
           <button
             type="button"
             role="tab"
             aria-selected={accountFilter === ''}
             onClick={() => { setAccountFilter(''); setListPage(1); }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${accountFilter === '' ? 'bg-contrast text-on-contrast shadow-sm' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200/80'}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${accountFilter === '' ? 'bg-brand text-on-contrast shadow-xs' : 'bg-surface text-muted hover:text-ink border border-line/70'}`}
           >
             <span>全部账号</span>
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${accountFilter === '' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'}`}>{items.length}</span>
+            <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${accountFilter === '' ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-muted'}`}>{items.length}</span>
           </button>
           {accounts.map(account => {
             const active = accountFilter === account.id;
@@ -446,71 +446,39 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 aria-selected={active}
                 title={account.remark || account.nickname || account.id}
                 onClick={() => { setAccountFilter(account.id); setSelectedAccount(account.id); setListPage(1); }}
-                className={`inline-flex max-w-[220px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${active ? 'bg-brand text-white shadow-sm' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'}`}
+                className={`inline-flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${active ? 'bg-brand text-on-contrast shadow-xs' : 'bg-surface text-muted hover:text-ink border border-line/70'}`}
               >
                 <span className="truncate">{label}</span>
-                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'}`}>{count}</span>
+                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-muted'}`}>{count}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-            <div className="flex min-w-[200px] flex-col gap-1.5">
-              <label htmlFor="item-account-filter" className="px-1 text-[11px] font-extrabold tracking-wide text-gray-500">
-                商品列表筛选
-              </label>
-              <div className="relative">
-                <Filter className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                <select
-                  id="item-account-filter"
-                  aria-label="按账号筛选商品列表"
-                  className="ios-input w-full pl-10 pr-9 py-3 rounded-xl text-sm"
-                  value={accountFilter}
-                  onChange={/* 切换账号筛选并回到列表第一页。 */ event => {
-                    const nextAccount = event.target.value;
-                    setAccountFilter(nextAccount);
-                    if (nextAccount) setSelectedAccount(nextAccount);
-                    setListPage(1);
-                  }}
-                >
-                  <option value="">全部账号</option>
-                  {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
-                    <option key={account.id} value={account.id}>{accountName(account.id)}</option>
-                  ))}
-                </select>
-              </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/70 bg-surface p-2">
+            <div className="relative min-w-[130px] flex-1">
+              <ArrowUpDown className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <select
+                id="item-sort-mode"
+                aria-label="按发布时间或价格排序商品列表"
+                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs"
+                value={sortMode}
+                onChange={event => changeSortMode(event.target.value as ItemSortMode)}
+              >
+                <option value="newest">最新发布优先</option>
+                <option value="oldest">最早发布优先</option>
+                <option value="updated_desc">最近更新优先</option>
+                <option value="price_desc">价格从高到低</option>
+                <option value="price_asc">价格从低到高</option>
+              </select>
             </div>
-            <div className="flex min-w-[180px] flex-col gap-1.5">
-              <label htmlFor="item-sort-mode" className="px-1 text-[11px] font-extrabold tracking-wide text-gray-500">
-                排序方式
-              </label>
-              <div className="relative">
-                <ArrowUpDown className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                <select
-                  id="item-sort-mode"
-                  aria-label="按发布时间或价格排序商品列表"
-                  className="ios-input w-full pl-10 pr-9 py-3 rounded-xl text-sm"
-                  value={sortMode}
-                  onChange={event => changeSortMode(event.target.value as ItemSortMode)}
-                >
-                  <option value="newest">最新发布优先</option>
-                  <option value="oldest">最早发布优先</option>
-                  <option value="updated_desc">最近更新优先</option>
-                  <option value="price_desc">价格从高到低</option>
-                  <option value="price_asc">价格从低到高</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex min-w-[200px] flex-col gap-1.5">
-              <label htmlFor="item-rule-filter" className="px-1 text-[11px] font-extrabold tracking-wide text-gray-500">
-                自动化规则筛选
-              </label>
+            <div className="relative min-w-[140px] flex-1">
+              <Filter className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <select
                 id="item-rule-filter"
                 aria-label="按交易自动化规则筛选商品列表"
-                className="ios-input w-full px-4 py-3 rounded-xl text-sm"
+                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs"
                 value={ruleFilter}
                 onChange={/* event 是规则筛选下拉框的选择事件；切换后回到列表第一页。 */ event => { setRuleFilter(event.target.value as RuleCoverageFilter); setListPage(1); }}
               >
@@ -521,16 +489,13 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="px-1 text-[11px] font-extrabold tracking-wide text-gray-500">展示方式</span>
-              <div role="group" aria-label="商品展示方式" className="flex rounded-xl bg-gray-100 p-1">
-                {(['card', 'list'] as const).map(/* mode 是一种展示模式按钮。 */ mode => (
-                  <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={/* 点击切换到该展示模式。 */ () => changeViewMode(mode)}
-                    className={`rounded-lg px-4 py-2 text-sm font-bold ${viewMode === mode ? 'bg-white text-gray-900 shadow' : 'text-gray-500'}`}>
-                    {mode === 'card' ? '卡片' : '列表'}
-                  </button>
-                ))}
-              </div>
+            <div role="group" aria-label="商品展示方式" className="flex shrink-0 rounded-lg bg-surface-subtle p-0.5">
+              {(['card', 'list'] as const).map(/* mode 是一种展示模式按钮。 */ mode => (
+                <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={/* 点击切换到该展示模式。 */ () => changeViewMode(mode)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-bold ${viewMode === mode ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted'}`}>
+                  {mode === 'card' ? '卡片' : '列表'}
+                </button>
+              ))}
             </div>
       </div>
 
@@ -570,28 +535,28 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             // aiOverride 是列表 DTO 提供的商品级 AI 摘要状态，缺省时按继承账号处理。
             const aiOverride = item.ai_override || 'inherit';
             return (
-              <div key={`${item.cookie_id}-${item.item_id}`} className="ios-card p-3 rounded-2xl hover:shadow-lg transition-all group relative flex flex-col">
-                  <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+              <div key={`${item.cookie_id}-${item.item_id}`} className="ios-card p-2.5 rounded-xl hover:shadow-md transition-all group relative flex flex-col">
+                  <div className="item-card-actions absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                       <button
                         onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleEdit(item)}
-                        className="p-1.5 bg-white/90 backdrop-blur rounded-lg shadow-md text-gray-600 hover:bg-brand hover:text-white transition-colors"
+                        className="p-1 bg-surface/90 backdrop-blur rounded-lg shadow-sm text-muted hover:bg-brand hover:text-on-contrast transition-colors"
                         title="编辑"
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDelete(item)}
-                        className="p-1.5 bg-white/90 backdrop-blur rounded-lg shadow-md hover:bg-red-100 text-red-500 transition-colors"
+                        className="p-1 bg-surface/90 backdrop-blur rounded-lg shadow-sm hover:bg-red-100 text-red-500 transition-colors"
                         title="删除"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                   </div>
-                  <div className="aspect-square bg-gray-100 rounded-xl mb-2.5 overflow-hidden relative">
+                  <div className="aspect-[4/3] sm:aspect-square bg-surface-muted rounded-lg mb-2 overflow-hidden relative">
                       {item.item_image ? (
                           <img src={item.item_image} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <div className="w-full h-full flex items-center justify-center text-muted">
                               <Box className="w-8 h-8" />
                           </div>
                       )}
@@ -599,43 +564,44 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                           {formatItemPrice(item.item_price)}
                       </div>
                   </div>
-                  <h3 className="font-bold text-gray-900 line-clamp-2 text-xs mb-1.5 h-8 leading-4">{item.item_title}</h3>
-                  <div className="mb-2 inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-blue-50 px-2 py-1 text-[10px] font-extrabold text-blue-700" title={accountNickname(item.cookie_id)}>
+                  <h3 className="font-bold text-ink line-clamp-2 text-xs mb-1.5 h-8 leading-4">{item.item_title}</h3>
+                  <div className="mb-1.5 inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-extrabold text-brand" title={accountNickname(item.cookie_id)}>
                     <User className="h-3 w-3 shrink-0" />
                     <span className="min-w-0 truncate whitespace-nowrap">{accountNickname(item.cookie_id)}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[10px] text-gray-500 mb-1.5">
-                      <span className="bg-gray-100 px-1.5 py-0.5 rounded truncate max-w-[80px]">ID: {item.item_id}</span>
+                  <div className="flex justify-between items-center text-[10px] text-muted mb-1">
+                      <span className="bg-surface-subtle px-1.5 py-0.5 rounded truncate max-w-[88px]">ID: {item.item_id}</span>
                       <span className={`inline-flex items-center gap-1 font-bold ${hasRule ? 'text-emerald-600' : 'text-amber-600'}`}>
                         {hasRule ? <CheckCircle2 className="w-3 h-3" /> : <CircleDashed className="w-3 h-3" />}
                         {hasRule ? `${linkedRules.length} 规则` : '未配置'}
                       </span>
                   </div>
                   {formatItemTime(item.created_at) && (
-                    <div className="mb-2 inline-flex items-center gap-1 text-[10px] text-gray-400">
+                    <div className="mb-1.5 inline-flex items-center gap-1 text-[10px] text-muted/80">
                       <Clock className="h-3 w-3 shrink-0" />
                       <span>发布于 {formatItemTime(item.created_at)}</span>
                     </div>
                   )}
-                  <div className="space-y-2 mt-auto">
-                      <button
-                        type="button"
-                        onClick={/* itemAISettingsOpenHandler 仅在用户点击时打开弹窗并触发详情读取。 */ () => setItemAISettingsTarget(item)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[11px] font-extrabold transition-colors ${itemAIStatusClass[aiOverride]}`}
-                        aria-label={`配置商品 AI 客服：${item.item_title || item.item_id}`}
-                        title="商品 AI 客服配置"
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5"><Bot className="h-3.5 w-3.5 shrink-0" /><span className="truncate">AI 客服</span></span>
-                        <span className="shrink-0">{itemAIStatusText[aiOverride]}</span>
-                      </button>
-                      {ItemStockModal && (
-                        <button type="button" onClick={/* itemStockOpenHandler 仅在用户点击时打开弹窗并触发库存读取。 */ () => setItemStockTarget(item)} className="flex w-full items-center justify-between gap-2 rounded-lg bg-gray-100 px-2.5 py-2 text-[11px] font-extrabold text-gray-700 transition-colors hover:bg-gray-200" aria-label={`调整库存：${item.item_title || item.item_id}`}>
-                          <span>调整库存</span>
+                  <div className="space-y-1.5 mt-auto">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={/* itemAISettingsOpenHandler 仅在用户点击时打开弹窗并触发详情读取。 */ () => setItemAISettingsTarget(item)}
+                          className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold transition-colors ${itemAIStatusClass[aiOverride]}`}
+                          aria-label={`配置商品 AI 客服：${item.item_title || item.item_id}`}
+                          title="商品 AI 客服配置"
+                        >
+                          <Bot className="h-3.5 w-3.5 shrink-0" /><span className="truncate">AI 客服</span>
                         </button>
-                      )}
+                        {ItemStockModal && (
+                          <button type="button" onClick={/* itemStockOpenHandler 仅在用户点击时打开弹窗并触发库存读取。 */ () => setItemStockTarget(item)} className="flex min-w-0 flex-1 items-center justify-center rounded-lg bg-surface-subtle px-2 py-1.5 text-[11px] font-extrabold text-muted transition-colors hover:text-ink" aria-label={`调整库存：${item.item_title || item.item_id}`}>
+                            调整库存
+                          </button>
+                        )}
+                      </div>
                       <button
                         onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onConfigureDelivery(item)}
-                        className={`w-full flex items-center justify-between gap-1 px-2.5 py-2 rounded-lg text-[11px] font-extrabold transition-all ${hasRule ? 'bg-contrast text-on-contrast hover:bg-contrast/90' : 'bg-brand text-on-contrast hover:bg-brand-highlight shadow-md shadow-blue-100'}`}
+                        className={`w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors ${hasRule ? 'bg-contrast text-on-contrast hover:opacity-90' : 'bg-brand text-on-contrast hover:bg-brand-highlight'}`}
                       >
                         <span className="flex items-center gap-1.5"><Link2 className="w-3.5 h-3.5" />{deliveryRuleCount > 0 ? `${deliveryRuleCount} 条发货规则` : hasRule ? '查看发货规则' : '关联发货规则'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -657,7 +623,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                      ? '请先在「账号管理」扫码添加闲鱼号，即可一键同步在售商品或直接发布新商品。'
                      : ruleFilter
                        ? '可切换上方「自动化规则筛选」查看全部在售商品。'
-                       : '点击下方「一键同步在售商品」即可拉取店铺当前全部在售宝贝，也可直接发布新商品。'}
+                       : '点击上方「同步商品」即可拉取店铺当前全部在售宝贝，也可直接发布新商品。'}
                  </p>
                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
                    {accounts.length === 0 ? (

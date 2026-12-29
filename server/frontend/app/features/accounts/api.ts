@@ -92,6 +92,7 @@ export const getAccountDetails = async (options?: RequestControlOptions): Promis
     ai_enabled: false,
 		auto_rate_enabled: item.auto_rate_enabled,
 		auto_flower_enabled: item.auto_flower_enabled === true,
+		auto_flower_trigger: item.auto_flower_trigger === 'confirmed' ? 'confirmed' : 'delivery',
 		auto_flower_delivery_hint: item.auto_flower_delivery_hint === true,
 		auto_receive_flower_enabled: item.auto_receive_flower_enabled !== false,
 		flower_hint_text: item.flower_hint_text || '',

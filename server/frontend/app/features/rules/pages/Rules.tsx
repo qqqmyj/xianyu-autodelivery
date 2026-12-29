@@ -391,7 +391,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
           </select>
           <button
             onClick={/* 当前回调刷新规则并给出按下与完成提示。 */ () => void handleManualRefresh()}
-            className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 transition-colors hover:bg-gray-200 active:bg-brand/15 active:text-brand sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3"
+            className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 transition-colors hover:bg-gray-200   sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             刷新
@@ -967,7 +967,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                             type="button"
                             disabled={!editingAutomationRule.cookie_id || syncingItems}
                             onClick={() => void handleSyncAccountItems(editingAutomationRule.cookie_id || '')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-ink transition hover:bg-surface-subtle active:scale-95 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-ink transition hover:bg-surface-subtle  disabled:opacity-40"
                             title="从闲鱼实时拉取该账号当前在售商品"
                           >
                             <RefreshCw className={`h-3 w-3 ${syncingItems ? 'animate-spin' : ''}`} />

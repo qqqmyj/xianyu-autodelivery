@@ -9654,6 +9654,7 @@ components:
         account_id: {type: string}
         auto_rate_enabled: {type: boolean}
         auto_flower_enabled: {type: boolean}
+        auto_flower_trigger: {type: string, enum: [delivery, confirmed]}
         auto_flower_delivery_hint: {type: boolean}
         auto_receive_flower_enabled: {type: boolean}
         flower_hint_text: {type: string}
@@ -9670,6 +9671,7 @@ components:
         account_id: {type: string}
         auto_rate_enabled: {type: boolean}
         auto_flower_enabled: {type: boolean}
+        auto_flower_trigger: {type: string, enum: [delivery, confirmed]}
         auto_flower_delivery_hint: {type: boolean}
         auto_receive_flower_enabled: {type: boolean}
         flower_hint_text: {type: string}
@@ -10657,6 +10659,9 @@ components:
           type: boolean
         auto_flower_enabled:
           type: boolean
+        auto_flower_trigger:
+          type: string
+          enum: [delivery, confirmed]
         auto_flower_delivery_hint:
           type: boolean
         auto_receive_flower_enabled:

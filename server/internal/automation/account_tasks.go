@@ -595,7 +595,20 @@ func (c *accountTaskCoordinator) runAutoRate(ctx context.Context, settings db.Ac
 	return summary, nil
 }
 
-// runAutoFlower 消费本地已发货或已确认收货的订单，向买家索要小红花；
+// autoFlowerTriggerRepository 是可选仓储能力：支持按求花时机筛选候选订单。
+type autoFlowerTriggerRepository interface {
+	DueAutoFlowerOrderIDsByTrigger(ctx context.Context, cookieID string, limit int, trigger string) ([]string, error)
+}
+
+// dueAutoFlowerOrderIDs 按账号配置的求花时机读取候选订单，旧仓储实现回退到发货后模式。
+func (c *accountTaskCoordinator) dueAutoFlowerOrderIDs(ctx context.Context, cookieID, trigger string, limit int) ([]string, error) {
+	if typed, ok := c.repository.(autoFlowerTriggerRepository); ok {
+		return typed.DueAutoFlowerOrderIDsByTrigger(ctx, cookieID, limit, trigger)
+	}
+	return c.repository.DueAutoFlowerOrderIDs(ctx, cookieID, limit)
+}
+
+// runAutoFlower 按账号设置的求花时机消费本地订单，向买家索要小红花；
 // 每个订单以独立的 auto_flower 运行记录做幂等，不重复推送求花卡片。
 func (c *accountTaskCoordinator) runAutoFlower(ctx context.Context, settings db.AccountTaskSettings) (AccountTaskSummary, error) {
 	summary := AccountTaskSummary{TaskType: TaskAutoFlower}
@@ -606,7 +619,7 @@ func (c *accountTaskCoordinator) runAutoFlower(ctx context.Context, settings db.
 	if !ok || flower == nil {
 		return summary, fmt.Errorf("求小红花客户端未初始化")
 	}
-	orderIDs, err := c.repository.DueAutoFlowerOrderIDs(ctx, settings.CookieID, 200)
+	orderIDs, err := c.dueAutoFlowerOrderIDs(ctx, settings.CookieID, settings.AutoFlowerTrigger, 200)
 	if err != nil {
 		return summary, fmt.Errorf("读取本地待求小红花订单: %w", err)
 	}

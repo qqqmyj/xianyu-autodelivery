@@ -807,12 +807,48 @@ body {
   .modal-header,
   .modal-body,
   .modal-footer {
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
   }
 }
 
-/* 无悬停能力的触屏设备始终显示会话删除入口，并给时间留出独立点击空间。 */
+/* 手机端统一收紧弹窗留白，避免顶部出现大片空白、内容被挤到屏幕下半部。 */
+@media (max-width: 640px) {
+  .modal-overlay-centered {
+    padding: 0.5rem;
+  }
+
+  .modal-overlay-centered .modal-container {
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 14px;
+  }
+
+  .modal-overlay-centered .modal-header {
+    padding: 0.875rem 1rem 0.75rem;
+  }
+
+  .modal-overlay-centered .modal-body {
+    padding: 0.875rem 1rem;
+    scrollbar-width: thin;
+  }
+
+  .modal-overlay-centered .modal-footer {
+    padding: 0.75rem 1rem 0.875rem;
+  }
+}
+
+/* 隐藏横向滚动条，保留状态/账号胶囊的可滑动单行布局。 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 无悬停能力的触屏设备始终显示会话删除入口与商品卡片编辑入口。 */
 @media (hover: none) {
   .conversation-delete-action {
     opacity: 1;
@@ -821,6 +857,11 @@ body {
 
   .conversation-delete-time {
     transform: translateX(-1.5rem);
+  }
+
+  .item-card-actions {
+    opacity: 0.85;
+    pointer-events: auto;
   }
 }
 

@@ -2781,6 +2781,8 @@ export interface components {
             account_id: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            /** @enum {string} */
+            auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
@@ -2795,6 +2797,8 @@ export interface components {
             account_id?: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            /** @enum {string} */
+            auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
@@ -3587,6 +3591,8 @@ export interface components {
             profile_error: string;
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
+            /** @enum {string} */
+            auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;

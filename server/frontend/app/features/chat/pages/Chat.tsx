@@ -20,7 +20,7 @@ import { unreadBadgeClassName,unreadBadgeLabel } from '../state';
 import { showToast } from '../../../../shared/browser/toast';
 
 // composerIconButtonClass 统一输入栏图标按钮的移动端紧凑尺寸；桌面端保持舒适触控与阻尼按压手感。
-const composerIconButtonClass = 'flex h-9 w-9 items-center justify-center rounded-[9px] text-slate-500 transition-all duration-150 hover:bg-surface-subtle hover:text-ink active:scale-95 disabled:opacity-40 sm:h-10 sm:w-10';
+const composerIconButtonClass = 'flex h-9 w-9 items-center justify-center rounded-[9px] text-slate-500 transition-all duration-150 hover:bg-surface-subtle hover:text-ink  disabled:opacity-40 sm:h-10 sm:w-10';
 // composerIconClass 统一输入栏图标大小，避免移动端图标相对按钮显得过大。
 const composerIconClass = 'h-4 w-4 sm:h-[18px] sm:w-[18px]';
 
@@ -198,7 +198,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                       showToast('刷新会话失败，请重试', 'error');
                     },
                   );
-                }} className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-surface-subtle hover:text-ink active:scale-90 active:bg-brand/15 active:text-brand disabled:opacity-60">
+                }} className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-surface-subtle hover:text-ink    disabled:opacity-60">
                   <RefreshCw className={`h-3.5 w-3.5 ${sessionsRefreshing ? 'animate-spin' : ''}`} />
                 </button>
               </div>
@@ -210,7 +210,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
               {filteredSessions.length === 0 && <div className="px-6 py-16 text-center text-sm text-slate-400">当前账号暂无匹配会话</div>}
               {hasMoreContacts && !search && !unreadOnly && <div className="flex justify-center p-4">
                 <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void loadMoreContacts()} disabled={contactsLoading}
-                  className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink active:scale-95 disabled:opacity-50">
+                  className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink  disabled:opacity-50">
                   {contactsLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{contactsLoading ? '正在加载' : '加载更多历史联系人'}
                 </button>
               </div>}
@@ -221,7 +221,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
             {selectedSession ? (
               <>
                 <div className="flex h-[56px] shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:px-5">
-                  <button type="button" aria-label="返回会话列表" onClick={/* 当前回调在移动端从消息详情返回会话列表。 */ showList} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-slate-500 transition hover:bg-surface-subtle hover:text-ink active:scale-95 lg:hidden">
+                  <button type="button" aria-label="返回会话列表" onClick={/* 当前回调在移动端从消息详情返回会话列表。 */ showList} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-slate-500 transition hover:bg-surface-subtle hover:text-ink  lg:hidden">
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div className="min-w-0 flex items-baseline gap-2">
@@ -296,7 +296,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                   {messagesLoading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-ink/50" /></div> : <>
                     {hasOlder && <div className="flex justify-center pb-1">
                       <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void loadOlderMessages()} disabled={olderLoading}
-                        className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink active:scale-95 disabled:opacity-50">
+                        className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink  disabled:opacity-50">
                         {olderLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{olderLoading ? '正在加载' : '加载更早消息'}
                       </button>
                     </div>}

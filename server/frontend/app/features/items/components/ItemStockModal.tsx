@@ -57,7 +57,7 @@ export const ItemStockModal: React.FC<ItemStockModalProps> = ({ item, open, onCl
               <button type="button" onClick={/* 点击重新读取库存时立即给出轻提示。 */ () => {
                 showToast('正在重新加载库存…');
                 editor.reload();
-              }} className="rounded-xl bg-contrast px-5 py-2.5 text-sm font-bold text-on-contrast hover:bg-contrast/90 active:scale-95">重新加载</button>
+              }} className="rounded-xl bg-contrast px-5 py-2.5 text-sm font-bold text-on-contrast hover:bg-contrast/90 ">重新加载</button>
             </div>
           ) : stock ? (
             <>

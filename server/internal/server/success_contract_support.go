@@ -426,6 +426,8 @@ type accountTaskSettingsResponse struct {
 	AutoRateEnabled bool `json:"auto_rate_enabled"`
 	// AutoFlowerEnabled 表示自动求小红花是否启用。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
+	// AutoFlowerTrigger 表示求花时机：delivery（发货后）或 confirmed（确认收货后）。
+	AutoFlowerTrigger string `json:"auto_flower_trigger"`
 	// AutoFlowerDeliveryHint 表示发货后是否立即提醒买家送小红花。
 	AutoFlowerDeliveryHint bool `json:"auto_flower_delivery_hint"`
 	// FlowerHintText 是发货后的自定义求花提醒文案。

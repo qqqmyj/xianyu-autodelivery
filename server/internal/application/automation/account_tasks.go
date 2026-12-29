@@ -35,8 +35,10 @@ type AccountTaskSettings struct {
 	CookieID string `json:"account_id"`
 	// AutoRateEnabled 表示是否启用自动评价。
 	AutoRateEnabled bool `json:"auto_rate_enabled"`
-	// AutoFlowerEnabled 表示是否启用确认收货后自动求小红花。
+	// AutoFlowerEnabled 表示是否启用自动求小红花。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
+	// AutoFlowerTrigger 表示求花时机：delivery（发货后）或 confirmed（确认收货后）。
+	AutoFlowerTrigger string `json:"auto_flower_trigger"`
 	// AutoFlowerDeliveryHint 表示发货成功后是否立即提醒买家送小红花。
 	AutoFlowerDeliveryHint bool `json:"auto_flower_delivery_hint"`
 	// FlowerHintText 是发货成功后的自定义求花提醒文案。

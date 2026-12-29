@@ -289,6 +289,28 @@ public class ServerService extends Service {
 
     private long lastDiskCheck = 0;
 
+    /** 只清 WebView 磁盘缓存，不动 Cookies / LocalStorage / IndexedDB，避免登录态与配置丢失 */
+    private void clearWebViewDiskCache() {
+        try {
+            File defaultDir = new File(getApplicationInfo().dataDir, "app_webview/Default");
+            String[] cacheNames = {"Cache", "Code Cache", "GPUCache", "GrShaderCache", "Service Worker"};
+            for (String name : cacheNames) {
+                clearDirContents(new File(defaultDir, name));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void clearDirContents(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            //noinspection ResultOfMethodCallIgnored
+            if (f.isDirectory()) clearDirContents(f);
+            else f.delete();
+        }
+    }
+
     /** 每 6 小时检查磁盘可用空间与日志占用，过低时提醒并清理旧轮转日志 */
     private void checkDiskAndLogs() {
         long now = System.currentTimeMillis();
@@ -300,6 +322,23 @@ public class ServerService extends Service {
             if (freeMb < 500) {
                 AlertCenter.notifySystem(this, 2005, "手机存储空间不足（剩余 " + freeMb + " MB）",
                         "可能影响配置备份与订单数据库，请清理相册或旧备份文件");
+            }
+            // 每天清理一次 WebView 磁盘缓存与超过 24 小时的临时缓存，避免长期累积到数十 MB。
+            SharedPreferences storagePrefs = getSharedPreferences("xy_storage", MODE_PRIVATE);
+            long lastCacheClean = storagePrefs.getLong("last_cache_clean", 0);
+            if (now - lastCacheClean >= 24L * 60 * 60 * 1000) {
+                storagePrefs.edit().putLong("last_cache_clean", now).apply();
+                clearWebViewDiskCache();
+                File[] cached = getCacheDir().listFiles();
+                if (cached != null) {
+                    long cacheCutoff = now - 24L * 60 * 60 * 1000;
+                    for (File f : cached) {
+                        if (f.isFile() && f.lastModified() < cacheCutoff) {
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                        }
+                    }
+                }
             }
             File dir = new File(getFilesDir(), "logs");
             File[] files = dir.listFiles();

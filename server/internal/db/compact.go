@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// compactMinBytes 是触发数据库文件重建压缩的最小体积（20MB）。
+// compactMinBytes 是触发数据库文件重建压缩的最小体积（8MB）。
 // 低于该阈值时只做日志表清理，不重建文件，避免频繁 I/O。
-const compactMinBytes = 20 * 1024 * 1024
+const compactMinBytes = 8 * 1024 * 1024
 
 // wsMessageKeepRows 是 ws_messages 表中最多保留的最新诊断帧数量。
 // 手机端仅用于异常排查，限制行数可避免高频 WS 推送把数据库撑到数 GB。
-const wsMessageKeepRows = 1000
+const wsMessageKeepRows = 300
 
 // CompactSQLiteOnStartup 在服务打开数据库前执行：清理过期的诊断/日志表，
 // 若数据库文件仍超过阈值，则用 VACUUM INTO 生成紧凑的新库并原子替换。
@@ -104,7 +104,7 @@ func pruneSQLiteDiagnostics(ctx context.Context, conn *sql.DB) int64 {
 	cutoffText := now.Add(-6 * time.Hour).Format("2006-01-02 15:04:05")
 	cutoff7d := now.Add(-7 * 24 * time.Hour).Format("2006-01-02 15:04:05")
 
-	// 先按主键快速裁剪 ws_messages，只保留最新 3000 条，避免全表扫描。
+	// 先按主键快速裁剪 ws_messages，只保留最新 300 条，避免全表扫描。
 	trimSQL := fmt.Sprintf(
 		`DELETE FROM ws_messages WHERE id < (SELECT COALESCE(MIN(id), 0) FROM (SELECT id FROM ws_messages ORDER BY id DESC LIMIT %d))`,
 		wsMessageKeepRows)
@@ -120,9 +120,9 @@ func pruneSQLiteDiagnostics(ctx context.Context, conn *sql.DB) int64 {
 		args  []any
 	}{
 		{`DELETE FROM ws_messages WHERE created_at < ?`, []any{cutoffText}},
-		{`DELETE FROM automation_audit_events WHERE created_at < ?`, []any{now.Add(-72 * time.Hour).Unix()}},
-		{`DELETE FROM security_audit_logs WHERE created_at < ?`, []any{now.Add(-7 * 24 * time.Hour).Unix()}},
-		{`DELETE FROM account_login_logs WHERE created_at < ?`, []any{now.Add(-30 * 24 * time.Hour).Unix()}},
+		{`DELETE FROM automation_audit_events WHERE created_at < ?`, []any{now.Add(-48 * time.Hour).Unix()}},
+		{`DELETE FROM security_audit_logs WHERE created_at < ?`, []any{now.Add(-3 * 24 * time.Hour).Unix()}},
+		{`DELETE FROM account_login_logs WHERE created_at < ?`, []any{now.Add(-14 * 24 * time.Hour).Unix()}},
 		{`DELETE FROM risk_control_logs WHERE created_at < ?`, []any{cutoff7d}},
 		{`DELETE FROM scheduled_login_renew_log WHERE created_at < ?`, []any{cutoff7d}},
 		{`DELETE FROM scheduled_cookies_refresh_log WHERE created_at < ?`, []any{cutoff7d}},
@@ -170,4 +170,31 @@ func filepathClean(p string) string {
 		p = strings.TrimPrefix(p, "file:")
 	}
 	return strings.TrimSpace(p)
+}
+
+// SQLiteFilePath 从数据库连接地址中解析 SQLite 文件路径，非 SQLite 返回空字符串。
+func SQLiteFilePath(dbURL string) string {
+	return sqliteFilePath(dbURL)
+}
+
+// PruneSQLiteOnline 在服务运行期间安全地清理可再生的诊断记录并截断 WAL 文件。
+// 它不会替换数据库文件，避免长连接持有旧 inode 导致写入丢失；真正的 VACUUM 文件重建只在启动时执行。
+func PruneSQLiteOnline(ctx context.Context, dbURL string) int64 {
+	path := sqliteFilePath(dbURL)
+	if path == "" {
+		return 0
+	}
+	if _, err := os.Stat(path); err != nil {
+		return 0
+	}
+	cleanupCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	conn, err := sql.Open("sqlite", sqliteDSN(path))
+	if err != nil {
+		return 0
+	}
+	defer conn.Close()
+	deleted := pruneSQLiteDiagnostics(cleanupCtx, conn)
+	_, _ = conn.ExecContext(cleanupCtx, `PRAGMA wal_checkpoint(TRUNCATE)`)
+	return deleted
 }

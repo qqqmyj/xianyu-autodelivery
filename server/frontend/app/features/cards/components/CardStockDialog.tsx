@@ -129,7 +129,7 @@ export const CardStockDialog: React.FC<CardStockDialogProps> = ({ card, onClose 
                   <button onClick={/* 点击重新读取售出记录时立即给出轻提示。 */ () => {
                     showToast('正在重试…');
                     sales.reload();
-                  }} className="flex items-center gap-1 underline active:scale-95"><RefreshCw className="w-3 h-3" />重试</button>
+                  }} className="flex items-center gap-1 underline "><RefreshCw className="w-3 h-3" />重试</button>
                 </div>
               )}
               {sales.loading && <p role="status" className="text-gray-500 text-sm">加载中…</p>}

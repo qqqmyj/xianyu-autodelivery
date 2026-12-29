@@ -287,6 +287,10 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
         </div>
       </div>
 
+      {accountSearch.trim() !== '' && (
+        <div className="text-xs font-medium text-muted">当前显示 {filteredAccounts.length} / {accounts.length} 个账号</div>
+      )}
+
       {/* Account Grid */}
       <div className="grid grid-cols-1 gap-3 sm:gap-6">
         {filteredAccounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
@@ -364,6 +368,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
               ...account,
               auto_rate_enabled: settings.auto_rate_enabled,
               auto_flower_enabled: settings.auto_flower_enabled,
+              auto_flower_trigger: settings.auto_flower_trigger,
               auto_flower_delivery_hint: settings.auto_flower_delivery_hint,
               auto_receive_flower_enabled: settings.auto_receive_flower_enabled,
               flower_hint_text: settings.flower_hint_text,

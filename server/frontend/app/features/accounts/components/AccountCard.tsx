@@ -1,4 +1,4 @@
-import { AlertCircle,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Globe,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
+import { AlertCircle,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Globe,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
 import React from 'react';
 import type { AccountDetail } from '../api';
 import { accountRuntimePresentation } from '../runtime';
@@ -40,6 +40,7 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
   onReauthorize,
   onVerify,
   onEdit,
+  onAI,
   onTasks,
   onToggle,
   onDelete,
@@ -139,9 +140,15 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
           </div>
           {requiresLogin && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={/* 风控账号打开编辑弹窗粘贴 Cookie，登录失效账号仍走二维码授权。 */ () => (account.runtime_state === 'verification_required' ? onEdit(account) : onReauthorize(account))} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 active:scale-95 transition-all">
+              <button type="button" onClick={/* 风控账号打开编辑弹窗粘贴 Cookie，登录失效账号仍走二维码授权。 */ () => (account.runtime_state === 'verification_required' ? onEdit(account) : onReauthorize(account))} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 transition-colors">
                 {account.runtime_state === 'verification_required' ? <><ClipboardPaste className="w-3.5 h-3.5" /> 粘贴无风控 Cookie</> : <><QrCode className="w-3.5 h-3.5" /> 重新授权</>}
               </button>
+              {account.runtime_state === 'verification_required' && (
+                <a href="https://github.com/Fangyuan-fyyyy/xianyu-autodelivery/issues/92" target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-lg px-2 py-1 text-xs font-bold text-red-700 underline hover:bg-red-100">
+                  查看操作教程
+                </a>
+              )}
             </div>
           )}
         </div>
@@ -163,27 +170,31 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             onClick={/* 用户点击在线聊天时把当前账号标识交给应用壳打开对应会话。 */ () => onOpenChat?.(account.id)}
             disabled={!account.enabled}
             className="ios-btn-secondary flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3.5 text-[13px] disabled:opacity-40 sm:flex-none"
+            aria-label="在线聊天"
             title={account.enabled ? '切换到该账号的在线聊天' : '账号已停用，请先启用后再进入在线聊天'}
           >
             <MessageCircle className="h-3.5 w-3.5" />
             查看聊天
           </button>
         </div>
-        {/* 图标操作组：统一阻尼按压手感与清晰语义提示 */}
+        {/* 图标操作组：统一尺寸与清晰语义提示 */}
         <div className="flex w-full items-center justify-end gap-1 sm:w-auto">
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onRefreshProfile(account)} disabled={refreshing} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all active:scale-90 active:bg-brand/15 active:text-brand text-slate-600 hover:bg-surface-subtle hover:text-ink disabled:opacity-50" aria-label="刷新昵称和头像" title="刷新昵称和头像">
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onAI(account)} className="flex h-9 w-9 items-center justify-center rounded-[9px] text-sky-600 hover:bg-sky-50" aria-label="AI设置" title="AI设置">
+            <Bot className="h-4 w-4" />
+          </button>
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onRefreshProfile(account)} disabled={refreshing} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all    text-slate-600 hover:bg-surface-subtle hover:text-ink disabled:opacity-50" aria-label="刷新昵称和头像" title="刷新昵称和头像">
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onReauthorize(account)} className={`flex h-9 w-9 items-center justify-center rounded-[9px] transition-all active:scale-95 ${requiresLogin ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-slate-600 hover:bg-surface-subtle hover:text-ink'}`} aria-label="重新扫码授权当前账号" title="重新扫码授权当前账号">
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onReauthorize(account)} className={`flex h-9 w-9 items-center justify-center rounded-[9px] transition-all  ${requiresLogin ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-slate-600 hover:bg-surface-subtle hover:text-ink'}`} aria-label="重新扫码授权当前账号" title="重新扫码授权当前账号">
             <QrCode className="h-4 w-4" />
           </button>
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onTasks(account)} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all active:scale-95 text-amber-600 hover:bg-amber-50" aria-label="自动评价与每日擦亮" title="账号自动任务">
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onTasks(account)} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all  text-amber-600 hover:bg-amber-50" aria-label="自动评价与每日擦亮" title="账号自动任务">
             <CalendarClock className="h-4 w-4" />
           </button>
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onToggle(account.id, account.enabled)} className={`flex h-9 w-9 items-center justify-center rounded-[9px] transition-all active:scale-95 ${account.enabled ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-surface-subtle'}`} aria-label={account.enabled ? '停用账号' : '启用账号'} title={account.enabled ? '停用账号' : '启用账号'}>
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onToggle(account.id, account.enabled)} className={`flex h-9 w-9 items-center justify-center rounded-[9px] transition-all  ${account.enabled ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-surface-subtle'}`} aria-label={account.enabled ? '停用账号' : '启用账号'} title={account.enabled ? '停用账号' : '启用账号'}>
             <Power className="h-4 w-4" />
           </button>
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onDelete(account)} disabled={deleting} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all active:scale-95 hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40" aria-label={deleting ? '删除中…' : `删除账号 ${account.nickname || account.remark || account.id}`} title={deleting ? '删除中…' : `删除账号 ${account.nickname || account.remark || account.id}`}>
+          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => onDelete(account)} disabled={deleting} className="flex h-9 w-9 items-center justify-center rounded-[9px] transition-all  hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40" aria-label={deleting ? '删除中…' : `删除账号 ${account.nickname || account.remark || account.id}`} title={deleting ? '删除中…' : `删除账号 ${account.nickname || account.remark || account.id}`}>
             {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
           </button>
         </div>

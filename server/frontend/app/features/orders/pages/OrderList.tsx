@@ -116,7 +116,7 @@ const OrderList: React.FC = () => {
                 /* 订单刷新完成后提示结果。 */ () => showToast('订单已更新', 'success'),
                 /* 订单刷新失败后提示重试。 */ () => showToast('刷新订单失败，请重试', 'error'),
               );
-            }} aria-label="刷新本地订单列表" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-canvas hover:text-ink active:bg-brand/15 active:text-brand transition-colors shadow-xs" title="刷新本地订单列表">
+            }} aria-label="刷新本地订单列表" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-canvas hover:text-ink   transition-colors shadow-xs" title="刷新本地订单列表">
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button onClick={handleSync} title="拉取历史旧订单（需闲鱼号已开通鱼小铺；新订单会自动实时入库无需手动点此同步）" className="xhy-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold">
@@ -188,10 +188,10 @@ const OrderList: React.FC = () => {
                 const resolvedItemImage = getItemImageById(order.cookie_id, order.item_id, order.item_image);
                 const isUnknownItem = resolvedItemTitle === '未知商品';
                 return (
-                <tr key={order.id} className="grid grid-cols-2 items-center gap-y-3 px-1 py-4 hover:bg-warning-50/50 transition-colors group lg:table-row lg:p-0">
+                <tr key={order.id} className="grid grid-cols-2 items-center gap-y-2 px-1 py-3 hover:bg-warning-50/50 transition-colors group lg:table-row lg:p-0">
                   <td className="col-span-2 px-3 lg:table-cell lg:px-6 lg:py-5">
-                    <div className="flex items-center gap-4 lg:gap-5">
-                      <div className="w-14 h-14 rounded-xl bg-gray-100 overflow-hidden shadow-sm border border-gray-100 flex-shrink-0">
+                    <div className="flex items-center gap-3 lg:gap-5">
+                      <div className="w-12 h-12 rounded-lg bg-surface-muted overflow-hidden shadow-sm border border-line/70 flex-shrink-0">
                         {resolvedItemImage ? (
                             <img src={resolvedItemImage} alt="" className="w-full h-full object-cover" />
                         ) : (
@@ -213,50 +213,40 @@ const OrderList: React.FC = () => {
                             <span>去「商品管理」同步商品后自动显示标题 →</span>
                           </button>
                         )}
-                        <div className="mt-1 flex w-fit min-w-0 max-w-full items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-[10px] font-extrabold text-blue-700" title={accountNickname(order.cookie_id)}>
+                        <div className="mt-1 flex w-fit min-w-0 max-w-full items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-extrabold text-brand" title={accountNickname(order.cookie_id)}>
                           <UserIcon className="h-3 w-3 shrink-0" />
                           <span className="min-w-0 truncate whitespace-nowrap">{accountNickname(order.cookie_id)}</span>
                         </div>
-                        <div className="text-xs text-gray-500 mt-1 font-medium">订单ID: {order.order_id}</div>
-                        <div className="text-xs text-gray-400 mt-0.5">数量: {order.quantity} • {formatLocalDateTime(order.created_at)}</div>
+                        <div className="text-xs text-muted mt-0.5 font-medium break-all">订单ID: {order.order_id}</div>
+                        <div className="text-[11px] text-muted/80">数量: {order.quantity} • {formatLocalDateTime(order.created_at)}</div>
                       </div>
                     </div>
                   </td>
-                  <td className="col-span-2 border-t border-gray-50 px-3 pt-3 lg:table-cell lg:border-0 lg:px-6 lg:py-5 lg:pt-5">
-                      <div className="flex flex-col gap-1">
-                          <div className="text-xs text-gray-500">买家ID</div>
-                          <div className="text-sm font-bold text-gray-800">{order.buyer_id}</div>
+                  <td className="col-span-2 border-t border-line/60 px-3 pt-2 lg:table-cell lg:border-0 lg:px-6 lg:py-5 lg:pt-5">
+                      <div className="flex flex-col gap-0.5 text-xs">
+                          <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">买家ID</span><span className="font-bold text-ink break-all">{order.buyer_id}</span></div>
                           {order.receiver_name && (
-                              <>
-                                  <div className="text-xs text-gray-500">收货人</div>
-                                  <div className="text-xs text-gray-600">{order.receiver_name}</div>
-                              </>
+                              <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">收货人</span><span className="text-muted/90">{order.receiver_name}</span></div>
                           )}
                           {order.receiver_phone && (
-                              <>
-                                  <div className="text-xs text-gray-500">联系电话</div>
-                                  <div className="text-xs text-gray-600 font-mono">{order.receiver_phone}</div>
-                              </>
+                              <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">联系电话</span><span className="font-mono text-muted/90">{order.receiver_phone}</span></div>
                           )}
                           {order.receiver_address && (
-                              <>
-                                  <div className="text-xs text-gray-500">收货地址</div>
-                                  <div className="text-xs text-gray-600 line-clamp-1">{order.receiver_address}</div>
-                              </>
+                              <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">收货地址</span><span className="truncate text-muted/90">{order.receiver_address}</span></div>
                           )}
                       </div>
                   </td>
-                  <td className="px-3 text-base font-extrabold text-gray-900 font-feature-settings-tnum before:mr-2 before:text-xs before:font-bold before:text-gray-400 before:content-['实付金额'] lg:table-cell lg:px-6 lg:py-5 lg:before:content-none">
+                  <td className="px-3 text-sm font-extrabold text-ink font-feature-settings-tnum before:mr-1.5 before:text-[10px] before:font-bold before:text-muted before:content-['实付金额'] lg:table-cell lg:px-6 lg:py-5 lg:before:content-none">
                     {order.amount ? `¥${order.amount}` : <span className="text-xs text-amber-600 font-bold">待获取</span>}
                   </td>
                   <td className="px-3 text-right lg:table-cell lg:px-6 lg:py-5 lg:text-left">
                     <StatusBadge status={order.status} />
                   </td>
-                  <td className="col-span-2 flex flex-wrap items-center justify-end gap-y-2 border-t border-gray-50 px-3 pt-3 lg:table-cell lg:border-0 lg:px-6 lg:py-5 lg:text-right">
+                  <td className="col-span-2 flex flex-wrap items-center justify-end gap-1 border-t border-line/60 px-2 pt-2 lg:table-cell lg:border-0 lg:px-6 lg:py-5 lg:text-right">
                     {order.status === 'pending_ship' && (
                         <button
                             onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleShip(order.order_id)}
-                            className="mr-2 text-on-contrast bg-contrast hover:bg-contrast/90 shadow-lg shadow-gray-200 text-xs font-bold px-3 py-2 rounded-xl transition-all active:scale-95"
+                            className="mr-1 text-on-contrast bg-contrast hover:bg-contrast/90 text-xs font-bold px-3 py-2 rounded-lg transition-colors"
                         >
                             立即发货
                         </button>
@@ -264,7 +254,7 @@ const OrderList: React.FC = () => {
                     {order.status === 'processing' && (
                         <button
                             onClick={/* 打开该未付款订单的改价弹窗。 */ () => handleAdjustPrice(order)}
-                            className="mr-2 inline-flex items-center gap-1 text-amber-700 bg-amber-50 hover:bg-amber-100 text-xs font-bold px-3 py-2 rounded-xl transition-all active:scale-95"
+                            className="mr-1 inline-flex items-center gap-1 text-amber-700 bg-amber-50 hover:bg-amber-100 text-xs font-bold px-3 py-2 rounded-lg transition-colors"
                             title="修改未付款订单价格"
                         >
                             <Tag className="w-3.5 h-3.5" />
@@ -275,21 +265,21 @@ const OrderList: React.FC = () => {
                       href={`https://www.goofish.com/order-detail?orderId=${order.order_id}&role=seller`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mr-2 inline-flex text-gray-400 hover:text-blue-600 p-3 lg:p-2 rounded-xl hover:bg-blue-50 transition-colors"
+                      className="inline-flex flex-1 items-center justify-center text-muted hover:text-blue-600 py-2 px-1 rounded-lg hover:bg-blue-50 transition-colors lg:flex-none lg:p-2"
                       title="查看闲鱼详情"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>
                     <button
                       onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleViewDetail(order)}
-                      className="mr-2 text-gray-400 hover:text-blue-600 p-3 lg:p-2 rounded-xl hover:bg-blue-50 transition-colors"
+                      className="flex flex-1 items-center justify-center text-muted hover:text-blue-600 py-2 px-1 rounded-lg hover:bg-blue-50 transition-colors lg:flex-none lg:p-2"
                       title="查看详情"
                     >
                       <Eye className="w-4 h-4" />
                     </button>
                     <button
                       onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleEdit(order)}
-                      className="mr-2 text-gray-400 hover:text-ink p-3 lg:p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                      className="flex flex-1 items-center justify-center text-muted hover:text-ink py-2 px-1 rounded-lg hover:bg-surface-subtle transition-colors lg:flex-none lg:p-2"
                       title="编辑订单"
                     >
                       <Edit className="w-4 h-4" />
@@ -297,7 +287,7 @@ const OrderList: React.FC = () => {
                     <button
                       onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleSyncSingle(order.order_id)}
                       disabled={syncingOrderId === order.order_id}
-                      className="mr-2 text-gray-400 hover:text-green-600 p-3 lg:p-2 rounded-xl hover:bg-green-50 transition-colors disabled:opacity-50"
+                      className="flex flex-1 items-center justify-center text-muted hover:text-green-600 py-2 px-1 rounded-lg hover:bg-green-50 transition-colors disabled:opacity-50 lg:flex-none lg:p-2"
                       title="同步订单"
                     >
                       <RefreshCw className={`w-4 h-4 ${syncingOrderId === order.order_id ? 'animate-spin' : ''}`} />
@@ -305,7 +295,7 @@ const OrderList: React.FC = () => {
                     <button
                       onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDelete(order.order_id)}
                       disabled={deletingOrderId === order.order_id}
-                      className="text-gray-400 hover:text-red-500 p-3 lg:p-2 rounded-xl hover:bg-red-50 transition-colors disabled:opacity-50"
+                      className="flex flex-1 items-center justify-center text-muted hover:text-red-500 py-2 px-1 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-50 lg:flex-none lg:p-2"
                       title="删除订单"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -349,58 +339,59 @@ const OrderList: React.FC = () => {
         <div className="modal-overlay-centered">
           <div className="modal-container">
             <div className="modal-header">
-              <div className="flex items-center justify-between w-full">
-                <h3 className="text-2xl font-extrabold text-gray-900">订单详情</h3>
+              <div className="flex items-center justify-between gap-3 w-full">
+                <h3 className="text-lg sm:text-xl font-extrabold text-ink">订单详情</h3>
                 <button
                   onClick={closeDetailModal}
-                  className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"
+                  aria-label="关闭订单详情"
+                  className="p-1.5 bg-surface-subtle rounded-full hover:text-ink transition-colors"
                 >
-                  <X className="w-5 h-5 text-gray-600" />
+                  <X className="w-4 h-4 text-muted" />
                 </button>
               </div>
             </div>
 
-            <div className="modal-body space-y-6">
+            <div className="modal-body space-y-4">
               {/* Order Info */}
-              <div className="space-y-4">
-                <h4 className="text-lg font-bold text-gray-800">订单信息</h4>
-                <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-xl">
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">订单号</div>
-                    <div className="font-mono text-sm font-bold text-gray-900">{selectedOrder.order_id}</div>
+              <div className="space-y-2">
+                <h4 className="text-sm font-extrabold text-ink">订单信息</h4>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 p-3 bg-surface-subtle rounded-xl">
+                  <div className="col-span-2 min-w-0">
+                    <div className="text-[11px] text-muted mb-0.5">订单号</div>
+                    <div className="font-mono text-xs font-bold text-ink break-all">{selectedOrder.order_id}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-muted mb-0.5">所属账号</div>
+                    <div className="truncate whitespace-nowrap text-sm font-bold text-brand" title={accountNickname(selectedOrder.cookie_id)}>{accountNickname(selectedOrder.cookie_id)}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">所属账号</div>
-                    <div className="truncate whitespace-nowrap text-sm font-bold text-blue-700" title={accountNickname(selectedOrder.cookie_id)}>{accountNickname(selectedOrder.cookie_id)}</div>
+                    <div className="text-[11px] text-muted mb-0.5">实付金额</div>
+                    <div className="text-base font-extrabold text-ink">{selectedOrder.amount ? `¥${selectedOrder.amount}` : '待获取'}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">状态</div>
+                    <div className="text-[11px] text-muted mb-0.5">状态</div>
                     <StatusBadge status={selectedOrder.status} />
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">实付金额</div>
-                    <div className="text-lg font-extrabold text-gray-900">{selectedOrder.amount ? `¥${selectedOrder.amount}` : '待获取'}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">数量</div>
-                    <div className="font-bold text-gray-900">{selectedOrder.quantity}</div>
+                    <div className="text-[11px] text-muted mb-0.5">数量</div>
+                    <div className="font-bold text-ink">{selectedOrder.quantity}</div>
                   </div>
                   <div className="col-span-2">
-                    <div className="text-xs text-gray-500 mb-1">创建时间</div>
-                    <div className="text-sm font-medium text-gray-700">{formatLocalDateTime(selectedOrder.created_at)}</div>
+                    <div className="text-[11px] text-muted mb-0.5">创建时间</div>
+                    <div className="text-xs font-medium text-muted">{formatLocalDateTime(selectedOrder.created_at)}</div>
                   </div>
                 </div>
               </div>
 
               {/* Item Info */}
-              <div className="space-y-4">
-                <h4 className="text-lg font-bold text-gray-800">商品信息</h4>
-                <div className="p-4 bg-gray-50 rounded-xl flex items-center gap-4">
+              <div className="space-y-2">
+                <h4 className="text-sm font-extrabold text-ink">商品信息</h4>
+                <div className="p-3 bg-surface-subtle rounded-xl flex items-center gap-3">
                   {getItemImageById(selectedOrder.cookie_id, selectedOrder.item_id, selectedOrder.item_image) && (
-                    <img src={getItemImageById(selectedOrder.cookie_id, selectedOrder.item_id, selectedOrder.item_image)} alt="" className="w-20 h-20 rounded-xl object-cover border border-gray-200" />
+                    <img src={getItemImageById(selectedOrder.cookie_id, selectedOrder.item_id, selectedOrder.item_image)} alt="" className="w-16 h-16 shrink-0 rounded-lg object-cover border border-line/70" />
                   )}
-                  <div className="flex-1">
-                    <div className="font-bold text-gray-900 mb-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-ink text-sm mb-1 break-words">
                       {getItemNameById(selectedOrder.cookie_id, selectedOrder.item_id, selectedOrder.item_title)}
                     </div>
                     {getItemNameById(selectedOrder.cookie_id, selectedOrder.item_id, selectedOrder.item_title) === '未知商品' && (
@@ -416,39 +407,27 @@ const OrderList: React.FC = () => {
                         <span>去「商品管理」同步商品后自动显示标题 →</span>
                       </button>
                     )}
-                    <div className="text-sm text-gray-500">商品ID: {selectedOrder.item_id}</div>
+                    <div className="text-xs text-muted break-all">商品ID: {selectedOrder.item_id}</div>
                     {selectedOrder.item_price && (
-                      <div className="text-sm text-gray-500 mt-1">标价: ¥{selectedOrder.item_price}</div>
+                      <div className="text-xs text-muted mt-0.5">标价: ¥{selectedOrder.item_price}</div>
                     )}
                   </div>
                 </div>
               </div>
 
               {/* Buyer Info */}
-              <div className="space-y-4">
-                <h4 className="text-lg font-bold text-gray-800">买家信息</h4>
-                <div className="p-4 bg-gray-50 rounded-xl space-y-3">
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">买家ID</div>
-                    <div className="font-bold text-gray-900">{selectedOrder.buyer_id}</div>
-                  </div>
+              <div className="space-y-2">
+                <h4 className="text-sm font-extrabold text-ink">买家信息</h4>
+                <div className="p-3 bg-surface-subtle rounded-xl space-y-1.5 text-xs">
+                  <div className="flex items-baseline gap-1.5 break-all"><span className="shrink-0 text-muted">买家ID</span><span className="font-bold text-ink">{selectedOrder.buyer_id}</span></div>
                   {selectedOrder.receiver_name && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-1">收货人</div>
-                      <div className="font-medium text-gray-700">{selectedOrder.receiver_name}</div>
-                    </div>
+                    <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">收货人</span><span className="text-ink">{selectedOrder.receiver_name}</span></div>
                   )}
                   {selectedOrder.receiver_phone && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-1">联系电话</div>
-                      <div className="font-mono text-sm text-gray-700">{selectedOrder.receiver_phone}</div>
-                    </div>
+                    <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">联系电话</span><span className="font-mono text-ink">{selectedOrder.receiver_phone}</span></div>
                   )}
                   {selectedOrder.receiver_address && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-1">收货地址</div>
-                      <div className="text-sm text-gray-700">{selectedOrder.receiver_address}</div>
-                    </div>
+                    <div className="flex items-baseline gap-1.5"><span className="shrink-0 text-muted">收货地址</span><span className="text-ink break-words">{selectedOrder.receiver_address}</span></div>
                   )}
                 </div>
               </div>
@@ -461,7 +440,7 @@ const OrderList: React.FC = () => {
               <div className="flex gap-3 w-full">
                 <button
                   onClick={closeDetailModal}
-                  className="flex-1 px-6 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold transition-colors"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-surface-subtle text-ink font-bold transition-colors hover:bg-surface-muted"
                 >
                   关闭
                 </button>
@@ -471,7 +450,7 @@ const OrderList: React.FC = () => {
                       closeDetailModal();
                       handleShip(selectedOrder.order_id);
                     }}
-                    className="flex-1 px-6 py-3 rounded-xl ios-btn-primary font-bold shadow-lg shadow-blue-200"
+                    className="flex-1 px-4 py-2.5 rounded-xl ios-btn-primary font-bold"
                   >
                     立即发货
                   </button>

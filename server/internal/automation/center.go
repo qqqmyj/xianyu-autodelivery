@@ -383,7 +383,11 @@ func (c *Center) handleTask(ctx context.Context, task Task) (bool, error) {
 		return c.handleBargainPending(ctx, task)
 	}
 	if task.TriggerType == TriggerOrderCompleted {
-		// 买家确认收货事件只更新本地订单完成事实，自动评价由账号任务扫描该事实后独立执行。
+		// 买家确认收货事件更新本地订单完成事实；若账号选择「确认收货后求花」，此时立即推送官方求花卡片。
+		// 求花失败只记日志，不影响订单事实落库与自动评价扫描。
+		if flowerErr := c.afterConfirmFlower(ctx, task); flowerErr != nil && c.logger != nil {
+			c.logger.Warn("确认收货后求小红花失败", "account", task.AccountID, "order_id", task.OrderID, "err", flowerErr)
+		}
 		return true, nil
 	}
 	if task.TriggerType == TriggerOrderPaid && !task.ForceConfirmShipment {
@@ -777,11 +781,13 @@ func (c *Center) handleFlowerReceived(ctx context.Context, task Task) (bool, err
 	return true, nil
 }
 
-const defaultFlowerHintText = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+const (
+	defaultFlowerHintText        = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+	defaultConfirmedFlowerHintText = "交易完成啦～如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+)
 
-// afterDeliveryFlower 在付款发货成功后立即向买家推送官方求赠小红花卡片，
-// 并按账号设置额外发送一次可选的文字提醒。
-// 官方求花接口在卖家确认发货后即可调用，不必等待买家确认收货；
+// afterDeliveryFlower 在付款发货成功后按账号选择的求花时机决定是否推送官方求花卡片。
+// 仅当求花时机为 delivery（发货后）时执行；confirmed 模式等待买家确认收货事件。
 // 官方卡片与定时扫描共用 auto_flower 订单幂等键，同一订单只求一次。
 func (c *Center) afterDeliveryFlower(ctx context.Context, task Task) error {
 	if c == nil || c.store == nil || task.AccountID == "" || task.OrderID == "" {
@@ -791,30 +797,56 @@ func (c *Center) afterDeliveryFlower(ctx context.Context, task Task) error {
 	if err != nil {
 		return fmt.Errorf("读取账号求花设置: %w", err)
 	}
-	if !settings.AutoFlowerEnabled {
+	if !settings.AutoFlowerEnabled || settings.AutoFlowerTrigger == db.AutoFlowerTriggerConfirmed {
 		return nil
 	}
+	return c.runFlowerForTask(ctx, task, settings)
+}
+
+// afterConfirmFlower 在买家确认收货事件发生后，若账号选择 confirmed 模式则立即推送官方求花卡片。
+func (c *Center) afterConfirmFlower(ctx context.Context, task Task) error {
+	if c == nil || c.store == nil || task.AccountID == "" || task.OrderID == "" {
+		return nil
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		return fmt.Errorf("读取账号求花设置: %w", err)
+	}
+	if !settings.AutoFlowerEnabled || settings.AutoFlowerTrigger != db.AutoFlowerTriggerConfirmed {
+		return nil
+	}
+	return c.runFlowerForTask(ctx, task, settings)
+}
+
+// runFlowerForTask 按当前求花时机推送官方求花卡片，并按需发送可选的文字提醒。
+func (c *Center) runFlowerForTask(ctx context.Context, task Task, settings db.AccountTaskSettings) error {
 	var errs []error
 	if flowerErr := c.taskRunner.runAutoFlowerImmediately(ctx, settings, task.OrderID); flowerErr != nil {
-		errs = append(errs, fmt.Errorf("发货后推送官方求花卡片: %w", flowerErr))
+		errs = append(errs, fmt.Errorf("推送官方求花卡片: %w", flowerErr))
 	}
 	if settings.AutoFlowerDeliveryHint {
-		if hintErr := c.afterDeliveryFlowerHint(ctx, task); hintErr != nil {
+		if hintErr := c.afterDeliveryFlowerHint(ctx, task, settings); hintErr != nil {
 			errs = append(errs, hintErr)
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// afterDeliveryFlowerHint 在付款发货成功后额外发送一次求小红花文字提醒（默认关闭，避免与官方卡片重复）。
+// afterDeliveryFlowerHint 在求花时机到达后额外发送一次求小红花文字提醒（默认关闭，避免与官方卡片重复）。
 // 同一订单以独立的 auto_flower_hint 运行记录做幂等。
-func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task) error {
+func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task, provided ...db.AccountTaskSettings) error {
 	if c == nil || c.store == nil || c.senders == nil || task.AccountID == "" || task.OrderID == "" {
 		return nil
 	}
-	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
-	if err != nil {
-		return fmt.Errorf("读取账号求花设置: %w", err)
+	settings := db.AccountTaskSettings{}
+	if len(provided) > 0 {
+		settings = provided[0]
+	} else {
+		var err error
+		settings, err = c.store.AccountTasks.Get(ctx, task.AccountID)
+		if err != nil {
+			return fmt.Errorf("读取账号求花设置: %w", err)
+		}
 	}
 	if !settings.AutoFlowerEnabled || !settings.AutoFlowerDeliveryHint {
 		return nil
@@ -828,7 +860,7 @@ func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task) error {
 		RunKey: runKey, CookieID: task.AccountID, TaskType: "auto_flower_hint", TargetID: task.OrderID,
 	}, time.Now().UTC().Unix())
 	if err != nil {
-		return fmt.Errorf("登记发货后求花提醒: %w", err)
+		return fmt.Errorf("登记求花提醒: %w", err)
 	}
 	if !claimed {
 		return nil
@@ -838,12 +870,15 @@ func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task) error {
 	}
 	sender, ok := c.senders.Sender(task.AccountID)
 	if !ok {
-		finishErr := finish("failed", 0, 1, "账号未在线，无法发送发货后求花提醒")
-		return errors.Join(errors.New("账号未在线，无法发送发货后求花提醒"), finishErr)
+		finishErr := finish("failed", 0, 1, "账号未在线，无法发送求花提醒")
+		return errors.Join(errors.New("账号未在线，无法发送求花提醒"), finishErr)
 	}
 	text := strings.TrimSpace(settings.FlowerHintText)
 	if text == "" {
 		text = defaultFlowerHintText
+		if settings.AutoFlowerTrigger == db.AutoFlowerTriggerConfirmed {
+			text = defaultConfirmedFlowerHintText
+		}
 	}
 	if sendErr := sender.SendText(ctx, task.ChatID, task.BuyerID, text); sendErr != nil {
 		finishErr := finish("failed", 0, 1, sendErr.Error())

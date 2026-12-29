@@ -102,9 +102,28 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动求小红花</h4>
               <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted">发货成功后立即向买家推送官方求赠小红花卡片，无需等确认收货；同一订单只求一次。</p>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              {form.auto_flower_trigger === 'confirmed'
+                ? '等买家确认收货后再推送官方求赠小红花卡片，避免过早打扰；同一订单只求一次。'
+                : '发货成功后立即向买家推送官方求赠小红花卡片，无需等确认收货；同一订单只求一次。'}
+            </p>
             {form.auto_flower_enabled === true && (
-              <div className="mt-3 border-t border-line/60 pt-3">
+              <div className="mt-3 border-t border-line/60 pt-3 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 text-[11px] font-bold text-muted">求花时机</span>
+                  <div role="group" aria-label="求花时机" className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+                    {([
+                      { value: 'delivery', label: '发货后' },
+                      { value: 'confirmed', label: '确认收货后' },
+                    ] as const).map(option => (
+                      <button key={option.value} type="button" aria-pressed={(form.auto_flower_trigger || 'delivery') === option.value}
+                        onClick={() => setForm(current => ({ ...current, auto_flower_trigger: option.value }))}
+                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.auto_flower_trigger || 'delivery') === option.value ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted hover:text-ink'}`}>
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button type="button" onClick={() => setHintOpen(current => !current)}
                     className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
@@ -127,8 +146,10 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                     {form.auto_flower_delivery_hint === true && (
                       <div className="mt-3">
                         <label className="block text-xs font-extrabold text-ink">自定义提醒文案（留空使用默认）</label>
-                        <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
-                          placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+                        <textarea aria-label="求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
+                          placeholder={form.auto_flower_trigger === 'confirmed'
+                            ? '交易完成啦～如果方便，麻烦送我一朵小红花支持一下，谢谢老板！'
+                            : '已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！'}
                           onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
                           className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
                       </div>

@@ -39,7 +39,7 @@ func (r *AccountTaskRepository) SaveSettings(ctx context.Context, settings autom
 	}
 	return r.store.AccountTasks.Upsert(ctx, db.AccountTaskSettings{
 		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
-		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
+		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerTrigger: settings.AutoFlowerTrigger, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
 		AutoReceiveFlowerEnabled: settings.AutoReceiveFlowerEnabled,
 		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
@@ -83,7 +83,7 @@ func (r *AccountTaskRepository) validate() error {
 func accountTaskSettingsModel(settings db.AccountTaskSettings) automationapp.AccountTaskSettings {
 	return automationapp.AccountTaskSettings{
 		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
-		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
+		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerTrigger: settings.AutoFlowerTrigger, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
 		AutoReceiveFlowerEnabled: settings.AutoReceiveFlowerEnabled,
 		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
