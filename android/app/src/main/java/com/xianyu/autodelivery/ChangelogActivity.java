@@ -15,6 +15,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.43", "versionCode 49 · 2026-12-29",
+                    "· 更换 App 图标为「戴墨镜点赞的小黄太阳」，抠图去白底并适配各分辨率与 Android 自适应图标\n"
+                    + "· 其余功能不变，覆盖安装保留全部账号、订单、卡密、规则与壁纸"},
             {"v1.1.42", "versionCode 48 · 2026-12-29",
                     "· 源码已开源到 GitHub（qqqmyj/xianyu-autodelivery），并新增「检测更新」功能，直接对接本项目 GitHub Releases\n"
                     + "· 入口：「工具 → 更多设置与工具 → 检测更新」，或「更新说明」页顶部的「检测更新」按钮；发现新版本可一键下载并安装 APK\n"
