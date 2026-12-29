@@ -145,6 +145,8 @@ type Order struct {
 	SellerRated bool
 	// FlowerRequested 表示卖家是否已向买家索要过小红花。
 	FlowerRequested bool
+	// FlowerReceived 表示卖家是否已收下买家赠送的小红花。
+	FlowerReceived bool
 	// SellerFeedback 是卖家评价内容。
 	SellerFeedback string
 	// BuyerRated 表示买家是否已评价卖家。

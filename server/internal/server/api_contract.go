@@ -83,6 +83,8 @@ type cookieSummaryResponse struct {
 	AutoFlowerDeliveryHint bool `json:"auto_flower_delivery_hint"`
 	// FlowerHintText 是发货成功后的自定义求花提醒文案。
 	FlowerHintText string `json:"flower_hint_text"`
+	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花。
+	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
 	// RateContent 是自动评价文案。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示自动擦亮计划是否启用。

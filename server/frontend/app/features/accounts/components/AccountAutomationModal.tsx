@@ -1,5 +1,5 @@
-import { CalendarClock,CheckCircle2,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
-import React,{ useEffect,useRef } from 'react';
+import { CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
+import React,{ useEffect,useRef,useState } from 'react';
 import { showToast } from '../../../../shared/browser/toast';
 import { AccountDetail,AccountTaskSettings } from '../api';
 import { useAccountAutomation } from '../accountAutomationHooks';
@@ -29,6 +29,8 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   const prevSaved = useRef(false);
   // shownError 记录已提示过的错误内容，避免重复弹提示。
   const shownError = useRef('');
+  // hintOpen 控制次要的「自定义文字提醒」是否展开，默认收起以保持求花卡片简洁。
+  const [hintOpen, setHintOpen] = useState(false);
 
   useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
     if (saved && !prevSaved.current) {
@@ -112,29 +114,65 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                   <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
                 </div>
                 {form.auto_flower_enabled === true && (
-                  <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-extrabold text-slate-800">额外发一条文字提醒</div>
-                        <p className="mt-0.5 text-[11px] leading-4 text-slate-500">默认关闭：官方求花卡片已包含提醒，避免重复打扰买家；需要时再开启。</p>
-                      </div>
-                      <Toggle checked={form.auto_flower_delivery_hint === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint === true) }))} label="额外发一条文字提醒" />
+                  <div className="mt-3 border-t border-line/60 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button type="button" onClick={() => setHintOpen(current => !current)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+                        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${hintOpen ? 'rotate-180' : ''}`} />
+                        自定义文字提醒{hintOpen ? '' : '（可选）'}
+                      </button>
+                      <span className="text-[11px] text-muted">
+                        {form.auto_flower_delivery_hint === true ? '已开启额外提醒' : '默认仅推送官方卡片'}
+                      </span>
                     </div>
-                    {form.auto_flower_delivery_hint === true && (
-                      <div className="mt-3">
-                        <label className="block text-xs font-extrabold text-slate-600">自定义提醒文案（留空使用默认）</label>
-                        <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
-                          placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
-                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
-                          className="mt-2 h-20 w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm leading-5 text-slate-800 placeholder:text-slate-400 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                    {hintOpen && (
+                      <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <div className="text-xs font-extrabold text-ink">额外发一条文字提醒</div>
+                            <p className="mt-0.5 text-[11px] leading-4 text-muted">默认关闭：官方求花卡片已包含提醒，避免重复打扰买家；需要时再开启。</p>
+                          </div>
+                          <Toggle checked={form.auto_flower_delivery_hint === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint === true) }))} label="额外发一条文字提醒" />
+                        </div>
+                        {form.auto_flower_delivery_hint === true && (
+                          <div className="mt-3">
+                            <label className="block text-xs font-extrabold text-ink">自定义提醒文案（留空使用默认）</label>
+                            <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
+                              placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+                              onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
+                              className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
                 <div className="mt-4 flex items-center justify-end gap-3">
                   <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
-                    className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
+                    className="flex items-center gap-2 rounded-xl bg-surface-subtle px-3 py-2 text-xs font-extrabold text-ink hover:bg-gray-200/60 disabled:opacity-50">
                     {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-start gap-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Gift className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h4 className="font-black text-slate-900">自动收下小红花</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
+                  </div>
+                  <Toggle checked={form.auto_receive_flower_enabled !== false} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" />
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-slate-400">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
+                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('receive_flower')}
+                    className="flex shrink-0 items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                    {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
                   </button>
                 </div>
               </div>

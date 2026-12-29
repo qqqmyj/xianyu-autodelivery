@@ -294,6 +294,9 @@ func (c *Center) handleTask(ctx context.Context, task Task) (bool, error) {
 	if task.TriggerType == "" || task.AccountID == "" {
 		return false, nil
 	}
+	if task.TriggerType == TriggerFlowerReceived {
+		return c.handleFlowerReceived(ctx, task)
+	}
 	// 简化付款消息只有会话标识，先从本账号待发货订单回填订单事实，再记录事件和匹配规则。
 	if // resolveErr 保存简化消息订单事实回填错误
 	resolvedTask, resolveErr := c.resolvePaidTaskOrder(ctx, task); resolveErr != nil {
@@ -752,6 +755,28 @@ func buildTriggerKey(task Task) string {
 }
 
 // defaultFlowerHintText 是发货成功后提醒买家送小红花的默认文案。
+// handleFlowerReceived 在收到买家赠送小红花的系统消息后自动收下。
+// 收花只作用于卖家自身，不进入订单事实写入、卖家角色核验或规则匹配；按订单幂等，失败只记日志。
+func (c *Center) handleFlowerReceived(ctx context.Context, task Task) (bool, error) {
+	if c == nil || c.store == nil || c.store.AccountTasks == nil || task.OrderID == "" {
+		return false, nil
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		return false, fmt.Errorf("读取账号收花设置: %w", err)
+	}
+	if !settings.AutoReceiveFlowerEnabled {
+		return false, nil
+	}
+	if err := c.taskRunner.runReceiveFlowerImmediately(ctx, settings, task.OrderID); err != nil {
+		if c.logger != nil {
+			c.logger.Warn("自动收下小红花失败", "account", task.AccountID, "order_id", task.OrderID, "err", err)
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
 const defaultFlowerHintText = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
 
 // afterDeliveryFlower 在付款发货成功后立即向买家推送官方求赠小红花卡片，

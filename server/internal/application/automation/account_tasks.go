@@ -17,8 +17,11 @@ var ErrInvalidTaskType = errors.New("不支持的任务类型")
 // TaskAutoRate 表示自动评价任务。
 const TaskAutoRate = "auto_rate"
 
-// TaskAutoFlower 表示确认收货后自动求小红花任务。
+// TaskAutoFlower 表示发货成功后自动求小红花任务。
 const TaskAutoFlower = "auto_flower"
+
+// TaskReceiveFlower 表示批量收下买家赠送的小红花任务。
+const TaskReceiveFlower = "receive_flower"
 
 // TaskAutoPolish 表示商品擦亮任务。
 const TaskAutoPolish = "auto_polish"
@@ -38,6 +41,8 @@ type AccountTaskSettings struct {
 	AutoFlowerDeliveryHint bool `json:"auto_flower_delivery_hint"`
 	// FlowerHintText 是发货成功后的自定义求花提醒文案。
 	FlowerHintText string `json:"flower_hint_text"`
+	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花。
+	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
 	// RateContent 是自动评价使用的文字内容。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示是否启用商品擦亮。
@@ -177,7 +182,7 @@ func (s *Service) Run(ctx context.Context, accountID, taskType string) (TaskSumm
 	if s == nil || s.runner == nil {
 		return TaskSummary{}, ErrUnavailable
 	}
-	if taskType != TaskAutoRate && taskType != TaskAutoFlower && taskType != TaskAutoPolish {
+	if taskType != TaskAutoRate && taskType != TaskAutoFlower && taskType != TaskReceiveFlower && taskType != TaskAutoPolish {
 		return TaskSummary{}, ErrInvalidTaskType
 	}
 	return s.runner.RunAccountTask(ctx, strings.TrimSpace(accountID), taskType)

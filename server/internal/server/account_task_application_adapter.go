@@ -7,6 +7,7 @@ func newApplicationAccountTaskSettingsResponse(settings automationapp.AccountTas
 	return accountTaskSettingsResponse{
 		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
 		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
+		AutoReceiveFlowerEnabled: settings.AutoReceiveFlowerEnabled,
 		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
 		LastRateScanAt: settings.LastRateScanAt, LastPolishDate: settings.LastPolishDate, LastPolishAt: settings.LastPolishAt,

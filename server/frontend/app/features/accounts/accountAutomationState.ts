@@ -7,6 +7,7 @@ export const buildAccountTaskDefaults = (account: AccountDetail): AccountTaskSet
   auto_rate_enabled: account.auto_rate_enabled === true,
   auto_flower_enabled: account.auto_flower_enabled === true,
   auto_flower_delivery_hint: account.auto_flower_delivery_hint === true,
+  auto_receive_flower_enabled: account.auto_receive_flower_enabled !== false,
   flower_hint_text: account.flower_hint_text || '',
   rate_content: account.rate_content || '不错的买家，交易愉快',
   auto_polish_enabled: account.auto_polish_enabled === true,

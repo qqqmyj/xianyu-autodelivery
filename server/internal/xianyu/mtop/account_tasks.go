@@ -23,6 +23,9 @@ const (
 	// RequireFlowerAPI 是卖家向已发货或已确认收货订单的买家索要小红花的端点；
 	// 成功后平台会在买家会话中推送一张求花卡片，同一订单只可成功一次。
 	RequireFlowerAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.idlemessage.red.flower/1.0/"
+	// ReceiveFlowerAPI 是卖家收下买家赠送的小红花的端点；
+	// 买家送花后调用一次即可收下并开启对应红包/挂件，同一订单无需重复调用。
+	ReceiveFlowerAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.red.flower.seller.receive/1.0/"
 )
 
 // PendingRateOrder 用于本次流程后续判断的PendingRate订单
@@ -117,6 +120,45 @@ func (c *ClientImpl) RequireFlower(ctx context.Context, cookiesStr, orderID stri
 		return nil, err
 	}
 	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+}
+
+// ReceiveFlower 收下买家在指定订单赠送的小红花。
+// 平台没有批量收花接口，批量操作由调用方按订单逐笔调用并保证同一订单幂等。
+func (c *ClientImpl) ReceiveFlower(ctx context.Context, cookiesStr, orderID string) (*AccountTaskResult, error) {
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		return nil, fmt.Errorf("订单号不能为空")
+	}
+	decoded, updated, err := c.accountTaskRequest(ctx, cookiesStr, firstNonEmptyURL(c.ReceiveFlowerURL, ReceiveFlowerAPI),
+		"mtop.taobao.red.flower.seller.receive", "1.0", map[string]any{
+			"orderNo": orderID, "drawModel": 0, "channel": "", "bizType": "",
+		}, "https://www.goofish.com/")
+	if err != nil {
+		return nil, err
+	}
+	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+}
+
+// IsReceiveFlowerPermanentErr 判断收花接口是否明确返回不可重试的业务结果
+// （订单未赠送小红花、已经收下、状态不允许等），此类结果不应继续自动重试。
+func IsReceiveFlowerPermanentErr(err error) bool {
+	if err == nil || IsSessionExpiredErr(err) || IsRiskVerificationErr(err) || IsMTopTokenExpiredErr(err) {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	var responseErr *MTopResponseError
+	if errors.As(err, &responseErr) {
+		text += " " + strings.ToLower(strings.Join(responseErr.Ret, " "))
+	}
+	if !strings.Contains(text, "fail_biz_bad_request") && !strings.Contains(text, "fail_biz_order_status") {
+		return false
+	}
+	for _, reason := range []string{"已收下", "已领取", "已经收", "未赠送", "未送花", "没有小红花", "无小红花", "不能收", "订单状态", "重复"} {
+		if strings.Contains(text, reason) {
+			return true
+		}
+	}
+	return false
 }
 
 // IsRequireFlowerPermanentErr 判断求花接口是否明确返回不可重试的业务拒绝

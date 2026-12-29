@@ -28,6 +28,7 @@ func (g *Gateway) handlers() map[string]handlerFunc {
 		APIRateList:          g.handleRateList,
 		APIRateCreate:        g.handleRateCreate,
 		APIRequireFlower:     g.handleRequireFlower,
+		APIReceiveFlower:     g.handleReceiveFlower,
 		APIPolish:            g.handlePolish,
 		APIPolishBackup:      g.handlePolish,
 		APIDownShelf:         g.handleDownShelf,
@@ -372,6 +373,22 @@ func (g *Gateway) handleRequireFlower(acct *account, data map[string]any) ([]str
 		return failure(RetFlowerNotAllowed)
 	}
 	order.FlowerRequested = true
+	return success(map[string]any{})
+}
+
+// handleReceiveFlower 收下买家赠送的小红花：只有已赠送且尚未收下的订单可成功。
+func (g *Gateway) handleReceiveFlower(acct *account, data map[string]any) ([]string, any) {
+	order := g.sellerOrder(acct, dataString(data, "orderNo"))
+	if order == nil {
+		return failure(RetOrderNotFound)
+	}
+	if order.FlowerReceived {
+		return failure(RetFlowerAlreadyReceived)
+	}
+	if !order.FlowerRequested {
+		return failure(RetFlowerNotReceived)
+	}
+	order.FlowerReceived = true
 	return success(map[string]any{})
 }
 

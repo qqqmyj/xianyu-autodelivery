@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +25,8 @@ const (
 	TriggerOrderPaid    = "order_paid"
 	// TriggerOrderCompleted 表示买家确认收货后平台发出的完成交易系统提示；仅用于更新本地订单事实。
 	TriggerOrderCompleted = "order_completed"
+	// TriggerFlowerReceived 表示卖家收到买家赠送小红花的系统提示；仅用于自动收下小红花。
+	TriggerFlowerReceived = "flower_received"
 	// TriggerBargainPending 表示砍价“我已小刀，待刀成”系统阶段；它不是用户可配置规则触发器。
 	TriggerBargainPending       = "bargain_pending"
 	TriggerBuyerReviewed        = "buyer_reviewed"
@@ -118,6 +121,10 @@ func ExtractTaskFromWS(accountID, cookieStr string, raw map[string]any) *Task {
 	if f.text == "" && f.redReminder == "" && f.reminderNotice == "" && f.taskName == "" && f.cardTitle == "" && f.buttonText == "" && f.updateKey == "" {
 		return nil
 	}
+	// 收花系统卡片里的订单号可能只出现在展示文案中，先补齐订单号再构造任务。
+	if isFlowerReceivedEvent(f) && f.orderID == "" {
+		f.orderID = extractFlowerOrderID(f)
+	}
 	// task 保存待交给中心的系统事件；缺少角色只保留为待核验任务，不能根据文案或发送者推断买卖身份。
 	task := &Task{
 		Source:    "ws",
@@ -144,6 +151,8 @@ func ExtractTaskFromWS(accountID, cookieStr string, raw map[string]any) *Task {
 		task.TriggerType = TriggerOrderPaid
 	case isOrderCreatedEvent(f):
 		task.TriggerType = TriggerOrderCreated
+	case isFlowerReceivedEvent(f):
+		task.TriggerType = TriggerFlowerReceived
 	case isOrderCompletedEvent(f):
 		task.TriggerType = TriggerOrderCompleted
 		task.OrderStatus = "completed"
@@ -600,6 +609,31 @@ func isOrderCompletedEvent(f rawFields) bool {
 	// message 汇总平台卡片展示字段，只接受确认收货后的固定评价提醒，避免把普通评价文案误记为订单完成。
 	message := strings.Join([]string{f.text, f.redReminder, f.reminderNotice, f.title, f.detail, f.taskName, f.cardTitle}, "\n")
 	return strings.Contains(message, "快给ta一个评价吧") || strings.Contains(message, "买家已确认收货")
+}
+
+// isFlowerReceivedEvent 判定卖家收到买家赠送小红花的系统提示。
+// 必须带系统消息标记，避免把普通聊天中的「小红花」文字误当作送花事件。
+func isFlowerReceivedEvent(f rawFields) bool {
+	if f.orderRole == "buyer" || !isSystemEvent(f) {
+		return false
+	}
+	message := strings.Join([]string{f.text, f.reminderContent, f.redReminder, f.reminderNotice,
+		f.title, f.detail, f.taskName, f.cardTitle, f.buttonText}, "\n")
+	return strings.Contains(message, "收到小红花") ||
+		strings.Contains(message, "收到一朵小红花") ||
+		strings.Contains(message, "送出一朵小红花") ||
+		strings.Contains(message, "赠送小红花") ||
+		(strings.Contains(message, "小红花") && strings.Contains(message, "收下"))
+}
+
+// flowerOrderIDPattern 匹配闲鱼 6~24 位订单号。
+var flowerOrderIDPattern = regexp.MustCompile(`\d{6,24}`)
+
+// extractFlowerOrderID 从收花系统卡片文案中提取订单号，兼容订单号只出现在展示文本中的协议版本。
+func extractFlowerOrderID(f rawFields) string {
+	message := strings.Join([]string{f.text, f.reminderContent, f.redReminder, f.reminderNotice,
+		f.title, f.detail, f.taskName, f.cardTitle, f.updateKey}, "\n")
+	return flowerOrderIDPattern.FindString(message)
 }
 
 // isPriceModifiedEvent 判断卖家改价后的确认卡片，避免它沿用“等待买家付款”文案时被重复识别为拍下事件。

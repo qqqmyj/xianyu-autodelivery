@@ -85,6 +85,7 @@ export interface AccountDetail {
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
 	auto_flower_delivery_hint?: boolean;
+	auto_receive_flower_enabled?: boolean;
 	flower_hint_text?: string;
 	/** 自动评价使用的文案。 */
 	rate_content?: string;
@@ -113,6 +114,7 @@ export interface AccountTaskSettings {
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
 	auto_flower_delivery_hint?: boolean;
+	auto_receive_flower_enabled?: boolean;
 	flower_hint_text?: string;
 	/** 自动评价文案。 */
 	rate_content: string;
@@ -135,7 +137,7 @@ export interface AccountTaskSettings {
 /** 由当前 feature adapter 归一后的 AccountTaskSummary UI 模型；不直接暴露 HTTP DTO。 */
 export interface AccountTaskSummary {
 	/** 任务类型。 */
-	task_type: 'auto_rate' | 'auto_flower' | 'auto_polish';
+	task_type: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'auto_polish';
 	/** 发现的任务数量。 */
 	found: number;
 	/** 成功处理的任务数量。 */
@@ -283,6 +285,7 @@ export interface AccountSummaryResponse {
   /** 自动求小红花计划开关。 */
   auto_flower_enabled?: boolean;
   auto_flower_delivery_hint?: boolean;
+  auto_receive_flower_enabled?: boolean;
   flower_hint_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
@@ -416,6 +419,7 @@ export interface AccountTaskSettingsResponse {
   /** 是否启用自动求小红花。 */
   auto_flower_enabled?: boolean;
   auto_flower_delivery_hint?: boolean;
+  auto_receive_flower_enabled?: boolean;
   flower_hint_text?: string;
   /** 自动评价文案。 */
   rate_content: string;

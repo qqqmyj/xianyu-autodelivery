@@ -60,6 +60,10 @@ const (
 	RetFlowerAlreadyRequested = "FAIL_BIZ_BAD_REQUEST::已求过小红花"
 	// RetFlowerNotAllowed 是订单未确认收货或状态不允许求花的标记。
 	RetFlowerNotAllowed = "FAIL_BIZ_BAD_REQUEST::当前订单不能求小红花"
+	// RetFlowerNotReceived 是订单尚未赠送小红花、无花可收的标记。
+	RetFlowerNotReceived = "FAIL_BIZ_BAD_REQUEST::订单未赠送小红花"
+	// RetFlowerAlreadyReceived 是同一订单的小红花已收下的标记。
+	RetFlowerAlreadyReceived = "FAIL_BIZ_BAD_REQUEST::已收下小红花"
 	// RetOrderNotFound 是订单不存在或不属于当前卖家的标记。
 	RetOrderNotFound = "FAIL_BIZ_ORDER_NOT_EXIST::订单不存在"
 	// RetOrderStatusInvalid 是订单当前状态不允许该操作的标记。
@@ -100,6 +104,8 @@ const (
 	APIRateCreate = "mtop.taobao.idle.rate.create"
 	// APIRequireFlower 向已发货或已确认收货订单的买家索要小红花。
 	APIRequireFlower = "mtop.taobao.idlemessage.red.flower"
+	// APIReceiveFlower 收下买家在指定订单赠送的小红花。
+	APIReceiveFlower = "mtop.taobao.red.flower.seller.receive"
 	// APIPolish 擦亮商品（主接口）。
 	APIPolish = "mtop.taobao.idle.item.polish"
 	// APIDownShelf 下架在售商品；只改变在售状态，不删除商品。

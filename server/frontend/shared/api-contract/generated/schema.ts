@@ -2765,6 +2765,7 @@ export interface components {
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
             auto_flower_delivery_hint?: boolean;
+            auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
@@ -2778,6 +2779,7 @@ export interface components {
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
             auto_flower_delivery_hint?: boolean;
+            auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
@@ -2788,7 +2790,7 @@ export interface components {
         };
         AccountTaskRunRequest: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_flower" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "auto_polish";
         };
         AccountTaskRunResponse: {
             id: number;
@@ -2810,7 +2812,7 @@ export interface components {
         };
         AccountTaskSummaryResponse: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_flower" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "auto_polish";
             found: number;
             success: number;
             failed: number;
@@ -3569,6 +3571,7 @@ export interface components {
             auto_rate_enabled: boolean;
             auto_flower_enabled?: boolean;
             auto_flower_delivery_hint?: boolean;
+            auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;

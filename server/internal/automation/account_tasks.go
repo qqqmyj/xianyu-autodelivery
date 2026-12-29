@@ -18,6 +18,7 @@ import (
 const (
 	TaskAutoRate       = "auto_rate"
 	TaskAutoFlower     = "auto_flower"
+	TaskReceiveFlower  = "receive_flower"
 	TaskAutoPolish     = "auto_polish"
 	polishItemPageSize = 20
 	polishItemMaxPages = 20
@@ -49,6 +50,11 @@ type AccountTaskClient interface {
 // flowerTaskClient 是求小红花的可选平台能力，避免扩大所有账号任务测试替身的基础契约。
 type flowerTaskClient interface {
 	RequireFlower(ctx context.Context, cookiesStr, orderID string) (*mtop.AccountTaskResult, error)
+}
+
+// receiveFlowerTaskClient 是收下买家赠送小红花的可选平台能力，与求花接口分离兼容既有测试替身。
+type receiveFlowerTaskClient interface {
+	ReceiveFlower(ctx context.Context, cookiesStr, orderID string) (*mtop.AccountTaskResult, error)
 }
 
 // accountTaskCookieWriter 表示能够保留 Cookie 快照 metadata 的账号任务写回能力。
@@ -208,6 +214,8 @@ func (c *accountTaskCoordinator) runConfiguredAccountTask(ctx context.Context, s
 		summary, err = c.runAutoRate(ctx, settings)
 	case TaskAutoFlower:
 		summary, err = c.runAutoFlower(ctx, settings)
+	case TaskReceiveFlower:
+		summary, err = c.runReceiveFlower(ctx, settings, true)
 	case TaskAutoPolish:
 		summary, err = c.runAutoPolish(ctx, settings, beijingNow(), true)
 	default:
@@ -293,6 +301,30 @@ func (c *accountTaskCoordinator) scanAccountTasks(ctx context.Context) {
 			} else {
 				c.logger.Debug("自动求小红花扫描完成", "account", setting.CookieID,
 					"found", flowerSummary.Found, "success", flowerSummary.Success, "failed", flowerSummary.Failed, "skipped", flowerSummary.Skipped)
+			}
+		}
+		if setting.AutoReceiveFlowerEnabled {
+			if blocked, _ := c.accountTaskSessionBlocked(ctx, setting.CookieID); blocked {
+				continue
+			}
+			if riskBlocked, _ := c.accountTaskRiskBlocked(ctx, setting.CookieID); riskBlocked {
+				continue
+			}
+			// 定时补收只扫描已确认收货订单，避免刚发货就向平台试探收花。
+			receiveSummary, receiveErr := c.runReceiveFlower(ctx, setting, false)
+			c.noteAccountTaskRisk(ctx, setting.CookieID, receiveErr)
+			if receiveErr != nil && mtop.IsSessionExpiredErr(receiveErr) {
+				receiveErr = c.recoverAccountTaskCredential(ctx, setting.CookieID, receiveErr)
+			}
+			if receiveErr != nil {
+				if errors.Is(receiveErr, errAccountTaskCredentialRenewed) {
+					c.logger.Info("自动收下小红花因凭证续期暂停，下一轮自动重试", "account", setting.CookieID, "err", receiveErr)
+				} else {
+					c.logger.Warn("自动收下小红花扫描失败", "account", setting.CookieID, "err", receiveErr)
+				}
+			} else if receiveSummary.Success > 0 {
+				c.logger.Info("自动收下小红花完成", "account", setting.CookieID,
+					"found", receiveSummary.Found, "success", receiveSummary.Success, "failed", receiveSummary.Failed, "skipped", receiveSummary.Skipped)
 			}
 		}
 		if setting.AutoPolishEnabled && polishDue(setting, now) {
@@ -658,6 +690,118 @@ func (c *accountTaskCoordinator) runAutoFlowerForOrder(ctx context.Context, sett
 		}
 		if mtop.IsSessionExpiredErr(flowerErr) || mtop.IsMTopTokenExpiredErr(flowerErr) || mtop.IsRiskVerificationErr(flowerErr) {
 			return "failed", flowerErr
+		}
+		return "failed", nil
+	}
+	updatedCookies, cookieErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, result.UpdatedCookies, credential)
+	if cookieErr != nil {
+		return "", c.quarantineAccountTaskRun(ctx, runKey, 1, 0, cookieErr)
+	}
+	*current = updatedCookies
+	if finishErr := c.finishAccountTaskRun(ctx, runKey, "success", 1, 0, "", 0); finishErr != nil {
+		return "", finishErr
+	}
+	return "success", nil
+}
+
+// runReceiveFlower 逐单收下买家赠送的小红花；平台未提供批量接口，批量收花由本地订单逐笔调用完成。
+// includeShipped=false 时只扫描已确认收货订单（定时自动补收），true 时同时包含已发货订单（手动批量收花）。
+func (c *accountTaskCoordinator) runReceiveFlower(ctx context.Context, settings db.AccountTaskSettings, includeShipped bool) (AccountTaskSummary, error) {
+	summary := AccountTaskSummary{TaskType: TaskReceiveFlower}
+	if c.repository == nil {
+		return summary, fmt.Errorf("账号任务存储未初始化")
+	}
+	receiver, ok := c.client().(receiveFlowerTaskClient)
+	if !ok || receiver == nil {
+		return summary, fmt.Errorf("收小红花客户端未初始化")
+	}
+	orderIDs, err := c.repository.DueReceiveFlowerOrderIDs(ctx, settings.CookieID, 200, includeShipped)
+	if err != nil {
+		return summary, fmt.Errorf("读取本地待收小红花订单: %w", err)
+	}
+	summary.Found = len(orderIDs)
+	if len(orderIDs) == 0 {
+		return summary, nil
+	}
+	credential, err := c.openAccountTaskCredentialSession(ctx, settings.CookieID)
+	if err != nil {
+		return summary, err
+	}
+	current := credential.cookieValue
+	for _, orderID := range orderIDs {
+		outcome, runErr := c.runReceiveFlowerForOrder(ctx, settings, receiver, &current, &credential, orderID)
+		if runErr != nil {
+			return summary, runErr
+		}
+		switch outcome {
+		case "success":
+			summary.Success++
+		case "failed":
+			summary.Failed++
+		default:
+			summary.Skipped++
+		}
+	}
+	return summary, nil
+}
+
+// runReceiveFlowerImmediately 在收到「收到小红花」系统消息后立刻收下指定订单的小红花。
+// 与定时/批量收花共用同一幂等键，避免重复调用平台接口。
+func (c *accountTaskCoordinator) runReceiveFlowerImmediately(ctx context.Context, settings db.AccountTaskSettings, orderID string) error {
+	if c.repository == nil {
+		return fmt.Errorf("账号任务存储未初始化")
+	}
+	receiver, ok := c.client().(receiveFlowerTaskClient)
+	if !ok || receiver == nil {
+		return fmt.Errorf("收小红花客户端未初始化")
+	}
+	if strings.TrimSpace(orderID) == "" {
+		return nil
+	}
+	credential, err := c.openAccountTaskCredentialSession(ctx, settings.CookieID)
+	if err != nil {
+		return err
+	}
+	current := credential.cookieValue
+	_, err = c.runReceiveFlowerForOrder(ctx, settings, receiver, &current, &credential, orderID)
+	return err
+}
+
+// runReceiveFlowerForOrder 为单笔订单执行一次收花，返回 success / failed / skipped。
+func (c *accountTaskCoordinator) runReceiveFlowerForOrder(ctx context.Context, settings db.AccountTaskSettings, receiver receiveFlowerTaskClient, current *string, credential *accountTaskCredentialSession, orderID string) (string, error) {
+	runKey := "receive_flower:" + settings.CookieID + ":" + orderID
+	claimed, err := c.repository.ClaimRun(ctx, db.AccountTaskRun{RunKey: runKey, CookieID: settings.CookieID,
+		TaskType: TaskReceiveFlower, TargetID: orderID}, time.Now().UTC().Unix())
+	if err != nil {
+		return "", err
+	}
+	if !claimed {
+		return "skipped", nil
+	}
+	result, receiveErr := receiver.ReceiveFlower(credential.requestContext, *current, orderID)
+	if receiveErr != nil || result == nil || !result.Success {
+		_, persistErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, "", credential)
+		message := errorString(receiveErr)
+		if result != nil && result.Message != "" {
+			message = result.Message
+		}
+		if message == "" {
+			message = "订单暂无可收下的小红花"
+		}
+		retryAt := time.Now().UTC().Add(10 * time.Minute).Unix()
+		if mtop.IsReceiveFlowerPermanentErr(receiveErr) {
+			message = db.NoRetryErrorPrefix + ": " + message
+			retryAt = 0
+		}
+		finishErr := c.finishAccountTaskRun(ctx, runKey, "failed", 0, 1, message, retryAt)
+		if finishErr != nil {
+			return "", errors.Join(receiveErr, persistErr, finishErr)
+		}
+		if persistErr != nil {
+			return "", errors.Join(receiveErr, persistErr)
+		}
+		if mtop.IsSessionExpiredErr(receiveErr) || mtop.IsMTopTokenExpiredErr(receiveErr) || mtop.IsRiskVerificationErr(receiveErr) {
+			return "failed", receiveErr
 		}
 		return "failed", nil
 	}

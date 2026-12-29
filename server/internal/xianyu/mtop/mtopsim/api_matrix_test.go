@@ -403,7 +403,7 @@ func TestEveryProductionMTOPAPIIsRegisteredInSimulator(t *testing.T) {
 		t.Fatalf("生产代码引用但模拟器未登记: %v；模拟器登记但生产代码未引用: %v", missing, stale)
 	}
 	// covered 是全矩阵里出现过的接口名；每个登记接口至少要被一个矩阵操作作为首个请求接口或后续接口触达。
-	covered := map[string]bool{mtopsim.APIToken: true, mtopsim.APIPolishBackup: true, mtopsim.APILoginUser: true, mtopsim.APIRequireFlower: true}
+	covered := map[string]bool{mtopsim.APIToken: true, mtopsim.APIPolishBackup: true, mtopsim.APILoginUser: true, mtopsim.APIRequireFlower: true, mtopsim.APIReceiveFlower: true}
 	for _, op := range allOperations() { // op 是矩阵里的一个操作。
 		covered[op.api] = true
 	}

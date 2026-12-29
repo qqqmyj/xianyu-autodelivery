@@ -26,6 +26,8 @@ type AccountTaskRepository interface {
 	DueAutoRateOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error)
 	// DueAutoFlowerOrderIDs 返回由本地买家确认收货事件确认、可自动求小红花的订单号。
 	DueAutoFlowerOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error)
+	// DueReceiveFlowerOrderIDs 返回可自动收下小红花的本地订单号。
+	DueReceiveFlowerOrderIDs(ctx context.Context, cookieID string, limit int, includeShipped bool) ([]string, error)
 	// ClaimRun 抢占可重复执行的任务运行记录。
 	ClaimRun(ctx context.Context, run db.AccountTaskRun, now int64) (bool, error)
 	// ClaimRunImmediately 抢占人工立即执行的任务运行记录。
@@ -109,6 +111,11 @@ func (r storeAccountTaskRepository) DueAutoRateOrderIDs(ctx context.Context, coo
 // DueAutoFlowerOrderIDs 委托读取本地买家确认收货事件确认的自动求小红花候选订单。
 func (r storeAccountTaskRepository) DueAutoFlowerOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
 	return r.store.AccountTasks.DueAutoFlowerOrderIDs(ctx, cookieID, limit)
+}
+
+// DueReceiveFlowerOrderIDs 委托读取本地待收小红花候选订单。
+func (r storeAccountTaskRepository) DueReceiveFlowerOrderIDs(ctx context.Context, cookieID string, limit int, includeShipped bool) ([]string, error) {
+	return r.store.AccountTasks.DueReceiveFlowerOrderIDs(ctx, cookieID, limit, includeShipped)
 }
 
 // ClaimRun 委托任务运行抢占。
