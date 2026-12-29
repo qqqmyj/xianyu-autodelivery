@@ -82,6 +82,14 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {account.auto_confirm && <span className={`${tagClass} bg-blue-50 text-blue-700`}><Check className="h-3 w-3" />自动发货</span>}
+            {account.ai_enabled && (
+              <span
+                className={`${tagClass} bg-sky-100 text-sky-700`}
+                title={account.ai_mode === 'full_service' ? 'AI 全场景客服已开启' : 'AI 仅砍价已开启'}
+              >
+                <Bot className="h-3 w-3" />{account.ai_mode === 'full_service' ? 'AI助手·全场景' : 'AI助手'}
+              </span>
+            )}
             {account.auto_flower_enabled && <span className={`${tagClass} bg-rose-100 text-rose-700`}><Heart className="h-3 w-3" />求小红花</span>}
             {receiveFlowerOn && <span className={`${tagClass} bg-emerald-50 text-emerald-700`}><Heart className="h-3 w-3" />自动收花</span>}
             {account.auto_rate_enabled && <span className={`${tagClass} bg-slate-100 text-slate-700`}><MessageCircle className="h-3 w-3" />自动评价</span>}

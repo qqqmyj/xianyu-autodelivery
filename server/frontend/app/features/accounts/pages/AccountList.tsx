@@ -459,7 +459,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
         />
       )}
 
-      {aiModelOpen && <AIModelSettingsModal onClose={() => setAiModelOpen(false)} />}
+      {aiModelOpen && <AIModelSettingsModal onClose={() => setAiModelOpen(false)} onSaved={loadAccounts} />}
     </div>
   );
 };

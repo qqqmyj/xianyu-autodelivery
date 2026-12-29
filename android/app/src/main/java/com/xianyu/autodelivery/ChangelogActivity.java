@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.57", "versionCode 63 · 2026-12-30",
+                    "· 开启 AI 助手后账号卡片现在会显示「AI助手」标签；切到「全场景客服」时显示「AI助手·全场景」，关闭 AI 后标签自动消失\n"
+                    + "· 修复在「AI 大模型接入」面板一键为全部账号开启全场景客服后，账号列表未立即刷新、标签未更新的问题\n"
+            },
             {"v1.1.56", "versionCode 62 · 2026-12-30",
                     "· 新增「AI 大模型接入」：更多功能 → AI 大模型接入（或账号 → AI助手设置 → 大模型接入与 API Key），支持通义千问、DeepSeek、智谱 GLM、Kimi、豆包/火山、OpenAI、Anthropic 及自定义 OpenAI 兼容端点\n"
                     + "· 填入服务商 API Key 后可「测试连接」「获取模型」，加密保存在本机数据库；保存时可一键为全部账号开启「全场景客服」，未命中关键词的买家消息也由 AI 自由对话回答\n"

@@ -69,6 +69,8 @@ export interface AccountDetail {
   // AI设置
   /** 是否启用账号 AI 回复。 */
   ai_enabled?: boolean;
+  /** AI 回复工作模式：仅砍价或全场景客服。 */
+  ai_mode?: 'bargain_only' | 'full_service';
   /** 是否把 AI 有效报价自动应用到待付款订单。 */
   auto_adjust_price_enabled?: boolean;
   /** 允许的最大折扣比例。 */

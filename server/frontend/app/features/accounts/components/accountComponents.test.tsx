@@ -57,6 +57,16 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(onDelete).toHaveBeenCalledWith(accountFixture);
   });
 
+  test('开启 AI 助手后账号卡片展示对应标签，全场景与关闭状态同步变化', () => {
+    const view = render(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_mode: 'bargain_only' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('AI助手')).toBeTruthy();
+    view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_mode: 'full_service' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('AI助手·全场景')).toBeTruthy();
+    view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.queryByText('AI助手')).toBeNull();
+    expect(screen.queryByText('AI助手·全场景')).toBeNull();
+  });
+
   test('在线聊天入口在账号启用时转发账号标识，停用时不可点击', /* 当前回调验证聊天入口的启用条件和账号标识交接。 */ () => {
     // onOpenChat 是账号→聊天跳转测试替身。
     const onOpenChat = vi.fn();
