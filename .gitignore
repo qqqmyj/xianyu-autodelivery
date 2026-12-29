@@ -24,3 +24,6 @@ server/data/
 .DS_Store
 .idea/
 .vscode/
+
+gocache/
+gomodcache/

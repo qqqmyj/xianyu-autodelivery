@@ -32,13 +32,15 @@ export interface AIModelSettingsModalProps {
   onClose: () => void;
   /** onSaved 保存成功后的可选回调，用于刷新页面状态。 */
   onSaved?: () => void;
+  /** onOpenDiagnostic 可选回调，用于跳转 AI 回复诊断面板。 */
+  onOpenDiagnostic?: () => void;
 }
 
 /** errorMessage 把未知异常转换成可展示的中文提示。 */
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err || '请求失败'));
 
 /** AIModelSettingsModal 让用户填写服务商、模型与 API 密钥，测试连接并一键开启全场景 AI 客服。 */
-export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onClose, onSaved }) => {
+export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onClose, onSaved, onOpenDiagnostic }) => {
   const [protocol, setProtocol] = useState<'openai' | 'anthropic'>('openai');
   const [baseURL, setBaseURL] = useState('https://dashscope.aliyuncs.com/compatible-mode/v1');
   const [model, setModel] = useState('qwen-plus');
@@ -338,6 +340,11 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
             <div className={`rounded-xl border px-3 py-2 text-xs leading-5 ${feedback.ok ? 'border-line bg-surface-subtle text-ink' : 'border-line bg-surface-subtle text-ink font-bold'}`}>
               {feedback.ok && <Check className="w-3.5 h-3.5 inline mr-1" />}{feedback.text}
             </div>
+          )}
+          {onOpenDiagnostic && (
+            <button type="button" onClick={() => { onClose(); onOpenDiagnostic(); }} className="text-xs font-semibold text-brand underline underline-offset-2">
+              买家消息没收到回复？打开 AI 回复诊断
+            </button>
           )}
         </div>
 

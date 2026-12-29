@@ -238,17 +238,18 @@ func (r *ReplyService) hasRecentManualOutgoing(ctx context.Context, chatID strin
 	return false
 }
 
-// hasDuplicateRecentOutgoing 防复读机硬门禁：同一会话近 30 分钟内已发过完全相同文案时直接拦截。
+// hasDuplicateRecentOutgoing 防复读机门禁：同一会话最近 3 分钟内刚发过完全相同文案时拦截。
+// 只比对最近一条出向消息而非整个时间窗内的全部消息，避免买家换了新的提问后仍被旧回复封杀。
 func (r *ReplyService) hasDuplicateRecentOutgoing(ctx context.Context, chatID, text string) bool {
 	target := strings.TrimSpace(text)
 	if target == "" || r == nil || r.store == nil || r.store.DB == nil || strings.TrimSpace(chatID) == "" {
 		return false
 	}
-	cutoff := time.Now().Add(-30 * time.Minute).Unix()
+	cutoff := time.Now().Add(-3 * time.Minute).Unix()
 	rows, err := r.store.DB.QueryContext(ctx,
 		`SELECT COALESCE(content,'') FROM chat_messages
 		 WHERE cookie_id=? AND chat_id=? AND direction='outgoing' AND created_at>=?
-		 ORDER BY created_at DESC LIMIT 10`,
+		 ORDER BY created_at DESC LIMIT 1`,
 		r.cookieID, chatID, cutoff,
 	)
 	if err != nil {
@@ -398,7 +399,7 @@ func (r *ReplyService) Handle(ctx context.Context, m ChatMessage) error {
 		return nil
 	}
 	if strings.TrimSpace(res.Text) != "" && r.hasDuplicateRecentOutgoing(ctx, m.ChatID, res.Text) {
-		r.logger.InfoContext(ctx, "同会话近30分钟内已发送过相同回复，防复读机拦截跳过", "reply_source", res.Source, "reply_skipped", "duplicate_recent")
+		r.logger.InfoContext(ctx, "同会话近3分钟内刚发送过相同回复，防复读机拦截跳过", "reply_source", res.Source, "reply_skipped", "duplicate_recent")
 		return nil
 	}
 	if res.Skip {

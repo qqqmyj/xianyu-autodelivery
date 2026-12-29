@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.58", "versionCode 64 · 2026-12-30",
+                    "· 新增「AI 回复诊断」：更多功能 → AI 回复诊断（大模型接入面板也有入口），集中显示密钥/模型配置、各账号 AI 模式、一键全部开启全场景、测试模型连接与最近回复决策日志\n"
+                    + "· 修复买家换了新的提问却被 30 分钟防复读机静默拦截的问题：窗口缩短到 3 分钟，且只比对最近一条已发回复\n"
+            },
             {"v1.1.57", "versionCode 63 · 2026-12-30",
                     "· 开启 AI 助手后账号卡片现在会显示「AI助手」标签；切到「全场景客服」时显示「AI助手·全场景」，关闭 AI 后标签自动消失\n"
                     + "· 修复在「AI 大模型接入」面板一键为全部账号开启全场景客服后，账号列表未立即刷新、标签未更新的问题\n"
