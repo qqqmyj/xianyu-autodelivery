@@ -17,10 +17,12 @@ export interface AccountAISettingsModalProps {
   onClose: () => void;
   // onSave 保存 AI 设置并刷新账号列表。
   onSave: () => void | Promise<void>;
+  // onOpenAIModel 打开大模型与 API Key 接入面板；由账号页提供。
+  onOpenAIModel?: () => void;
 }
 
 // AccountAISettingsModal 渲染账号 AI 自动回复策略编辑界面。
-export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ account, settings, saving, onChange, onClose, onSave }) => {
+export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ account, settings, saving, onChange, onClose, onSave, onOpenAIModel }) => {
   // updateSettings 使用最新草稿合并单个 AI 字段变化。
   const updateSettings = (patch: Partial<AIReplySettings>) => onChange({ ...settings, ...patch });
   // handleEnabledChange 切换 AI 自动回复开关。
@@ -64,6 +66,16 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
               <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${settings.ai_enabled ? 'translate-x-6' : 'translate-x-0'}`} />
             </button>
           </div>
+
+          {onOpenAIModel && (
+            <button type="button" onClick={onOpenAIModel} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-left">
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-ink">大模型接入与 API Key</span>
+                <span className="block text-xs text-muted mt-0.5">选择服务商、填写密钥并测试连接，开启自由对话客服</span>
+              </span>
+              <Settings className="w-5 h-5 shrink-0 text-muted" />
+            </button>
+          )}
 
           <div className="space-y-3">
             <label className="block text-sm font-bold text-gray-700">工作模式</label>

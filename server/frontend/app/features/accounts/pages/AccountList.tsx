@@ -8,6 +8,7 @@ refreshAccountProfile,
 updateAccountStatus,
 } from '../api';
 import { AccountAISettingsModal } from '../components/AccountAISettingsModal';
+import AIModelSettingsModal from '../components/AIModelSettingsModal';
 import AccountAutomationModal from '../components/AccountAutomationModal';
 import { AccountCard } from '../components/AccountCard';
 import { AccountDeleteDialog } from '../components/AccountDeleteDialog';
@@ -42,6 +43,8 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
   const [deleteError, setDeleteError] = useState('');
   // activeModal 保存当前打开的账号配置弹窗。
   const [activeModal, setActiveModal] = useState<AccountModalType>(null);
+  /** aiModelOpen 表示是否展示全局大模型与 API Key 接入弹窗。 */
+  const [aiModelOpen, setAiModelOpen] = useState(false);
   // editingAccount 保存当前编辑账号。
   const [editingAccount, setEditingAccount] = useState<AccountDetail | null>(null);
   // taskAccount 保存当前打开自动化任务弹窗的账号。
@@ -449,8 +452,14 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
           onChange={setAiSettings}
           onClose={closeAIModal}
           onSave={handleSaveAISettings}
+          onOpenAIModel={() => {
+            setActiveModal(null);
+            setAiModelOpen(true);
+          }}
         />
       )}
+
+      {aiModelOpen && <AIModelSettingsModal onClose={() => setAiModelOpen(false)} />}
     </div>
   );
 };

@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.56", "versionCode 62 · 2026-12-30",
+                    "· 新增「AI 大模型接入」：更多功能 → AI 大模型接入（或账号 → AI助手设置 → 大模型接入与 API Key），支持通义千问、DeepSeek、智谱 GLM、Kimi、豆包/火山、OpenAI、Anthropic 及自定义 OpenAI 兼容端点\n"
+                    + "· 填入服务商 API Key 后可「测试连接」「获取模型」，加密保存在本机数据库；保存时可一键为全部账号开启「全场景客服」，未命中关键词的买家消息也由 AI 自由对话回答\n"
+                    + "· 支持识别买家图片（服务商支持视觉模型时生效，不支持时自动降级为纯文字），关键词回复仍优先于 AI，砍价仍受折扣与轮次约束\n"
+            },
             {"v1.1.55", "versionCode 61 · 2026-12-30",
                     "· 修复 v1.1.54 进入一直显示「本地服务未响应 · 正在重启」的问题：恢复原生库解压，内核可作为独立进程正常启动\n"
                     + "· 增加自愈兜底：即使系统未解压原生库，也会自动从 APK 内提取并运行，不再卡在启动界面\n"

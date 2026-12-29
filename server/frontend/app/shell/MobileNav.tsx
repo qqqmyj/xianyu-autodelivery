@@ -1,12 +1,13 @@
 import React,{ useEffect,useState } from 'react';
 import ThemeToggle from '../../shared/ui/ThemeToggle';
 import WallpaperDialog from './WallpaperDialog';
+import AIModelSettingsModal from '../features/accounts/components/AIModelSettingsModal';
 import { clearRememberedAdmin, readRememberedAdmin, saveRememberedAdmin } from '../../shared/browser/adminRemember';
 import { nativeWallpaper } from '../../shared/browser/wallpaper';
 import type { ThemePreference } from '../../shared/browser/themePreference';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bell, CreditCard, GitCommitHorizontal, Image as ImageIcon, KeyRound, LogOut,
+  Bell, Bot, CreditCard, GitCommitHorizontal, Image as ImageIcon, KeyRound, LogOut,
   MessageCircleMore, MoreHorizontal, PackagePlus, ShoppingBag, Users, X, Zap,
 } from 'lucide-react';
 
@@ -98,6 +99,8 @@ const MobileNav: React.FC<MobileNavProps> = ({
   const [passwordSaving, setPasswordSaving] = useState(false);
   /** wallpaperOpen 表示是否展示自定义壁纸设置弹窗。 */
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
+  /** aiModelOpen 表示是否展示 AI 大模型接入设置弹窗。 */
+  const [aiModelOpen, setAiModelOpen] = useState(false);
   /** wallpaperSupported 表示当前是否运行在提供壁纸桥的独立 App 内。 */
   const [wallpaperSupported] = useState(/* initialSupported 只在挂载时检测原生壁纸桥。 */ () => nativeWallpaper() !== null);
   /** sheetItems 是当前权限下抽屉可见的次级入口；管理员额外获得系统设置与运行日志。 */
@@ -316,6 +319,20 @@ const MobileNav: React.FC<MobileNavProps> = ({
                 </div>
               )}
 
+              <div className="px-4 pb-3">
+                <button
+                  type="button"
+                  onClick={/* openAIModel 收起抽屉并打开大模型接入面板。 */ () => {
+                    setMoreOpen(false);
+                    setAiModelOpen(true);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl bg-surface-subtle px-3 text-sm font-medium text-ink transition-colors hover:bg-brand/5 hover:text-brand"
+                >
+                  <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  AI 大模型接入
+                </button>
+              </div>
+
               {wallpaperSupported && (
                 <div className="px-4 pb-3">
                   <button
@@ -476,6 +493,7 @@ const MobileNav: React.FC<MobileNavProps> = ({
       )}
 
       {wallpaperOpen && <WallpaperDialog onClose={/* closeWallpaper 收起壁纸设置面板。 */ () => setWallpaperOpen(false)} />}
+      {aiModelOpen && <AIModelSettingsModal onClose={/* closeAIModel 收起大模型接入面板。 */ () => setAiModelOpen(false)} />}
     </>
   );
 };
