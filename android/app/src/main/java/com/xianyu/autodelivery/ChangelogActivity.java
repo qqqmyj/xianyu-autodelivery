@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.52", "versionCode 58 · 2026-12-30",
+                    "· 账号卡片补齐「自动收花」标签：开启自动收下小红花后，和自动发货、求小红花、自动评价、每日擦亮一样直接显示在卡片上\n"
+                    + "· 修复保存自动任务后卡片状态不立即刷新的问题（补上 auto_receive_flower_enabled 回写）\n"
+                    + "· 重排账号卡片：昵称与在线状态同行，所有自动任务标签统一尺寸集中一行、固定顺序，ID 紧随其下，操作区独立分隔、留白更紧凑"},
             {"v1.1.51", "versionCode 57 · 2026-12-29",
                     "· 重排「账号自动任务」弹窗布局：关闭按钮回到右上角，标题区留白收紧，说明文字占满整行不再被挤成窄列\n"
                     + "· 修复「立即评价 / 批量收花 / 立即擦亮」等按钮文字在手机上折成竖排的问题，按钮统一保持单行不换行\n"

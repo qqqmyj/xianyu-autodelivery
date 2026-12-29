@@ -365,6 +365,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
               auto_rate_enabled: settings.auto_rate_enabled,
               auto_flower_enabled: settings.auto_flower_enabled,
               auto_flower_delivery_hint: settings.auto_flower_delivery_hint,
+              auto_receive_flower_enabled: settings.auto_receive_flower_enabled,
               flower_hint_text: settings.flower_hint_text,
               rate_content: settings.rate_content,
               auto_polish_enabled: settings.auto_polish_enabled,
