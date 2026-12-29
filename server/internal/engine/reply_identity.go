@@ -64,46 +64,80 @@ func (d *messageDispatcher) resolveSessionItemID(ctx context.Context, chat ChatM
 	return itemID
 }
 
-// canAutoReply 核验 message 的会话商品是否仍属于当前账号的本地商品库；ctx 来自账号生命周期。
-// 本地查询失败、商品缺失、缺少身份或查询期间账号切换均禁止自动回复，聊天消息仍正常观察和保存。
-func (d *messageDispatcher) canAutoReply(ctx context.Context, message ChatMessage) bool {
-	if strings.TrimSpace(message.ItemID) == "" {
-		d.logger.Info("消息缺少商品标识，跳过自动回复（测试请从商品页点我想要发起会话）", "chat_id", message.ChatID)
-		return false
+// replyChatRoleReader 读取会话级账号角色，供无商品 ID 的聊天内容直读模式核验买卖身份。
+type replyChatRoleReader interface {
+	ChatRoleForChat(ctx context.Context, accountID, chatID string) (db.ChatSession, error)
+}
+
+// rememberItemRole 在入站消息带商品 ID 且商品确属本账号时记录会话卖家角色，
+// 仅用于商品资料、商品级规则与同会话商品恢复；核验失败不影响聊天内容直读回复。
+func (d *messageDispatcher) rememberItemRole(ctx context.Context, chat ChatMessage) {
+	if strings.TrimSpace(chat.ItemID) == "" || strings.TrimSpace(chat.ChatID) == "" {
+		return
 	}
-	// handler 是已经完成消息落库的业务处理器；缺少角色仓储时采用拒绝回复的保守语义。
 	handler := d.currentHandler()
-	// roleStore、supported 保存会话角色仓储及能力标识。
-	roleStore, supported := handler.(replySessionRoleStore)
-	if !supported {
-		d.logger.Warn("当前账号处理器不支持会话角色核验，跳过自动回复", "chat_id", message.ChatID)
-		return false
+	roleStore, hasRole := handler.(replySessionRoleStore)
+	owner, hasOwner := handler.(replyLocalItemOwnership)
+	if !hasRole || !hasOwner {
+		return
 	}
+	selfID := strings.TrimSpace(protocol.TransCookies(d.currentCookie())["unb"])
+	if selfID == "" || isSelfUserID(chat.SenderUserID, selfID) {
+		return
+	}
+	session, err := roleStore.ChatSessionRole(ctx, chat.AccountID, chat.ChatID, chat.ItemID)
+	if err != nil || session.AccountRole == "seller" || session.AccountRole == "buyer" {
+		return
+	}
+	belongs, err := owner.ItemBelongsToAccount(ctx, chat.AccountID, chat.ItemID)
+	if err != nil || !belongs {
+		return
+	}
+	if !isSelfUserID(selfID, strings.TrimSpace(protocol.TransCookies(d.currentCookie())["unb"])) {
+		return
+	}
+	_ = roleStore.SaveChatSessionRole(ctx, chat.AccountID, chat.ChatID, chat.ItemID, "seller", chat.SenderUserID, selfID, "local_item")
+}
+
+// canAutoReply 核验聊天消息是否来自买家、允许 AI 直接读取聊天内容回复；ctx 来自账号生命周期。
+// 定制版不再要求消息携带 itemId 或商品已在本地商品库：只要不是账号自身发出、且会话未被确认
+// 为“当前账号是买家”，就允许按聊天内容自动回复。聊天消息始终正常观察和保存。
+func (d *messageDispatcher) canAutoReply(ctx context.Context, message ChatMessage) bool {
 	// selfID 是凭证快照中的非敏感平台用户标识。
-	selfID := protocol.TransCookies(d.currentCookie())["unb"]
-	if strings.TrimSpace(selfID) == "" {
+	selfID := strings.TrimSpace(protocol.TransCookies(d.currentCookie())["unb"])
+	if selfID == "" {
 		d.logger.Warn("账号凭证缺少平台用户标识，跳过自动回复", "chat_id", message.ChatID)
 		return false
 	}
-	// session、roleErr 是与当前商品绑定的本地角色结论及查询错误。
-	session, roleErr := roleStore.ChatSessionRole(ctx, message.AccountID, message.ChatID, message.ItemID)
-	if roleErr != nil {
-		d.logger.Warn("读取聊天会话角色失败，跳过自动回复", "chat_id", message.ChatID)
+	if sender := strings.TrimSpace(message.SenderUserID); sender != "" && isSelfUserID(sender, selfID) {
+		d.logger.Info("自身发出的消息不自动回复", "chat_id", message.ChatID)
 		return false
 	}
-	// localAllowed、localHandled 表示本地商品归属是否已经给出确定的自动回复结论；任何角色都必须先通过本地商品库门禁。
-	localAllowed, localHandled := d.resolveLocalItemOwnership(ctx, message, session, roleStore, selfID)
-	if !localHandled || !localAllowed {
-		return false
+	handler := d.currentHandler()
+	// 消息携带商品 ID 时，先按已确认的商品角色排除“当前账号是买家、对方是卖家”的会话。
+	if roleStore, supported := handler.(replySessionRoleStore); supported && strings.TrimSpace(message.ItemID) != "" {
+		if session, err := roleStore.ChatSessionRole(ctx, message.AccountID, message.ChatID, message.ItemID); err == nil {
+			if session.AccountRole == "buyer" {
+				d.logger.Info("当前账号在该商品会话中为买家，跳过自动回复", "chat_id", message.ChatID, "item_id", message.ItemID)
+				return false
+			}
+			if session.AccountRole == "seller" && !isSelfUserID(session.SellerUserID, selfID) {
+				d.logger.Info("商品会话卖家身份与当前账号不一致，跳过自动回复", "chat_id", message.ChatID, "item_id", message.ItemID)
+				return false
+			}
+		}
 	}
-	if session.AccountRole == "seller" {
-		return isSelfUserID(session.SellerUserID, selfID)
+	// 无商品 ID 的会话也读取会话级角色，只排除已确认为买家身份的会话；角色未知时按买家聊天内容处理。
+	if reader, supported := handler.(replyChatRoleReader); supported {
+		session, err := reader.ChatRoleForChat(ctx, message.AccountID, message.ChatID)
+		if err != nil {
+			d.logger.WarnContext(ctx, "读取会话角色失败，按聊天内容继续回复", "err", err, "chat_id", message.ChatID)
+		} else if session.AccountRole == "buyer" {
+			d.logger.Info("当前账号在该会话中为买家，跳过自动回复", "chat_id", message.ChatID)
+			return false
+		}
 	}
-	if session.AccountRole == "buyer" {
-		return false
-	}
-	// 未知角色经本地商品归属写入 seller 后，允许当前账号继续执行自动回复。
-	return isSelfUserID(selfID, protocol.TransCookies(d.currentCookie())["unb"])
+	return true
 }
 
 // resolveLocalItemOwnership 使用当前账号的本地商品集合恢复未知会话的卖家角色。

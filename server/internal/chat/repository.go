@@ -43,6 +43,11 @@ type sessionRoleRepository interface {
 	UpdateSessionRole(ctx context.Context, accountID, chatID, itemID, accountRole, buyerUserID, sellerUserID, roleSource string) error
 }
 
+// chatRoleBySessionRepository 提供按会话读取买卖角色的能力，旧测试替身可不实现。
+type chatRoleBySessionRepository interface {
+	ChatRoleForChat(ctx context.Context, accountID, chatID string) (db.ChatSession, error)
+}
+
 // storeRepository 将聚合 Store 的聊天相关 repository 适配为窄接口。
 type storeRepository struct {
 	// store 保存数据库聚合入口，仅用于构造适配器，不进入聊天服务状态。
@@ -87,6 +92,11 @@ func (r storeRepository) ItemExists(ctx context.Context, accountID, itemID strin
 // SessionRole 委托聊天会话角色查询。
 func (r storeRepository) SessionRole(ctx context.Context, accountID, chatID, itemID string) (db.ChatSession, error) {
 	return r.store.Chats.SessionRole(ctx, accountID, chatID, itemID)
+}
+
+// ChatRoleForChat 委托按会话读取账号角色。
+func (r storeRepository) ChatRoleForChat(ctx context.Context, accountID, chatID string) (db.ChatSession, error) {
+	return r.store.Chats.ChatRoleForChat(ctx, accountID, chatID)
 }
 
 // UpdateSessionRole 委托聊天会话角色持久化。

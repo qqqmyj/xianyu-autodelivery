@@ -10,7 +10,7 @@ import (
 	"xianyu-go/internal/db"
 )
 
-// localOwnershipHandlerFixture 在角色仓储夹具上补充本地商品归属结果，验证生产自动回复不会回退到商品详情接口。
+// localOwnershipHandlerFixture 在角色仓储夹具上补充本地商品归属结果，用于验证商品资料增强不阻断聊天直读回复。
 type localOwnershipHandlerFixture struct {
 	*roleHandlerFixture
 	// owned 表示当前测试商品是否存在于账号的有效本地商品集合。
@@ -74,11 +74,27 @@ func (fixture *roleHandlerFixture) SaveChatSessionRole(_ context.Context, accoun
 	return nil
 }
 
-// TestBuyerMessagesRemainVisibleWithoutAutoReply 验证真实防抖分发链保留买家侧聊天观察，并在 API 和默认回复之前检查身份；t 管理夹具。
+// chatOnlyRoleFixture 在角色夹具上补充按会话读取角色的能力，无商品 ID 时仍能排除买家身份会话。
+type chatOnlyRoleFixture struct {
+	*roleHandlerFixture
+}
+
+// ChatRoleForChat 返回会话级角色结论，与商品无关。
+func (fixture *chatOnlyRoleFixture) ChatRoleForChat(_ context.Context, accountID, chatID string) (db.ChatSession, error) {
+	fixture.roleMu.Lock()
+	defer fixture.roleMu.Unlock()
+	if fixture.role.ChatID != chatID {
+		return db.ChatSession{CookieID: accountID, ChatID: chatID, AccountRole: "unknown"}, nil
+	}
+	return fixture.role, nil
+}
+
+// TestBuyerMessagesRemainVisibleWithoutAutoReply 验证聊天内容直读模式下，买家消息无论是否关联
+// 本地商品都会进入自动回复链，且自身发出的消息不会触发自动回复；t 管理夹具。
 func TestBuyerMessagesRemainVisibleWithoutAutoReply(t *testing.T) {
-	// seller 表示当前账号是否是会话商品发布人。
+	// seller 表示商品是否存在于本地商品库，新语义下两者都应回复。
 	for _, seller := range []bool{false, true} {
-		// apiReply 表示本次使用 API 回复或默认回复，验证身份门禁位于整个回复链之前。
+		// apiReply 表示本次使用 API 回复或默认回复。
 		for _, apiReply := range []bool{false, true} {
 			// store、cleanup 提供独立数据库，防止默认回复发送记录跨场景污染。
 			store, cleanup := newReplyStore(t)
@@ -89,7 +105,7 @@ func TestBuyerMessagesRemainVisibleWithoutAutoReply(t *testing.T) {
 			}
 			// sender 记录真实回复链发送的文本和图片；主测试仅在完成通道关闭后读取。
 			sender := &recordingSender{}
-			// api 提供可计数的 API 回复，禁止买家侧执行外部回复查询。
+			// api 提供可计数的 API 回复。
 			api := &fakeAPIReplier{result: &ReplyResult{Text: "API 回复"}}
 			// reply 是待测回复链，默认场景不装配 API 优先层。
 			reply := NewReplyService("cid", store, sender, nil, nil, nil)
@@ -98,8 +114,7 @@ func TestBuyerMessagesRemainVisibleWithoutAutoReply(t *testing.T) {
 			}
 			// observer 记录发给业务旁路的聊天，并提供本地商品归属事实。
 			observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, owned: seller}
-			// done 在每个生命周期任务结束时收到一个信号：一条消息对应两个任务（接收落库、合并等待到期后的回复），
-			// 测试等待两个都结束后再断言，建立异步写入与断言的同步关系。
+			// done 在每个生命周期任务结束时收到一个信号。
 			done := make(chan struct{}, 4)
 			// dispatcher 注入本地商品归属和完成通知，不启动账号网络连接。
 			dispatcher := newMessageDispatcher(messageDispatcherConfig{
@@ -124,98 +139,83 @@ func TestBuyerMessagesRemainVisibleWithoutAutoReply(t *testing.T) {
 			if len(observer.chats) != 1 {
 				t.Fatal("身份门禁不应丢弃买家侧聊天消息")
 			}
-			if seller && len(sender.texts) != 1 {
-				t.Fatal("卖家没有收到预期的自动回复")
+			if len(sender.texts) != 1 {
+				t.Fatal("买家聊天消息应直接触发自动回复，不再受本地商品库门禁限制")
 			}
-			if !seller && (len(sender.texts) != 0 || len(sender.images) != 0 || api.called != 0) {
-				t.Fatal("买家侧错误进入自动回复或发送消息")
-			}
-			if observer.roleWrites != 1 {
+			if seller && observer.roleWrites != 1 {
 				t.Fatalf("本地商品归属应只写入一次角色事实: save=%d", observer.roleWrites)
 			}
 		}
 	}
 }
 
-// TestReplyIdentityUsesPersistedRole 验证本地商品归属只在首次未知角色时写入卖家角色，后续消息复用本地角色。
+// TestReplyIdentityUsesPersistedRole 验证已确认的卖家/买家角色继续决定自动回复资格。
 func TestReplyIdentityUsesPersistedRole(t *testing.T) {
-	// observer 保存首次本地商品归属写入的卖家角色。
-	observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, owned: true}
-	// dispatcher 使用固定账号身份和本地商品归属事实。
+	// observer 保存已确认的会话角色。
+	observer := &chatOnlyRoleFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}}
+	// dispatcher 使用固定账号身份和会话角色。
 	dispatcher := newMessageDispatcher(messageDispatcherConfig{
 		CurrentCookie:  func() string { return "unb=self" },
 		CurrentHandler: func() Handler { return observer },
 	})
 	// message 是绑定固定账号、会话和商品的入站消息。
 	message := ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "buyer"}
-	// firstAllowed 是首次未知角色经本地商品归属后的自动回复结论。
-	firstAllowed := dispatcher.canAutoReply(context.Background(), message)
-	// secondAllowed 是同一会话后续只读本地角色的自动回复结论。
-	secondAllowed := dispatcher.canAutoReply(context.Background(), message)
-	if !firstAllowed || !secondAllowed {
-		t.Fatal("持久卖家角色应允许后续自动回复")
+	// 无角色时按聊天内容允许回复。
+	if !dispatcher.canAutoReply(context.Background(), message) {
+		t.Fatal("未知角色会话应允许依据聊天内容回复")
 	}
-	if observer.roleWrites != 1 || observer.roleReads != 2 {
-		t.Fatalf("本地角色缓存写入次数异常: read=%d write=%d", observer.roleReads, observer.roleWrites)
+	// 已确认为当前账号是卖家时允许回复。
+	observer.role = db.ChatSession{CookieID: "cid", ChatID: "chat", AccountRole: "seller", BuyerUserID: "buyer", SellerUserID: "self", RoleItemID: "item", RoleSource: "local_item"}
+	if !dispatcher.canAutoReply(context.Background(), message) {
+		t.Fatal("已确认卖家角色应允许自动回复")
+	}
+	// 已确认为当前账号是买家时，对方是卖家，不得自动回复。
+	observer.role.AccountRole = "buyer"
+	if dispatcher.canAutoReply(context.Background(), message) {
+		t.Fatal("当前账号为买家时不得自动回复卖家")
 	}
 }
 
-// TestReplyIdentityUnresolvedLocalItemSkipsRepeatedLookup 验证商品不在本地库时固定为不可回复，后续消息不会再尝试外部核验。
-func TestReplyIdentityUnresolvedLocalItemSkipsRepeatedLookup(t *testing.T) {
-	// observer 保存首次本地归属失败后的待同步标记。
+// TestChatOnlyReplyAllowsMissingItem 验证无商品 ID 且商品不在本地库时仍允许按聊天内容回复。
+func TestChatOnlyReplyAllowsMissingItem(t *testing.T) {
+	// observer 模拟商品不在本地库。
 	observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, owned: false}
-	// dispatcher 只注入本地商品归属能力，不存在商品详情回退。
+	// dispatcher 使用固定账号身份。
 	dispatcher := newMessageDispatcher(messageDispatcherConfig{
 		CurrentCookie:  func() string { return "unb=self" },
 		CurrentHandler: func() Handler { return observer },
 	})
-	// message 是连续到达两次的同一会话商品消息。
-	message := ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "peer"}
-	// firstAllowed、secondAllowed 分别保存首次及重复消息的本地门禁结果。
-	firstAllowed := dispatcher.canAutoReply(context.Background(), message)
-	// secondAllowed 保存重复消息再次经过本地门禁后的结果。
-	secondAllowed := dispatcher.canAutoReply(context.Background(), message)
-	if firstAllowed || secondAllowed {
-		t.Fatal("商品不在本地库时不应允许自动回复")
+	// 无商品 ID 或从聊天列表直接发起的消息都应进入 AI 回复。
+	if !dispatcher.canAutoReply(context.Background(), ChatMessage{AccountID: "cid", ChatID: "chat", SenderUserID: "buyer"}) {
+		t.Fatal("缺少商品标识时也应允许聊天内容直读回复")
 	}
-	if observer.roleWrites != 1 || observer.role.RoleSource != "platform_unresolved" {
-		t.Fatalf("本地缺失结果没有固定待同步状态: save=%d source=%q", observer.roleWrites, observer.role.RoleSource)
+	if !dispatcher.canAutoReply(context.Background(), ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "buyer"}) {
+		t.Fatal("商品不在本地库时也应按聊天内容回复")
+	}
+	if observer.roleWrites != 0 {
+		t.Fatalf("聊天直读模式不应写入商品门禁标记: writes=%d", observer.roleWrites)
 	}
 }
 
-// TestReplyIdentityOwnershipWriteFailureSkipsReply 验证本地商品归属成立但角色写入失败时仍拒绝自动回复。
-func TestReplyIdentityOwnershipWriteFailureSkipsReply(t *testing.T) {
-	// observer 模拟本地角色事实写入失败。
-	observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, roleWriteErr: errors.New("本地模拟写入失败")}, owned: true}
-	// dispatcher 只注入本地商品归属能力，写入失败不得进入任何外部身份查询。
-	dispatcher := newMessageDispatcher(messageDispatcherConfig{
-		CurrentCookie:  func() string { return "unb=self" },
-		CurrentHandler: func() Handler { return observer },
-	})
-	// allowed 是本地卖家角色写入失败时的自动回复结论。
-	allowed := dispatcher.canAutoReply(context.Background(), ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "peer"})
-	if allowed || observer.roleWrites != 1 {
-		t.Fatalf("本地角色写入失败边界不符: allow=%v writes=%d", allowed, observer.roleWrites)
+// TestReplyIdentityOwnershipFailuresDoNotBlockChat 验证本地商品库读写失败不影响聊天内容直读回复。
+func TestReplyIdentityOwnershipFailuresDoNotBlockChat(t *testing.T) {
+	// observer 模拟商品归属写失败与读失败。
+	writeFail := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, roleWriteErr: errors.New("本地模拟写入失败")}, owned: true}
+	readFail := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, ownershipErr: errors.New("本地商品查询失败")}
+	// message 是不带商品 ID 的买家消息。
+	message := ChatMessage{AccountID: "cid", ChatID: "chat", SenderUserID: "buyer"}
+	for _, observer := range []*localOwnershipHandlerFixture{writeFail, readFail} {
+		dispatcher := newMessageDispatcher(messageDispatcherConfig{
+			CurrentCookie:  func() string { return "unb=self" },
+			CurrentHandler: func() Handler { return observer },
+		})
+		if !dispatcher.canAutoReply(context.Background(), message) {
+			t.Fatal("本地商品库异常不应阻断 AI 依据聊天内容回复")
+		}
 	}
 }
 
-// TestReplyIdentityOwnershipReadFailureSkipsReply 验证本地商品库读取失败时不猜测商品归属，也不写入角色结论。
-func TestReplyIdentityOwnershipReadFailureSkipsReply(t *testing.T) {
-	// observer 模拟商品归属仓储读取失败；角色仓储仍可记录调用次数。
-	observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, ownershipErr: errors.New("本地商品查询失败")}
-	// dispatcher 只依赖本地商品归属端口，查询错误必须直接关闭自动回复。
-	dispatcher := newMessageDispatcher(messageDispatcherConfig{
-		CurrentCookie:  func() string { return "unb=self" },
-		CurrentHandler: func() Handler { return observer },
-	})
-	// allowed 是本地商品库不可读时的保守结果。
-	allowed := dispatcher.canAutoReply(context.Background(), ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "peer"})
-	if allowed || observer.roleWrites != 0 {
-		t.Fatalf("本地商品查询失败仍产生自动回复或角色写入: allow=%v writes=%d", allowed, observer.roleWrites)
-	}
-}
-
-// TestReplyIdentityKnownRolesRequireLocalItem 验证已确认角色也必须保持商品在本地库中，才允许卖家自动回复。
+// TestReplyIdentityKnownRolesSkipPlatform 验证已确认角色按买卖身份决定是否自动回复，与商品归属无关。
 func TestReplyIdentityKnownRolesSkipPlatform(t *testing.T) {
 	// cases 覆盖卖家/买家角色及商品是否仍在本地库中的组合。
 	cases := []struct {
@@ -229,7 +229,7 @@ func TestReplyIdentityKnownRolesSkipPlatform(t *testing.T) {
 		allow bool
 	}{
 		{name: "卖家且本地存在", accountRole: "seller", owned: true, allow: true},
-		{name: "卖家但本地缺失", accountRole: "seller", owned: false, allow: false},
+		{name: "卖家但本地缺失", accountRole: "seller", owned: false, allow: true},
 		{name: "买家且本地存在", accountRole: "buyer", owned: true, allow: false},
 		{name: "买家且本地缺失", accountRole: "buyer", owned: false, allow: false},
 	}
@@ -239,19 +239,19 @@ func TestReplyIdentityKnownRolesSkipPlatform(t *testing.T) {
 			// role 保存与当前商品绑定的完整参与方结论。
 			role := db.ChatSession{CookieID: "cid", ChatID: "chat", ItemID: "item", AccountRole: testCase.accountRole, BuyerUserID: "buyer", SellerUserID: "self", RoleItemID: "item", RoleSource: "local_item"}
 			// observer 返回已持久化角色，并提供本地商品存在性结论。
-			observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, role: role}, owned: testCase.owned}
+			observer := &chatOnlyRoleFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, role: role}}
 			// dispatcher 不再装配商品详情接口，证明已知角色也不具备外部回退。
 			dispatcher := newMessageDispatcher(messageDispatcherConfig{
 				CurrentCookie:  func() string { return "unb=self" },
 				CurrentHandler: func() Handler { return observer },
 			})
-			// message 是与角色缓存完全一致的会话商品消息。
+			// message 是与角色缓存一致的会话商品消息。
 			message := ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "peer"}
 			if dispatcher.canAutoReply(context.Background(), message) != testCase.allow {
 				t.Fatalf("known role %s owned=%t allow mismatch", testCase.accountRole, testCase.owned)
 			}
 			if observer.roleWrites != 0 {
-				t.Fatalf("已确认角色不应被本地缺失结果覆盖: writes=%d", observer.roleWrites)
+				t.Fatalf("已确认角色不应被覆盖: writes=%d", observer.roleWrites)
 			}
 		})
 	}
@@ -266,17 +266,15 @@ func TestReplyIdentityPrefersLocalOwnership(t *testing.T) {
 		CurrentCookie:  func() string { return "unb=self" },
 		CurrentHandler: func() Handler { return observer },
 	})
-	// message 是旧会话收到的当前商品买家消息；商品本地归属应允许卖家回复。
+	// message 是旧会话收到的当前商品买家消息；商品本地归属应记录卖家角色。
 	message := ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "item", SenderUserID: "buyer"}
-	if !dispatcher.canAutoReply(context.Background(), message) {
-		t.Fatal("本地商品归属确认后应允许自动回复")
-	}
+	dispatcher.rememberItemRole(context.Background(), message)
 	if observer.role.AccountRole != "seller" || observer.role.RoleSource != "local_item" || observer.role.SellerUserID != "self" {
 		t.Fatalf("本地卖家角色未正确持久化: %+v", observer.role)
 	}
 }
 
-// TestReplyIdentityDoesNotUseDetailForUnknownLocalItem 验证本地商品不存在时直接拒绝自动回复并固定待同步状态。
+// TestReplyIdentityDoesNotUseDetailForUnknownLocalItem 验证未知商品不会猜测卖家角色，但仍按聊天内容回复。
 func TestReplyIdentityDoesNotUseDetailForUnknownLocalItem(t *testing.T) {
 	// observer 返回商品不在当前账号本地集合中的确定结论。
 	observer := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, owned: false}
@@ -287,22 +285,28 @@ func TestReplyIdentityDoesNotUseDetailForUnknownLocalItem(t *testing.T) {
 	})
 	// message 是尚未同步到本地商品表的旧会话商品。
 	message := ChatMessage{AccountID: "cid", ChatID: "chat", ItemID: "remote-item", SenderUserID: "buyer"}
-	if dispatcher.canAutoReply(context.Background(), message) {
-		t.Fatal("本地商品不存在时不得猜测卖家并自动回复")
+	dispatcher.rememberItemRole(context.Background(), message)
+	if observer.role.AccountRole == "seller" {
+		t.Fatal("本地商品不存在时不得猜测卖家角色")
 	}
-	if observer.role.RoleSource != "platform_unresolved" {
-		t.Fatalf("未知商品未固定待同步状态: role=%+v", observer.role)
+	if !dispatcher.canAutoReply(context.Background(), message) {
+		t.Fatal("本地商品不存在时仍应允许 AI 依据聊天内容回答")
 	}
 }
 
-// TestReplyIdentityMissingInputs 验证缺少商品、查询能力或当前账号身份时不得猜测卖家身份；t 管理断言。
+// TestReplyIdentityMissingInputs 验证缺少当前账号身份或发送者是自身时不得自动回复；t 管理断言。
 func TestReplyIdentityMissingInputs(t *testing.T) {
-	// dispatcher 故意没有角色仓储和本地商品归属能力。
+	// dispatcher 故意没有平台用户标识。
 	dispatcher := newMessageDispatcher(messageDispatcherConfig{})
 	if dispatcher.canAutoReply(context.Background(), ChatMessage{ItemID: "item"}) {
-		t.Fatal("缺少查询能力仍允许回复")
+		t.Fatal("缺少身份仍允许回复")
 	}
-	if dispatcher.canAutoReply(context.Background(), ChatMessage{}) || dispatcher.canAutoReply(context.Background(), ChatMessage{ItemID: "item"}) {
-		t.Fatal("缺少身份或商品仍允许回复")
+	// selfDispatcher 识别自身用户标识，不允许给自己发的消息自动回复。
+	selfDispatcher := newMessageDispatcher(messageDispatcherConfig{CurrentCookie: func() string { return "unb=self" }})
+	if selfDispatcher.canAutoReply(context.Background(), ChatMessage{ChatID: "chat", SenderUserID: "self", Text: "你好"}) {
+		t.Fatal("自身发出的消息不应触发自动回复")
+	}
+	if !selfDispatcher.canAutoReply(context.Background(), ChatMessage{ChatID: "chat", SenderUserID: "buyer", Text: "你好"}) {
+		t.Fatal("买家聊天消息应允许直接回复")
 	}
 }

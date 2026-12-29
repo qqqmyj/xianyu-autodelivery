@@ -38,6 +38,23 @@ func (s *ChatStore) SessionItemID(ctx context.Context, cookieID, chatID string) 
 	return itemID, err
 }
 
+// ChatRoleForChat 返回会话当前已确认的账号角色结论，不按商品限定。
+// 聊天内容直读模式下没有商品 ID，仍需排除“当前账号是买家”的会话，避免去回复卖家或平台客服。
+func (s *ChatStore) ChatRoleForChat(ctx context.Context, cookieID, chatID string) (ChatSession, error) {
+	// session 保存角色查询返回的非敏感参与方标识和证据来源。
+	var session ChatSession
+	// err 保存账号与会话限定的角色查询结果。
+	err := s.DB.QueryRowContext(ctx, `SELECT cookie_id,chat_id,buyer_id,buyer_name,buyer_avatar_url,item_id,
+		account_role,buyer_user_id,seller_user_id,role_item_id,role_source
+		FROM chat_sessions WHERE cookie_id=? AND chat_id=?`, cookieID, chatID).Scan(
+		&session.CookieID, &session.ChatID, &session.BuyerID, &session.BuyerName, &session.BuyerAvatar, &session.ItemID,
+		&session.AccountRole, &session.BuyerUserID, &session.SellerUserID, &session.RoleItemID, &session.RoleSource)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ChatSession{CookieID: cookieID, ChatID: chatID, AccountRole: "unknown"}, nil
+	}
+	return session, err
+}
+
 // UpdateSessionRole 持久化会话与商品绑定的买卖双方结论，不创建不存在的会话。
 func (s *ChatStore) UpdateSessionRole(ctx context.Context, cookieID, chatID, itemID, accountRole, buyerUserID, sellerUserID, roleSource string) error {
 	// result、err 保存带商品条件的角色更新结果，避免旧消息覆盖已经切换商品的会话。

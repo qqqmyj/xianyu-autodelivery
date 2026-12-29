@@ -104,6 +104,14 @@ func (a *Adapter) ItemBelongsToAccount(ctx context.Context, accountID, itemID st
 	return lookupErr == nil, lookupErr
 }
 
+// ChatRoleForChat 读取会话级账号角色，供无商品 ID 的聊天内容直读模式核验买卖身份。
+func (a *Adapter) ChatRoleForChat(ctx context.Context, accountID, chatID string) (db.ChatSession, error) {
+	if a == nil || a.chat == nil {
+		return db.ChatSession{}, errors.New("聊天服务未初始化")
+	}
+	return a.chat.ChatRoleForChat(ctx, accountID, chatID)
+}
+
 // SaveChatSessionRole 保存一次本地商品归属核验得到的会话角色，不修改 Cookie 或 Token。
 func (a *Adapter) SaveChatSessionRole(ctx context.Context, accountID, chatID, itemID, accountRole, buyerUserID, sellerUserID, roleSource string) error {
 	if a == nil || a.chat == nil {

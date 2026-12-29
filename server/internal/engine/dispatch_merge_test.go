@@ -219,10 +219,12 @@ func TestDispatcherDiscardsPendingWhenAutoReplyNotAllowed(t *testing.T) {
 	// ai 记录收到的合并文字。
 	ai := &batchRecordingAI{}
 	// dispatcher、delivery、observer、cleanup 是分发器、投递记录、业务处理器夹具与清理函数。
-	dispatcher, delivery, observer, cleanup := newMergeFixture(t, ai)
+	dispatcher, delivery, _, cleanup := newMergeFixture(t, ai)
 	defer cleanup()
-	observer.owned = false
-	dispatcher.scheduleDebouncedReply(buyerMsg("你好"))
+	// 当前账号自身发出的消息必须丢弃等待队列，不进入 AI 回复。
+	own := buyerMsg("你好")
+	own.SenderUserID = "123"
+	dispatcher.scheduleDebouncedReply(own)
 	time.Sleep(MessageDebounceDelay + 300*time.Millisecond)
 	dispatcher.reply.turns.mu.Lock()
 	// tracked 是协调器中残留的会话条目数，应为 0。

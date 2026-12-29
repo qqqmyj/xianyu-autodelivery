@@ -339,6 +339,8 @@ func (d *messageDispatcher) receiveChat(ctx context.Context, chat ChatMessage) {
 			return
 		}
 	}
+	// 商品身份只作为增强资料记录（商品资料、商品级规则、同会话商品恢复），不再作为 AI 回复门禁。
+	d.rememberItemRole(ctx, chat)
 	if d.reply == nil {
 		return
 	}

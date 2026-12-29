@@ -245,7 +245,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	// result 是待发送的回复；对话历史推迟到回复确认可以发送（本轮未被买家新消息顶替）之后再保存。
 	result := &ReplyResult{Text: reply, AutoPriceQuote: quote}
-	if m.ChatID != "" && m.ItemID != "" {
+	if m.ChatID != "" {
 		// intent 是本轮买家消息的意图标签：砍价或普通咨询。
 		intent := "chat"
 		if isBargain {
@@ -274,16 +274,32 @@ func defaultAIReplySettings(cookieID string) *db.AIReplySettings {
 }
 
 // conversationContext 封装conversation上下文业务协调。
+// 定制版优先直接读取本地真实聊天记录，使 AI 能在没有商品 ID 的情况下依据聊天上下文回答买家。
 func (a *AIReplierImpl) conversationContext(ctx context.Context, m ChatMessage) ([]db.AIConversationMessage, int, bool, error) {
 	// isBargain 表示当前消息是否属于商品成交价议价，运费金额不计入砍价轮次。
 	isBargain := isBargainMessageText(m.Text)
-	if m.ChatID == "" || m.ItemID == "" {
+	if m.ChatID == "" || a.store == nil || a.store.AIReply == nil {
 		return nil, 0, isBargain, nil
 	}
-	// history、err 用于本次流程后续判断的history、err
-	history, err := a.store.AIReply.ConversationHistory(ctx, a.cookieID, m.ChatID, m.ItemID, 10)
+	// history 保存送入模型的会话上下文。
+	var history []db.AIConversationMessage
+	// transcript、err 是本地落库的收发聊天文本；读取失败时回退到 AI 对话历史。
+	transcript, err := a.store.AIReply.ChatTranscript(ctx, a.cookieID, m.ChatID, 12)
 	if err != nil {
-		return nil, 0, isBargain, err
+		a.logger.WarnContext(ctx, "读取会话聊天记录失败，回退 AI 对话历史", "err", err)
+	} else {
+		// 当前合并后的买家消息已落库为最后一条 incoming，去掉它避免与 UserText 重复。
+		if len(transcript) > 0 && transcript[len(transcript)-1].Role == "user" &&
+			strings.TrimSpace(transcript[len(transcript)-1].Content) == strings.TrimSpace(m.Text) {
+			transcript = transcript[:len(transcript)-1]
+		}
+		history = transcript
+		if len(history) == 0 {
+			history, err = a.store.AIReply.ConversationHistory(ctx, a.cookieID, m.ChatID, m.ItemID, 10)
+			if err != nil {
+				return nil, 0, isBargain, err
+			}
+		}
 	}
 	// count、err 用于本次流程后续判断的count、err
 	count, err := a.store.AIReply.CurrentBargainCount(ctx, a.cookieID, m.ChatID, m.ItemID)
@@ -402,18 +418,15 @@ func buildSystemPrompt(customPrompts, itemTitle string, itemPrice float64, itemD
 			"{item_description}", itemDesc,
 		).Replace(customPrompts)
 	} else {
-		base = fmt.Sprintf(`你是闲鱼卖家的自动回复助手。请根据商品信息友好地回复买家。
+		base = fmt.Sprintf(`你是闲鱼卖家的自动回复助手。请根据商品信息与聊天内容友好地回复买家。
 
-商品信息：
-- 标题：%s
-- 价格：%.2f 元
-- 描述：%s
+%s
 
 要求：
 1. 语气友好自然，像真人卖家
 2. 回答简洁，不要过长
 3. 不要编造商品没有的功能
-4. 直接回复内容，不要加引号或解释`, itemTitle, itemPrice, itemDesc)
+4. 直接回复内容，不要加引号或解释`, itemFactsBlock(itemTitle, itemPrice, itemDesc))
 	}
 	base = appendItemContext(base, itemContext)
 	if aiMode == "full_service" && !isBargainMessage {
@@ -456,12 +469,9 @@ func buildFullServicePrompt(customPrompts, itemTitle string, itemPrice float64, 
 			"{item_description}", itemDesc,
 		).Replace(rules)
 	}
-	return fmt.Sprintf(`你是闲鱼店铺的自动客服。请根据商品信息和店铺规则，简短友好地回复买家。
+	return fmt.Sprintf(`你是闲鱼店铺的自动客服。请根据商品信息、聊天上下文和店铺规则，简短友好地回复买家。
 
-商品信息：
-- 标题：%s
-- 价格：%.2f 元
-- 描述：%s
+%s
 
 店铺规则：
 %s
@@ -471,7 +481,16 @@ func buildFullServicePrompt(customPrompts, itemTitle string, itemPrice float64, 
 2. 回答简洁，通常一两句话
 3. 不要编造商品没有的功能或信息
 4. 无法从已知资料确认时，明确建议买家联系人工客服
-5. 直接回复内容，不要加引号或解释`, itemTitle, itemPrice, itemDesc, rules)
+5. 直接回复内容，不要加引号或解释`, itemFactsBlock(itemTitle, itemPrice, itemDesc), rules)
+}
+
+// itemFactsBlock 构造提示词中的商品资料区；会话未关联商品时明确告知模型依据聊天上下文回答。
+func itemFactsBlock(itemTitle string, itemPrice float64, itemDesc string) string {
+	title, desc := strings.TrimSpace(itemTitle), strings.TrimSpace(itemDesc)
+	if title == "" && desc == "" && itemPrice <= 0 {
+		return "商品信息：当前会话未关联具体商品资料，请直接依据聊天上下文和店铺规则回答买家。"
+	}
+	return fmt.Sprintf("商品信息：\n- 标题：%s\n- 价格：%.2f 元\n- 描述：%s", title, itemPrice, desc)
 }
 
 // appendItemContext 把商品专属资料追加为低信任事实区，禁止其覆盖系统和价格规则。

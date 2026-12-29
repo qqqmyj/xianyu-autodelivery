@@ -207,7 +207,7 @@ func TestMessageDispatcherDedupBackupKeyAndDebounceFailures(t *testing.T) {
 	failed.stop()
 }
 
-// TestCanAutoReplyGuards 验证自动回复门禁在缺商品、角色读取失败、归属能力缺失、写标记失败与账号切换下拒绝。
+// TestCanAutoReplyGuards 验证聊天内容直读模式的身份门禁：缺身份、自身消息与买家侧会话拒绝，其余按聊天内容允许。
 func TestCanAutoReplyGuards(t *testing.T) {
 	// ctx 是测试共用上下文。
 	ctx := context.Background()
@@ -222,40 +222,36 @@ func TestCanAutoReplyGuards(t *testing.T) {
 	// fixedCookie 是返回固定账号 Cookie 的测试函数
 	fixedCookie := func() string { return "unb=123" }
 
-	// noItem 是缺少商品标识场景使用的分发器
-	noItem := newDispatcher(base, fixedCookie)
-	if noItem.canAutoReply(ctx, chatMsg("hi", "", "chat-1")) {
-		t.Fatal("缺少商品不应自动回复")
+	// 缺少平台用户标识时拒绝，避免无法区分自身与买家。
+	if d := newDispatcher(base, func() string { return "" }); d.canAutoReply(ctx, message) {
+		t.Fatal("缺少平台用户标识不应自动回复")
 	}
-	// roleFail 是角色读取总是失败的分发器
-	roleFail := newDispatcher(&roleErrHandler{localOwnershipHandlerFixture: base}, fixedCookie)
-	if roleFail.canAutoReply(ctx, message) {
-		t.Fatal("角色读取失败不应自动回复")
+	// 发送者是当前账号自身时拒绝。
+	selfMessage := message
+	selfMessage.SenderUserID = "123"
+	if d := newDispatcher(base, fixedCookie); d.canAutoReply(ctx, selfMessage) {
+		t.Fatal("自身发出的消息不应自动回复")
 	}
-	// roleOnly 只实现角色仓储而不实现本地归属。
-	roleOnly := newDispatcher(base.roleHandlerFixture, fixedCookie)
-	if roleOnly.canAutoReply(ctx, message) {
-		t.Fatal("缺少归属能力不应自动回复")
+	// 无商品标识、角色读取失败、缺少归属能力、写标记失败均不影响聊天内容直读回复。
+	if d := newDispatcher(base, fixedCookie); !d.canAutoReply(ctx, chatMsg("hi", "", "chat-1")) {
+		t.Fatal("缺少商品标识也应允许聊天内容直读回复")
 	}
-	// markFail 的归属为否，且保存未解析标记失败。
+	if d := newDispatcher(&roleErrHandler{localOwnershipHandlerFixture: base}, fixedCookie); !d.canAutoReply(ctx, message) {
+		t.Fatal("商品角色读取失败不应阻断聊天内容直读回复")
+	}
+	if d := newDispatcher(base.roleHandlerFixture, fixedCookie); !d.canAutoReply(ctx, message) {
+		t.Fatal("缺少本地商品归属能力不应阻断聊天内容直读回复")
+	}
 	markFail := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, roleWriteErr: errors.New("write failed")}}
-	// d 保存 newDispatcher 的返回值，供随后的断言使用
-	if d := newDispatcher(markFail, fixedCookie); d.canAutoReply(ctx, message) {
-		t.Fatal("标记写入失败不应自动回复")
+	if d := newDispatcher(markFail, fixedCookie); !d.canAutoReply(ctx, message) {
+		t.Fatal("角色写入失败不应阻断聊天内容直读回复")
 	}
-	// switching 在第二次读取 Cookie 时返回另一个账号，模拟凭证切换。
-	var cookieReads atomic.Int32
-	// switching 是归属为真且用于模拟账号切换的本地归属夹具
-	switching := &localOwnershipHandlerFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}}, owned: true}
-	// d 保存 newDispatcher 的返回值，供随后的断言使用
-	d := newDispatcher(switching, func() string {
-		if cookieReads.Add(1) > 1 {
-			return "unb=999"
-		}
-		return "unb=123"
-	})
-	if d.canAutoReply(ctx, message) {
-		t.Fatal("账号切换后不应自动回复")
+	// 已确认当前账号在会话中是买家时，对方是卖家，必须拒绝自动回复。
+	buyerRole := &chatOnlyRoleFixture{roleHandlerFixture: &roleHandlerFixture{recordingHandler: &recordingHandler{}, role: db.ChatSession{
+		CookieID: "cid", ChatID: "chat-1", ItemID: "item-1", AccountRole: "buyer", BuyerUserID: "123", SellerUserID: "peer", RoleItemID: "item-1",
+	}}}
+	if d := newDispatcher(buyerRole, fixedCookie); d.canAutoReply(ctx, message) {
+		t.Fatal("当前账号为买家时不应自动回复卖家")
 	}
 }
 

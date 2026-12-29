@@ -281,6 +281,45 @@ func nullableAIString(value string) any {
 	return value
 }
 
+// ChatTranscript 读取会话最近的真实聊天文本，按时间正序返回。
+// AI 直接依据聊天信息回答买家时，使用本地落库的收发消息（含人工回复）作为上下文，
+// 不再要求消息关联商品 ID；outgoing 记为 assistant，incoming 记为 user。
+func (a *AIReply) ChatTranscript(ctx context.Context, cookieID, chatID string, limit int) ([]AIConversationMessage, error) {
+	if limit <= 0 || limit > 20 {
+		limit = 12
+	}
+	// rows、err 用于本次流程后续判断的rows、err
+	rows, err := a.DB.QueryContext(ctx, `
+		SELECT CASE WHEN direction='outgoing' THEN 'assistant' ELSE 'user' END, content
+		  FROM chat_messages
+		 WHERE cookie_id=? AND chat_id=? AND message_type='text' AND TRIM(content)<>''
+		 ORDER BY sent_at DESC,id DESC LIMIT ?`, cookieID, chatID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	// reversed 用于本次流程后续判断的reversed
+	var reversed []AIConversationMessage
+	for rows.Next() {
+		// message 用于本次流程后续判断的消息
+		var message AIConversationMessage
+		// err 用于本次流程后续判断的err
+		if err := rows.Scan(&message.Role, &message.Content); err != nil {
+			return nil, err
+		}
+		reversed = append(reversed, message)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// result 用于本次流程后续判断的结果
+	result := make([]AIConversationMessage, len(reversed))
+	for i := range reversed {
+		result[len(reversed)-1-i] = reversed[i]
+	}
+	return result, nil
+}
+
 // ConversationHistory 返回最近的会话消息，结果按时间正序排列。
 func (a *AIReply) ConversationHistory(ctx context.Context, cookieID, chatID, itemID string, limit int) ([]AIConversationMessage, error) {
 	if limit <= 0 || limit > 20 {
