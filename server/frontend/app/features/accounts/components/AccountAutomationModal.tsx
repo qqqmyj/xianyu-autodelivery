@@ -63,151 +63,127 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   };
 
   return (
-    <div className="modal-overlay-centered">
+    <div className="modal-overlay-centered task-modal-overlay">
       <div className="modal-container" style={{ maxWidth: '640px' }} role="dialog" aria-modal="true" aria-labelledby="account-task-title">
-        <div className="modal-header">
-          <div>
-            <h3 id="account-task-title" className="text-2xl font-extrabold text-slate-950">账号自动任务</h3>
-            <p className="mt-1 text-sm text-slate-500">{account.nickname || account.remark || account.id}</p>
+        <div className="modal-header flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 id="account-task-title" className="text-xl font-extrabold text-ink sm:text-2xl">账号自动任务</h3>
+            <p className="mt-0.5 text-xs text-muted sm:text-sm">{account.nickname || account.remark || account.id}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="关闭">
+          <button type="button" onClick={onClose} className="-mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-surface-subtle hover:text-ink" aria-label="关闭">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="modal-body space-y-5">
-          {loading && <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">正在读取任务设置...</div>}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><MessageSquareQuote className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-black text-slate-900">自动评价</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">持续扫描待评价订单，按订单执行；不是每日任务。</p>
-                  </div>
-                  <Toggle checked={form.auto_rate_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_rate_enabled: !current.auto_rate_enabled }))} label="自动评价" />
-                </div>
-                <label className="mt-4 block text-xs font-extrabold text-slate-600">统一好评文案</label>
-                <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
-                  className="mt-2 h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-800 placeholder:text-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-400">最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_rate')}
-                    className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
-                    {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
-                  </button>
-                </div>
-              </div>
+        <div className="modal-body space-y-3 sm:space-y-4">
+          {loading && <div className="rounded-xl bg-surface-subtle px-4 py-3 text-sm text-muted">正在读取任务设置...</div>}
+          <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><MessageSquareQuote className="h-5 w-5" /></div>
+              <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动评价</h4>
+              <Toggle checked={form.auto_rate_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_rate_enabled: !current.auto_rate_enabled }))} label="自动评价" />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted">持续扫描待评价订单，按订单执行；不是每日任务。</p>
+            <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
+            <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
+              className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_rate')}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
+              </button>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Heart className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-black text-slate-900">自动求小红花</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">发货成功后立即向买家推送官方求赠小红花卡片，无需等确认收货；同一订单只求一次。</p>
-                  </div>
-                  <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
+          <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Heart className="h-5 w-5" /></div>
+              <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动求小红花</h4>
+              <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted">发货成功后立即向买家推送官方求赠小红花卡片，无需等确认收货；同一订单只求一次。</p>
+            {form.auto_flower_enabled === true && (
+              <div className="mt-3 border-t border-line/60 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onClick={() => setHintOpen(current => !current)}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${hintOpen ? 'rotate-180' : ''}`} />
+                    自定义文字提醒{hintOpen ? '' : '（可选）'}
+                  </button>
+                  <span className="text-[11px] text-muted">
+                    {form.auto_flower_delivery_hint === true ? '已开启额外提醒' : '默认仅推送官方卡片'}
+                  </span>
                 </div>
-                {form.auto_flower_enabled === true && (
-                  <div className="mt-3 border-t border-line/60 pt-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button type="button" onClick={() => setHintOpen(current => !current)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
-                        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${hintOpen ? 'rotate-180' : ''}`} />
-                        自定义文字提醒{hintOpen ? '' : '（可选）'}
-                      </button>
-                      <span className="text-[11px] text-muted">
-                        {form.auto_flower_delivery_hint === true ? '已开启额外提醒' : '默认仅推送官方卡片'}
-                      </span>
+                {hintOpen && (
+                  <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold text-ink">额外发一条文字提醒</div>
+                        <p className="mt-0.5 text-[11px] leading-4 text-muted">默认关闭：官方求花卡片已包含提醒，避免重复打扰买家；需要时再开启。</p>
+                      </div>
+                      <Toggle checked={form.auto_flower_delivery_hint === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint === true) }))} label="额外发一条文字提醒" />
                     </div>
-                    {hintOpen && (
-                      <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <div>
-                            <div className="text-xs font-extrabold text-ink">额外发一条文字提醒</div>
-                            <p className="mt-0.5 text-[11px] leading-4 text-muted">默认关闭：官方求花卡片已包含提醒，避免重复打扰买家；需要时再开启。</p>
-                          </div>
-                          <Toggle checked={form.auto_flower_delivery_hint === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint === true) }))} label="额外发一条文字提醒" />
-                        </div>
-                        {form.auto_flower_delivery_hint === true && (
-                          <div className="mt-3">
-                            <label className="block text-xs font-extrabold text-ink">自定义提醒文案（留空使用默认）</label>
-                            <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
-                              placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
-                              onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
-                              className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
-                          </div>
-                        )}
+                    {form.auto_flower_delivery_hint === true && (
+                      <div className="mt-3">
+                        <label className="block text-xs font-extrabold text-ink">自定义提醒文案（留空使用默认）</label>
+                        <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}
+                          placeholder="已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_hint_text: event.target.value }))}
+                          className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
                       </div>
                     )}
                   </div>
                 )}
-                <div className="mt-4 flex items-center justify-end gap-3">
-                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
-                    className="flex items-center gap-2 rounded-xl bg-surface-subtle px-3 py-2 text-xs font-extrabold text-ink hover:bg-gray-200/60 disabled:opacity-50">
-                    {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
-                  </button>
-                </div>
               </div>
+            )}
+            <div className="mt-3 flex items-center justify-end">
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-surface-subtle px-3 py-2 text-xs font-extrabold text-ink hover:bg-gray-200/60 disabled:opacity-50">
+                {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
+              </button>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Gift className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-black text-slate-900">自动收下小红花</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
-                  </div>
-                  <Toggle checked={form.auto_receive_flower_enabled !== false} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <span className="text-[11px] text-slate-400">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
-                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('receive_flower')}
-                    className="flex shrink-0 items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
-                    {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
-                  </button>
-                </div>
-              </div>
+          <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Gift className="h-5 w-5" /></div>
+              <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动收下小红花</h4>
+              <Toggle checked={form.auto_receive_flower_enabled !== false} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('receive_flower')}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
+              </button>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Sparkles className="h-5 w-5" /></div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-black text-slate-900">每日自动擦亮</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">每个账号每天最多执行一次，按北京时间判断。</p>
-                  </div>
-                  <Toggle checked={form.auto_polish_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_polish_enabled: !current.auto_polish_enabled }))} label="每日自动擦亮" />
-                </div>
-                <div className="mt-4 flex items-end justify-between gap-4">
-                  <label className="block">
-                    <span className="text-xs font-extrabold text-slate-600">每日执行时间</span>
-                    <input type="time" value={form.polish_time} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, polish_time: event.target.value }))}
-                      className="mt-2 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 outline-none focus:border-sky-400" />
-                  </label>
-                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_polish')}
-                    className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-100 disabled:opacity-50">
-                    {running === 'auto_polish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}立即擦亮
-                  </button>
-                </div>
-                <div className="mt-3 text-xs text-slate-400">上次完成：{form.last_polish_at ? new Date(form.last_polish_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</div>
-              </div>
+          <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Sparkles className="h-5 w-5" /></div>
+              <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">每日自动擦亮</h4>
+              <Toggle checked={form.auto_polish_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_polish_enabled: !current.auto_polish_enabled }))} label="每日自动擦亮" />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted">每个账号每天最多执行一次，按北京时间判断。</p>
+            <label className="mt-3 block">
+              <span className="text-xs font-extrabold text-ink">每日执行时间</span>
+              <input type="time" value={form.polish_time} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, polish_time: event.target.value }))}
+                className="mt-1.5 block w-full rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm font-bold text-ink outline-none focus:border-sky-400" />
+            </label>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">上次完成：{form.last_polish_at ? new Date(form.last_polish_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_polish')}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-100 disabled:opacity-50">
+                {running === 'auto_polish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}立即擦亮
+              </button>
             </div>
           </section>
 
           {summary && (
-            <div className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            <div className="rounded-xl border border-sky-100 bg-sky-50 px-3.5 py-2.5 text-xs leading-5 text-sky-900">
               本次发现 {summary.found} 项，成功 {summary.success}，失败 {summary.failed}，跳过 {summary.skipped}。{summary.message || ''}
             </div>
           )}
@@ -215,21 +191,21 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
 
         <div className="modal-footer">
           {saved && (
-            <div className="mb-3 flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">
+            <div className="mb-2.5 flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white">
               <CheckCircle2 className="h-4 w-4 shrink-0" />已保存，账号自动任务设置已生效
             </div>
           )}
           {error && (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-400/50 bg-red-600 px-4 py-2.5 text-sm font-bold text-white">
+            <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-red-400/50 bg-red-600 px-3.5 py-2 text-xs font-bold text-white">
               <span>{error}</span>
               {retryAvailable && <button type="button" className="shrink-0 underline" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void retry()}>重试</button>}
             </div>
           )}
-          <div className="flex w-full gap-3">
+          <div className="flex w-full gap-2.5">
             <button type="button" onClick={onClose} disabled={saving || running !== ''}
-              className="flex-1 rounded-xl bg-gray-100 px-6 py-3 font-bold text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50">关闭</button>
+              className="flex-1 rounded-xl bg-surface-subtle px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:opacity-80 disabled:opacity-50">关闭</button>
             <button type="button" onClick={handleSave} disabled={saving || running !== ''}
-              className="ios-btn-primary flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-3 font-bold disabled:opacity-50">
+              className="ios-btn-primary flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? '保存中…' : '保存'}
             </button>
           </div>

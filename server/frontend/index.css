@@ -751,6 +751,41 @@ body {
   overflow: hidden;
 }
 
+/* 账号自动任务弹窗：手机端收紧留白、细化滚动条，保证说明文字与操作按钮不挤成窄列或竖排。 */
+@media (max-width: 640px) {
+  .task-modal-overlay {
+    padding: 0.5rem;
+  }
+
+  .task-modal-overlay .modal-container {
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 14px;
+  }
+
+  .task-modal-overlay .modal-header {
+    padding: 0.875rem 1rem 0.75rem;
+  }
+
+  .task-modal-overlay .modal-body {
+    padding: 0.75rem 1rem;
+    scrollbar-width: thin;
+  }
+
+  .task-modal-overlay .modal-body::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .task-modal-overlay .modal-body::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--color-neutral-300) / 0.7);
+    border-radius: 4px;
+  }
+
+  .task-modal-overlay .modal-footer {
+    padding: 0.75rem 1rem 0.875rem;
+  }
+}
+
 /* 响应式工具类 */
 @media (max-width: 768px) {
   .ios-card {
