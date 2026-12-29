@@ -20,7 +20,7 @@ const (
 	PendingRateListAPI  = "https://h5api.m.goofish.com/h5/mtop.taobao.idle.merchant.rate.list/1.0/"
 	PolishItemAPI       = "https://h5api.m.goofish.com/h5/mtop.taobao.idle.item.polish/2.0/"
 	PolishItemBackupAPI = "https://h5api.m.goofish.com/h5/mtop.idle.item.polish/1.0/"
-	// RequireFlowerAPI 是卖家向已确认收货订单的买家索要小红花的端点；
+	// RequireFlowerAPI 是卖家向已发货或已确认收货订单的买家索要小红花的端点；
 	// 成功后平台会在买家会话中推送一张求花卡片，同一订单只可成功一次。
 	RequireFlowerAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.idlemessage.red.flower/1.0/"
 )
@@ -104,8 +104,8 @@ func (c *ClientImpl) RateBuyer(ctx context.Context, cookiesStr, tradeID, feedbac
 	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
 }
 
-// RequireFlower 向买家已确认收货的订单索要小红花；平台会给买家发送一张求花卡片。
-// 调用方必须保证同一订单只成功调用一次，且只在订单交易成功后调用。
+// RequireFlower 向买家已发货或已确认收货的订单索要小红花；平台会给买家发送一张求花卡片。
+// 调用方必须保证同一订单只成功调用一次，且只在卖家确认发货后调用。
 func (c *ClientImpl) RequireFlower(ctx context.Context, cookiesStr, orderID string) (*AccountTaskResult, error) {
 	orderID = strings.TrimSpace(orderID)
 	if orderID == "" {

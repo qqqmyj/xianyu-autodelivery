@@ -92,7 +92,7 @@ export const getAccountDetails = async (options?: RequestControlOptions): Promis
     ai_enabled: false,
 		auto_rate_enabled: item.auto_rate_enabled,
 		auto_flower_enabled: item.auto_flower_enabled === true,
-		auto_flower_delivery_hint: item.auto_flower_delivery_hint !== false,
+		auto_flower_delivery_hint: item.auto_flower_delivery_hint === true,
 		flower_hint_text: item.flower_hint_text || '',
 		rate_content: item.rate_content || '不错的买家，交易愉快',
 		auto_polish_enabled: item.auto_polish_enabled,

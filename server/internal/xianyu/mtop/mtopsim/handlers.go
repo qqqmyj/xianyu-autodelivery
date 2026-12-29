@@ -359,7 +359,7 @@ func (g *Gateway) handleRateCreate(acct *account, data map[string]any) ([]string
 	return success(map[string]any{})
 }
 
-// handleRequireFlower 向买家索要小红花：只有本卖家、交易成功且尚未求过花的订单可以成功。
+// handleRequireFlower 向买家索要小红花：卖家确认发货后或交易成功且尚未求过花的订单可以成功。
 func (g *Gateway) handleRequireFlower(acct *account, data map[string]any) ([]string, any) {
 	order := g.sellerOrder(acct, dataString(data, "orderId"))
 	if order == nil {
@@ -368,7 +368,7 @@ func (g *Gateway) handleRequireFlower(acct *account, data map[string]any) ([]str
 	if order.FlowerRequested {
 		return failure(RetFlowerAlreadyRequested)
 	}
-	if order.Status != OrderCompleted {
+	if order.Status != OrderShipped && order.Status != OrderCompleted {
 		return failure(RetFlowerNotAllowed)
 	}
 	order.FlowerRequested = true

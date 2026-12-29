@@ -563,7 +563,7 @@ func (c *accountTaskCoordinator) runAutoRate(ctx context.Context, settings db.Ac
 	return summary, nil
 }
 
-// runAutoFlower 只消费 WebSocket 已确认收货的本地完成订单，向买家索要小红花；
+// runAutoFlower 消费本地已发货或已确认收货的订单，向买家索要小红花；
 // 每个订单以独立的 auto_flower 运行记录做幂等，不重复推送求花卡片。
 func (c *accountTaskCoordinator) runAutoFlower(ctx context.Context, settings db.AccountTaskSettings) (AccountTaskSummary, error) {
 	summary := AccountTaskSummary{TaskType: TaskAutoFlower}
@@ -588,52 +588,88 @@ func (c *accountTaskCoordinator) runAutoFlower(ctx context.Context, settings db.
 	}
 	current := credential.cookieValue
 	for _, orderID := range orderIDs {
-		runKey := "flower:" + settings.CookieID + ":" + orderID
-		claimed, err := c.repository.ClaimRun(ctx, db.AccountTaskRun{RunKey: runKey, CookieID: settings.CookieID,
-			TaskType: TaskAutoFlower, TargetID: orderID}, time.Now().UTC().Unix())
-		if err != nil {
-			return summary, err
+		outcome, runErr := c.runAutoFlowerForOrder(ctx, settings, flower, &current, &credential, orderID)
+		if runErr != nil {
+			return summary, runErr
 		}
-		if !claimed {
-			summary.Skipped++
-			continue
-		}
-		result, flowerErr := flower.RequireFlower(credential.requestContext, current, orderID)
-		if flowerErr != nil || result == nil || !result.Success {
-			_, persistErr := c.persistTaskCookieSession(ctx, settings.CookieID, current, "", &credential)
-			message := errorString(flowerErr)
-			if result != nil && result.Message != "" {
-				message = result.Message
-			}
-			retryAt := time.Now().UTC().Add(10 * time.Minute).Unix()
-			if mtop.IsRequireFlowerPermanentErr(flowerErr) {
-				message = db.NoRetryErrorPrefix + ": " + message
-				retryAt = 0
-			}
-			finishErr := c.finishAccountTaskRun(ctx, runKey, "failed", 0, 1, message, retryAt)
-			if finishErr != nil {
-				return summary, errors.Join(flowerErr, persistErr, finishErr)
-			}
+		switch outcome {
+		case "success":
+			summary.Success++
+		case "failed":
 			summary.Failed++
-			if persistErr != nil {
-				return summary, errors.Join(flowerErr, persistErr)
-			}
-			if mtop.IsSessionExpiredErr(flowerErr) || mtop.IsMTopTokenExpiredErr(flowerErr) || mtop.IsRiskVerificationErr(flowerErr) {
-				return summary, flowerErr
-			}
-			continue
+		default:
+			summary.Skipped++
 		}
-		updatedCookies, cookieErr := c.persistTaskCookieSession(ctx, settings.CookieID, current, result.UpdatedCookies, &credential)
-		if cookieErr != nil {
-			return summary, c.quarantineAccountTaskRun(ctx, runKey, summary.Success+1, summary.Failed, cookieErr)
-		}
-		current = updatedCookies
-		if finishErr := c.finishAccountTaskRun(ctx, runKey, "success", 1, 0, "", 0); finishErr != nil {
-			return summary, finishErr
-		}
-		summary.Success++
 	}
 	return summary, nil
+}
+
+// runAutoFlowerImmediately 在发货成功后立即对指定订单推送官方求花卡片。
+// 它与定时扫描共用 auto_flower 幂等键和 Cookie 凭证会话，买家确认收货后不会重复求花。
+func (c *accountTaskCoordinator) runAutoFlowerImmediately(ctx context.Context, settings db.AccountTaskSettings, orderID string) error {
+	if c.repository == nil {
+		return fmt.Errorf("账号任务存储未初始化")
+	}
+	flower, ok := c.client().(flowerTaskClient)
+	if !ok || flower == nil {
+		return fmt.Errorf("求小红花客户端未初始化")
+	}
+	if strings.TrimSpace(orderID) == "" {
+		return nil
+	}
+	credential, err := c.openAccountTaskCredentialSession(ctx, settings.CookieID)
+	if err != nil {
+		return err
+	}
+	current := credential.cookieValue
+	_, err = c.runAutoFlowerForOrder(ctx, settings, flower, &current, &credential, orderID)
+	return err
+}
+
+// runAutoFlowerForOrder 为单个订单执行一次官方求花卡片推送，返回 success / failed / skipped。
+func (c *accountTaskCoordinator) runAutoFlowerForOrder(ctx context.Context, settings db.AccountTaskSettings, flower flowerTaskClient, current *string, credential *accountTaskCredentialSession, orderID string) (string, error) {
+	runKey := "flower:" + settings.CookieID + ":" + orderID
+	claimed, err := c.repository.ClaimRun(ctx, db.AccountTaskRun{RunKey: runKey, CookieID: settings.CookieID,
+		TaskType: TaskAutoFlower, TargetID: orderID}, time.Now().UTC().Unix())
+	if err != nil {
+		return "", err
+	}
+	if !claimed {
+		return "skipped", nil
+	}
+	result, flowerErr := flower.RequireFlower(credential.requestContext, *current, orderID)
+	if flowerErr != nil || result == nil || !result.Success {
+		_, persistErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, "", credential)
+		message := errorString(flowerErr)
+		if result != nil && result.Message != "" {
+			message = result.Message
+		}
+		retryAt := time.Now().UTC().Add(10 * time.Minute).Unix()
+		if mtop.IsRequireFlowerPermanentErr(flowerErr) {
+			message = db.NoRetryErrorPrefix + ": " + message
+			retryAt = 0
+		}
+		finishErr := c.finishAccountTaskRun(ctx, runKey, "failed", 0, 1, message, retryAt)
+		if finishErr != nil {
+			return "", errors.Join(flowerErr, persistErr, finishErr)
+		}
+		if persistErr != nil {
+			return "", errors.Join(flowerErr, persistErr)
+		}
+		if mtop.IsSessionExpiredErr(flowerErr) || mtop.IsMTopTokenExpiredErr(flowerErr) || mtop.IsRiskVerificationErr(flowerErr) {
+			return "failed", flowerErr
+		}
+		return "failed", nil
+	}
+	updatedCookies, cookieErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, result.UpdatedCookies, credential)
+	if cookieErr != nil {
+		return "", c.quarantineAccountTaskRun(ctx, runKey, 1, 0, cookieErr)
+	}
+	*current = updatedCookies
+	if finishErr := c.finishAccountTaskRun(ctx, runKey, "success", 1, 0, "", 0); finishErr != nil {
+		return "", finishErr
+	}
+	return "success", nil
 }
 
 // runAutoPolish 封装运行AutoPolish业务协调。

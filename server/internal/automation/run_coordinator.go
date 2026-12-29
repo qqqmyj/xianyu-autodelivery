@@ -47,7 +47,7 @@ type automationRunCoordinator struct {
 	hasNotifier func() bool
 	// notifyResult 将运行结果转换为用户可见的、按运行终态幂等的通知。
 	notifyResult func(context.Context, Task, int64, string, int, string)
-	// afterDelivery 在付款发货运行成功后执行发货后跟进动作（例如求小红花提醒）。
+	// afterDelivery 在付款发货运行成功后执行发货后跟进动作（立即推送官方求花卡片与可选文字提醒）。
 	afterDelivery func(context.Context, Task) error
 	// orderDetailAvailable 判断是否配置了订单详情查询器；为 nil 或返回 false 时金额缺失无从补全，不据此拦截发货。
 	orderDetailAvailable func() bool
@@ -113,10 +113,10 @@ func (r automationRunCoordinator) executeRule(ctx context.Context, task Task, ru
 			r.notifyResult(finishCtx, task, run.ID, status, sent, errMsg)
 		}
 		if status == "success" && task.TriggerType == TriggerOrderPaid && r.afterDelivery != nil {
-			// hintCtx 与运行收口隔离：发货后求花提醒失败只记日志，不改变已经成功的发货终态。
-			hintCtx, hintCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			// hintCtx 与运行收口隔离：发货后立即求花失败只记日志，不改变已经成功的发货终态。
+			hintCtx, hintCancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 			if hintErr := r.afterDelivery(hintCtx, task); hintErr != nil {
-				r.logger.WarnContext(ctx, "发货后求花提醒未完成", "order_id", task.OrderID, "err", hintErr)
+				r.logger.WarnContext(ctx, "发货后求花未完成", "order_id", task.OrderID, "err", hintErr)
 			}
 			hintCancel()
 		}

@@ -98,7 +98,7 @@ const (
 	APIRateList = "mtop.taobao.idle.merchant.rate.list"
 	// APIRateCreate 评价买家。
 	APIRateCreate = "mtop.taobao.idle.rate.create"
-	// APIRequireFlower 向已确认收货订单的买家索要小红花。
+	// APIRequireFlower 向已发货或已确认收货订单的买家索要小红花。
 	APIRequireFlower = "mtop.taobao.idlemessage.red.flower"
 	// APIPolish 擦亮商品（主接口）。
 	APIPolish = "mtop.taobao.idle.item.polish"

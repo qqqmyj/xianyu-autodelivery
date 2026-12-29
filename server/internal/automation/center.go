@@ -244,7 +244,7 @@ func NewWithDependencies(store *db.Store, senders SenderProvider, logger *slog.L
 		executeAction:            center.executeActionWithProof,
 		hasNotifier:              func() bool { return center.dependencies.notifier != nil },
 		notifyResult:             center.notifyResult,
-		afterDelivery:            center.afterDeliveryFlowerHint,
+		afterDelivery:            center.afterDeliveryFlower,
 		orderDetailAvailable:     func() bool { return center.dependencies.fetcher != nil },
 	}
 	return center
@@ -754,9 +754,35 @@ func buildTriggerKey(task Task) string {
 // defaultFlowerHintText 是发货成功后提醒买家送小红花的默认文案。
 const defaultFlowerHintText = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
 
-// afterDeliveryFlowerHint 在付款发货成功后立即向买家发送一次求小红花提醒。
-// 闲鱼官方求花卡片只能在买家确认收货后推送，因此发货刚完成时先用会话提醒承接；
-// 买家确认收货后由 auto_flower 任务自动补推官方求花卡片，同一订单各只执行一次。
+// afterDeliveryFlower 在付款发货成功后立即向买家推送官方求赠小红花卡片，
+// 并按账号设置额外发送一次可选的文字提醒。
+// 官方求花接口在卖家确认发货后即可调用，不必等待买家确认收货；
+// 官方卡片与定时扫描共用 auto_flower 订单幂等键，同一订单只求一次。
+func (c *Center) afterDeliveryFlower(ctx context.Context, task Task) error {
+	if c == nil || c.store == nil || task.AccountID == "" || task.OrderID == "" {
+		return nil
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		return fmt.Errorf("读取账号求花设置: %w", err)
+	}
+	if !settings.AutoFlowerEnabled {
+		return nil
+	}
+	var errs []error
+	if flowerErr := c.taskRunner.runAutoFlowerImmediately(ctx, settings, task.OrderID); flowerErr != nil {
+		errs = append(errs, fmt.Errorf("发货后推送官方求花卡片: %w", flowerErr))
+	}
+	if settings.AutoFlowerDeliveryHint {
+		if hintErr := c.afterDeliveryFlowerHint(ctx, task); hintErr != nil {
+			errs = append(errs, hintErr)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// afterDeliveryFlowerHint 在付款发货成功后额外发送一次求小红花文字提醒（默认关闭，避免与官方卡片重复）。
+// 同一订单以独立的 auto_flower_hint 运行记录做幂等。
 func (c *Center) afterDeliveryFlowerHint(ctx context.Context, task Task) error {
 	if c == nil || c.store == nil || c.senders == nil || task.AccountID == "" || task.OrderID == "" {
 		return nil

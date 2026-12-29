@@ -107,7 +107,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <h4 className="font-black text-slate-900">自动求小红花</h4>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">发货成功后立刻提醒买家送小红花，确认收货后自动推送官方求赠卡片；同一订单各执行一次。</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">发货成功后立即向买家推送官方求赠小红花卡片，无需等确认收货；同一订单只求一次。</p>
                   </div>
                   <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
                 </div>
@@ -115,12 +115,12 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                   <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3.5">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-xs font-extrabold text-slate-800">发货后立即提醒求花</div>
-                        <p className="mt-0.5 text-[11px] leading-4 text-slate-500">发货完成时在会话中发一条求花提醒，不用等确认收货。</p>
+                        <div className="text-xs font-extrabold text-slate-800">额外发一条文字提醒</div>
+                        <p className="mt-0.5 text-[11px] leading-4 text-slate-500">默认关闭：官方求花卡片已包含提醒，避免重复打扰买家；需要时再开启。</p>
                       </div>
-                      <Toggle checked={form.auto_flower_delivery_hint !== false} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint !== false) }))} label="发货后立即提醒求花" />
+                      <Toggle checked={form.auto_flower_delivery_hint === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_delivery_hint: !(current.auto_flower_delivery_hint === true) }))} label="额外发一条文字提醒" />
                     </div>
-                    {form.auto_flower_delivery_hint !== false && (
+                    {form.auto_flower_delivery_hint === true && (
                       <div className="mt-3">
                         <label className="block text-xs font-extrabold text-slate-600">自定义提醒文案（留空使用默认）</label>
                         <textarea aria-label="发货后求花提醒文案" value={form.flower_hint_text || ''} maxLength={500}

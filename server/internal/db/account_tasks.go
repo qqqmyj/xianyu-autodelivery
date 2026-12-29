@@ -156,10 +156,34 @@ func (s *AccountTaskStore) DueAutoRateOrderIDs(ctx context.Context, cookieID str
 	return s.dueOrderTaskIDs(ctx, cookieID, "auto_rate", limit)
 }
 
-// DueAutoFlowerOrderIDs 返回由买家确认收货 WebSocket 标记、尚可由本地自动求小红花任务消费的订单号。
+// DueAutoFlowerOrderIDs 返回已发货或已确认收货、尚可由本地自动求小红花任务消费的订单号。
+// 闲鱼官方求花卡片在卖家确认发货后即可推送，无需等待买家确认收货；
 // 它只读取本地 orders 表，并以独立的 auto_flower 运行记录做幂等与重试退避。
 func (s *AccountTaskStore) DueAutoFlowerOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
-	return s.dueOrderTaskIDs(ctx, cookieID, "auto_flower", limit)
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT o.order_id FROM orders o
+		WHERE o.cookie_id=? AND o.deleted_at IS NULL AND o.order_status IN ('shipped','3','completed','4','11')
+		AND COALESCE(NULLIF(o.completed_at,''), NULLIF(o.shipped_at,''), '')<>''
+		AND NOT EXISTS (SELECT 1 FROM account_task_runs r
+			WHERE r.cookie_id=o.cookie_id AND r.task_type='auto_flower' AND r.target_id=o.order_id
+			AND (r.status<>'failed' OR r.attempt_count>=? OR r.error_message LIKE ? OR r.next_retry_at>?))
+		ORDER BY COALESCE(NULLIF(o.completed_at,''), NULLIF(o.shipped_at,'')),o.order_id LIMIT ?`,
+		cookieID, accountTaskMaxAttempts, NoRetryErrorPrefix+"%", time.Now().UTC().Unix(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	orderIDs := make([]string, 0)
+	for rows.Next() {
+		var orderID string
+		if err := rows.Scan(&orderID); err != nil {
+			return nil, err
+		}
+		orderIDs = append(orderIDs, orderID)
+	}
+	return orderIDs, rows.Err()
 }
 
 // dueOrderTaskIDs 按任务类型读取本地已确认收货且尚未完成该任务的候选订单。
