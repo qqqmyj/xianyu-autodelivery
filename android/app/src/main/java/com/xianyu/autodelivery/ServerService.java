@@ -472,12 +472,52 @@ public class ServerService extends Service {
         }
     }
 
+    /** 兜底：从 APK 内解压 libxianyu.so 到私有目录，保证内核始终能作为独立进程启动。 */
+    private boolean extractNativeBinary(File target) {
+        try {
+            File dir = target.getParentFile();
+            if (dir != null && !dir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+            }
+            File tmp = new File(target.getAbsolutePath() + ".tmp");
+            try (java.util.zip.ZipFile apk = new java.util.zip.ZipFile(getApplicationInfo().sourceDir)) {
+                java.util.zip.ZipEntry entry = apk.getEntry("lib/arm64-v8a/libxianyu.so");
+                if (entry == null) return false;
+                try (InputStream in = apk.getInputStream(entry);
+                     FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+            }
+            if (!tmp.renameTo(target)) {
+                //noinspection ResultOfMethodCallIgnored
+                target.delete();
+                //noinspection ResultOfMethodCallIgnored
+                tmp.renameTo(target);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            target.setExecutable(true, false);
+            return target.exists() && target.length() > 1024 * 1024;
+        } catch (Exception e) {
+            Log.e(TAG, "extract native binary failed", e);
+            return false;
+        }
+    }
+
     private Process spawn() {
         try {
             File bin = new File(getApplicationInfo().nativeLibraryDir, "libxianyu.so");
             if (!bin.exists()) {
-                Log.e(TAG, "missing binary: " + bin.getAbsolutePath());
-                return null;
+                // 某些安装方式下系统不会解压原生库，改为从 APK 自愈解压一份到私有目录执行。
+                bin = new File(new File(getFilesDir(), "native"), "libxianyu.so");
+                if (!bin.exists() || bin.length() < 1024 * 1024) {
+                    if (!extractNativeBinary(bin)) {
+                        Log.e(TAG, "missing binary: " + bin.getAbsolutePath());
+                        return null;
+                    }
+                }
             }
             if (!bin.canExecute()) {
                 //noinspection ResultOfMethodCallIgnored

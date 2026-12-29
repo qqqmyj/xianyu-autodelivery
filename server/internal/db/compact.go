@@ -6,13 +6,17 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// compactMinBytes 是触发数据库文件重建压缩的最小体积（8MB）。
-// 低于该阈值时只做日志表清理，不重建文件，避免频繁 I/O。
-const compactMinBytes = 8 * 1024 * 1024
+// compactMinBytes 是触发数据库文件重建压缩的最小体积（32MB）。
+// 低于该阈值时只做日志表清理，不重建文件，避免每次启动都重写整库拖慢进入速度。
+const compactMinBytes = 32 * 1024 * 1024
+
+// compactCooldown 是两次文件级 VACUUM 之间的最短间隔；避免频繁全库重写。
+const compactCooldown = 24 * time.Hour
 
 // wsMessageKeepRows 是 ws_messages 表中最多保留的最新诊断帧数量。
 // 手机端仅用于异常排查，限制行数可避免高频 WS 推送把数据库撑到数 GB。
@@ -59,6 +63,29 @@ func CompactSQLiteOnStartup(ctx context.Context, dbURL string) {
 		slog.Warn("数据库压缩：WAL checkpoint 失败", "err", err)
 	}
 
+	// 启动提速：只有确实存在明显可回收空间、且距上次压缩超过冷却期时才做全库 VACUUM。
+	// 日常启动仍会执行诊断表裁剪与 WAL 截断，但不再每次重写几十上百 MB 的数据库文件。
+	stamp := path + ".compact.stamp"
+	if raw, err := os.ReadFile(stamp); err == nil {
+		if last, parseErr := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64); parseErr == nil {
+			if time.Since(time.Unix(0, last)) < compactCooldown {
+				return
+			}
+		}
+	}
+	if fi2, err := os.Stat(path); err == nil && fi2.Size() >= compactMinBytes {
+		var pageCount, pageSize int64
+		_ = conn.QueryRowContext(compactCtx, `PRAGMA page_count`).Scan(&pageCount)
+		_ = conn.QueryRowContext(compactCtx, `PRAGMA page_size`).Scan(&pageSize)
+		used := pageCount * pageSize
+		reclaimable := fi2.Size() - used
+		if used > 0 && reclaimable < 16*1024*1024 && reclaimable < fi2.Size()/5 {
+			return
+		}
+	} else {
+		return
+	}
+
 	tmp := path + ".compact.tmp"
 	_ = os.Remove(tmp)
 	safe := strings.ReplaceAll(tmp, "'", "''")
@@ -90,6 +117,7 @@ func CompactSQLiteOnStartup(ctx context.Context, dbURL string) {
 	_ = os.Remove(path + "-wal")
 	_ = os.Remove(path + "-shm")
 	_ = os.Remove(backup)
+	_ = os.WriteFile(stamp, []byte(strconv.FormatInt(time.Now().UnixNano(), 10)), 0o600)
 
 	if after, err := os.Stat(path); err == nil {
 		slog.Info("数据库压缩完成",
