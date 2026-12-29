@@ -1,0 +1,1492 @@
+import {
+AlertCircle,
+Bot,
+CheckCircle2,
+ChevronLeft,
+ChevronRight,
+CircleDollarSign,
+Clock3,
+Edit,
+Gift,
+Layers3,
+MessageCircle,
+Plus,
+RefreshCw,
+Save,
+ScrollText,
+Search,
+SlidersHorizontal,
+Trash2,
+X,
+Zap,
+} from 'lucide-react';
+import React,{ Suspense,useEffect,useMemo,useState } from 'react';
+import { createPortal } from 'react-dom';
+import Toast from '../components/Toast';
+import { showToast } from '../../../../shared/browser/toast';
+import AllItemsConfirmation from '../components/AllItemsConfirmation';
+import { AutomationIssuePanel } from '../components/AutomationIssuePanel';
+import TemplateVariantEditor from '../components/TemplateVariantEditor';
+import ReplyRuleEditor from '../components/ReplyRuleEditor';
+import AgentReplyPanel from '../components/AgentReplyPanel';
+import ItemGreetingPanel from '../components/ItemGreetingPanel';
+import ItemMultiSelect from '../components/ItemMultiSelect';
+import SearchableSelect from '../../../../shared/ui/SearchableSelect';
+import { useRulesData } from '../hooks';
+import { filterAutomationIssues } from '../issueState';
+import { useRuleActions } from '../ruleActions';
+import type { AutomationTriggerType,ReplyRule,RulesProps,RulesTab } from '../types';
+import type { CreatedCard } from '../../../../shared/ui/cardCreate';
+import { accentClasses,accountLabel,actionSummary,adjustPriceTarget,buildReviewConfig,canUseCreatedCard,defaultRuleName,reviewLookbackHours,cardActionsForTrigger,isDeliveryCardReady,needsAllItemsConfirmation,ruleExcludeItemIDs,ruleGroupItemIDs,ruleSelectedItemIDs,shouldReplaceGeneratedName,statusPill,triggerMeta,triggerOrder,variantPatchForCreatedCard,withAllItemsConfirmation,withRuleScopeConfig } from '../utils';
+import { ImageSourceField } from '../../../../shared/ui/ImageSourceField';
+import { PageHeader } from '../../../../shared/ui/PageHeader';
+
+// Rules 是规则 feature 在旧页面目录下保留的兼容入口组件。
+const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHandled, auditPanel: AuditPanel, libraryImageChooser, cardCreateDialog: CardCreateDialog }) => {
+  // [activeTab, 解构得到当前 Hook 返回的状态和操作函数。
+  const [activeTab, setActiveTab] = useState<RulesTab>('automation');
+  // [selectedAccountId, 解构得到当前 Hook 返回的状态和操作函数。
+  const [selectedAccountId, setSelectedAccountId] = useState('');
+  // [automationSearch, 解构得到当前 Hook 返回的状态和操作函数。
+  const [automationSearch, setAutomationSearch] = useState('');
+  // [debouncedAutomationSearch, 解构得到当前 Hook 返回的状态和操作函数。
+  const [debouncedAutomationSearch, setDebouncedAutomationSearch] = useState('');
+  // [automationTriggerFilter, 解构得到当前 Hook 返回的状态和操作函数。
+  const [automationTriggerFilter, setAutomationTriggerFilter] = useState<AutomationTriggerType | ''>('');
+  // [automationStatusFilter, 解构得到当前 Hook 返回的状态和操作函数。
+  const [automationStatusFilter, setAutomationStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  // [automationPage, 解构得到当前 Hook 返回的状态和操作函数。
+  const [automationPage, setAutomationPage] = useState(1);
+  // [automationPageSize, 解构得到当前 Hook 返回的状态和操作函数。
+  const [automationPageSize, setAutomationPageSize] = useState(10);
+
+  // rulesData 规则列表数据，负责当前功能中的对应处理。
+  const rulesData = useRulesData({
+    activeTab,
+    selectedAccountId,
+    automationTriggerFilter,
+    automationStatusFilter,
+    debouncedAutomationSearch,
+    automationPage,
+    automationPageSize,
+    setSelectedAccountId,
+    onAutomationPageChange: setAutomationPage,
+  });
+  // 解构数据 解构得到当前 Hook 返回的状态和操作函数。
+  const {
+    automationRules,
+    automationIssues,
+    replyRules,
+    defaultReplies,
+    accounts,
+    cards,
+    items,
+    deliveryTemplates,
+    loading,
+    setLoading,
+    automationTotal,
+    automationTotalPages,
+    automationTriggerCounts,
+    setAutomationRules,
+    setCards,
+    reloadCards,
+    setItems,
+    loadReferenceData,
+    loadAutomationRules,
+    loadReplyRules,
+    loadDefaultReplies,
+    refresh,
+  } = rulesData;
+
+  // ruleActions 规则 feature 提供弹窗状态、编辑草稿和所有保存删除动作。
+  const [syncingItems, setSyncingItems] = useState(false);
+
+  const ruleActions = useRuleActions({
+    selectedAccountId,
+    setSelectedAccountId,
+    setActiveTab,
+    items,
+    deliveryTemplates,
+    setAutomationRules,
+    setCards,
+    setItems,
+    setLoading,
+    loadAutomationRules,
+    loadReferenceData,
+    loadReplyRules,
+    loadDefaultReplies,
+    initialDeliveryTarget,
+    onDeliveryTargetHandled,
+  });
+  // 解构规则动作，保持旧页面 JSX 的字段名称和行为不变。
+  const {
+    showAutomationModal, setShowAutomationModal, showReplyModal, setShowReplyModal, showDefaultModal, setShowDefaultModal,
+    editingAutomationRule, setEditingAutomationRule,
+    editingReplyRule, setEditingReplyRule, defaultForm, setDefaultForm, selectedRuleItem, isMultiSpecRule, currentTrigger,
+    currentMeta, reviewConfig, displayVariants, openAutomationRule, openNewAutomationRule, handleTriggerChange,
+    updateVariant, updateAdjustPriceTarget, updateAdjustPriceNotifyText, appendDeliveryContent, handleSaveAutomationRule, handleDeleteAutomation,
+    handleToggleAutomation, handleResolveRunIssue, handleResolveDeferredIssue, handleAddReplyRule, handleSaveReplyRule,
+    handleDeleteReply, toast, showReplyToast, openDefaultReplyModal, handleSaveDefaultReply, handleDeleteDefaultReply,
+    handleClearDefaultReplyRecords,
+  } = ruleActions;
+
+  // scopeMode 控制自动化规则弹窗中的生效范围模式：全店（可排除）或指定商品（单品/分组多选）。
+  const [scopeMode, setScopeMode] = useState<'all' | 'specific'>('all');
+
+  useEffect(() => {
+    if (!showAutomationModal || !editingAutomationRule) return;
+    const hasSpecific = Boolean(editingAutomationRule.item_id?.trim()) || ruleGroupItemIDs(editingAutomationRule).length > 0;
+    setScopeMode(hasSpecific ? 'specific' : 'all');
+  }, [showAutomationModal, editingAutomationRule?.id]);
+
+  /** 切换全店模式 / 指定商品模式。 */
+  const handleSwitchScopeMode = (mode: 'all' | 'specific') => {
+    if (!editingAutomationRule) return;
+    setScopeMode(mode);
+    if (mode === 'all') {
+      setEditingAutomationRule({
+        ...editingAutomationRule,
+        item_id: '',
+        item_title: '',
+        item_keyword: '',
+        config_json: withRuleScopeConfig(editingAutomationRule.config_json, {
+          allowAll: currentTrigger === 'order_paid' ? true : undefined,
+          itemIDs: [],
+        }),
+        name: shouldReplaceGeneratedName(editingAutomationRule.name) ? defaultRuleName(currentTrigger, '') : editingAutomationRule.name,
+      });
+    } else {
+      setEditingAutomationRule({
+        ...editingAutomationRule,
+        config_json: withRuleScopeConfig(editingAutomationRule.config_json, {
+          allowAll: false,
+          excludeItemIDs: [],
+        }),
+      });
+    }
+  };
+
+  /** 指定商品多选变更：选 1 个时落到 item_id（完整兼容多规格），选 2+ 个时落到 config_json.item_ids 分组规则。 */
+  const handleScopeSelectedItemsChange = (selectedIDs: string[]) => {
+    if (!editingAutomationRule) return;
+    const accountID = editingAutomationRule.cookie_id || selectedAccountId;
+    if (selectedIDs.length === 1) {
+      const onlyID = selectedIDs[0];
+      const item = items.find(candidate => candidate.cookie_id === accountID && candidate.item_id === onlyID);
+      const label = item?.item_title || onlyID;
+      setEditingAutomationRule({
+        ...editingAutomationRule,
+        item_id: onlyID,
+        item_title: item?.item_title || '',
+        item_keyword: label,
+        config_json: withRuleScopeConfig(editingAutomationRule.config_json, {
+          allowAll: false,
+          itemIDs: [],
+          excludeItemIDs: [],
+        }),
+        name: shouldReplaceGeneratedName(editingAutomationRule.name) ? defaultRuleName(currentTrigger, label) : editingAutomationRule.name,
+      });
+      return;
+    }
+    const label = selectedIDs.length > 1 ? `${selectedIDs.length} 个商品分组` : '';
+    setEditingAutomationRule({
+      ...editingAutomationRule,
+      item_id: '',
+      item_title: '',
+      item_keyword: label,
+      config_json: withRuleScopeConfig(editingAutomationRule.config_json, {
+        allowAll: false,
+        itemIDs: selectedIDs,
+        excludeItemIDs: [],
+      }),
+      name: shouldReplaceGeneratedName(editingAutomationRule.name) ? defaultRuleName(currentTrigger, label) : editingAutomationRule.name,
+    });
+  };
+
+  /** 一键从闲鱼同步指定账号的在售商品，解决精简版无独立商品页时下拉框无法按单品选品的问题。 */
+  const handleSyncAccountItems = async (cookieID: string): Promise<void> => {
+    if (!cookieID || syncingItems) return;
+    setSyncingItems(true);
+    try {
+      const res = await fetch('/api/v1/items/get-all-from-account', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cookie_id: cookieID }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || '同步商品失败，请确认账号在线');
+      }
+      await loadReferenceData();
+      const count = typeof data?.saved_count === 'number' ? data.saved_count : typeof data?.total === 'number' ? data.total : null;
+      showReplyToast('success', count !== null ? `已同步 ${count} 个在售商品` : '已同步该账号在售商品');
+    } catch (err) {
+      showReplyToast('error', err instanceof Error ? err.message : '同步商品失败');
+    } finally {
+      setSyncingItems(false);
+    }
+  };
+
+  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
+	// timer 定时器。
+	const timer = window.setTimeout(/* 当前回调处理用户交互或异步状态变化。 */ () => {
+	  setAutomationPage(1);
+	  setDebouncedAutomationSearch(automationSearch.trim());
+	}, 300);
+	return /* 当前回调处理用户交互或异步状态变化。 */ () => window.clearTimeout(timer);
+  }, [automationSearch]);
+
+  useEffect(/* 当前回调处理异步操作结果。 */ () => {
+	void refresh().catch(/* 当前回调处理异步操作结果。 */ error => console.error('刷新规则页面失败', error));
+  }, [refresh]);
+
+  // visibleAutomationRules 可见数据自动化规则列表，负责当前功能中的对应处理。
+  const visibleAutomationRules = useMemo(
+    /* 当前回调处理集合中的单个元素。 */ () => automationRules.filter(/* 当前回调处理集合中的单个元素。 */ rule => !selectedAccountId || rule.cookie_id === selectedAccountId),
+    [automationRules, selectedAccountId],
+  );
+
+  // visibleAutomationIssues 可见数据自动化Issues，负责当前功能中的对应处理。
+  const visibleAutomationIssues = useMemo(
+	/* 当前回调计算并缓存派生数据。 */ () => filterAutomationIssues(automationIssues, selectedAccountId),
+	[automationIssues, selectedAccountId],
+  );
+
+  // visibleDefaultAccounts 可见数据默认账号列表，负责当前功能中的对应处理。
+  const visibleDefaultAccounts = useMemo(
+    /* 当前回调处理集合中的单个元素。 */ () => accounts.filter(/* 当前回调处理集合中的单个元素。 */ account => !selectedAccountId || account.id === selectedAccountId),
+    [accounts, selectedAccountId],
+  );
+
+  // automationPageNumbers 自动化页码Numbers，负责当前功能中的对应处理。
+  const automationPageNumbers = useMemo(/* 当前回调计算并缓存派生数据。 */ () => {
+	if (automationTotalPages <= 1) return [];
+	// first 首项。
+	const first = Math.max(1, Math.min(automationPage - 2, automationTotalPages - 4));
+	// last last，负责当前功能中的对应处理。
+	const last = Math.min(automationTotalPages, first + 4);
+	return Array.from({ length: last - first + 1 }, /* 当前回调处理用户交互或异步状态变化。 */ (_, index) => first + index);
+  }, [automationPage, automationTotalPages]);
+
+  // hasAutomationListFilters has自动化列表Filters，负责当前功能中的对应处理。
+  const hasAutomationListFilters = Boolean(
+	automationSearch.trim() || automationTriggerFilter || automationStatusFilter !== 'all',
+  );
+
+  // clearAutomationListFilters 清理自动化列表Filters，负责当前功能中的对应处理。
+  const clearAutomationListFilters = () => {
+	setAutomationSearch('');
+	setDebouncedAutomationSearch('');
+	setAutomationTriggerFilter('');
+	setAutomationStatusFilter('all');
+	setAutomationPage(1);
+  };
+
+  // modalAccountItems modal账号商品列表，负责当前功能中的对应处理。
+  const modalAccountItems = useMemo(/* 当前回调计算并缓存派生数据。 */ () => {
+    // cookieID 账号凭证标识。
+    const cookieID = editingAutomationRule?.cookie_id || selectedAccountId;
+    return items.filter(/* 当前回调处理集合中的单个元素。 */ item => item.cookie_id === cookieID);
+  }, [editingAutomationRule?.cookie_id, items, selectedAccountId]);
+
+  // replyModalItems 是回复规则弹窗可关联的本地商品候选。
+  const replyModalItems = useMemo(
+    /* 当前回调按当前账号过滤本地商品。 */ () => items.filter(/* 当前回调处理集合中的单个元素。 */ item => !selectedAccountId || item.cookie_id === selectedAccountId),
+    [items, selectedAccountId],
+  );
+
+  // itemTitleIndex 保存当前账号商品标识到商品标题的映射，用于列表展示已关联商品。
+  const itemTitleIndex = useMemo(/* 当前回调建立当前账号的商品标题索引。 */ () => {
+    // index 是本次构建的商品标识到标题的映射。
+    const index = new Map<string, string>();
+    // item 表示当前待登记的商品。
+    for (const /* item 是当前待登记商品标题的本地商品。 */ item of replyModalItems) {
+      // itemID 是去除首尾空白后的商品标识。
+      const itemID = item.item_id?.trim();
+      if (itemID && !index.has(itemID)) index.set(itemID, item.item_title || itemID);
+    }
+    return index;
+  }, [replyModalItems]);
+
+  // replyRuleItemLabels 返回规则关联商品的可读标签集合，账号级规则返回空集合。
+  const replyRuleItemLabels = (rule: ReplyRule): string[] => {
+    // itemIDs 是规则关联的商品标识集合，优先使用多选集合并回退兼容单值。
+    const itemIDs = rule.item_ids?.length ? rule.item_ids : (rule.item_id ? [rule.item_id] : []);
+    return itemIDs.map(/* 当前回调把商品标识还原为可读标题。 */ (itemID: string) => itemTitleIndex.get(itemID) || itemID);
+  };
+
+  // auditAccountLabel 把规则日志中的账号标识转换为账号展示名，未知账号回退为原标识。
+  const auditAccountLabel = (cookieId: string): string => {
+    // account 是与日志账号标识匹配的账号摘要。
+    const account = accounts.find(/* candidate 是当前比较的账号摘要。 */ candidate => candidate.id === cookieId);
+    return account ? accountLabel(account) : cookieId;
+  };
+
+  // primaryActionLabel 主操作按钮文案。
+  const primaryActionLabel = activeTab === 'automation'
+    ? '新建自动化'
+    : activeTab === 'reply'
+      ? '新增关键词'
+      : '编辑默认回复';
+
+
+  // cardTarget 是正在新建卡密的发货规格位置；variableKey 非空表示回填模板变量绑定。为空表示新建弹窗关闭。
+  const [cardTarget, setCardTarget] = useState<{ /** index 是发货规格行号。 */ index: number; /** variableKey 是要回填的模板变量键。 */ variableKey?: string } | null>(null);
+
+  // handleManualRefresh 手动刷新当前规则数据，并在按下与完成时各给出一次轻提示。
+  const handleManualRefresh = async (): Promise<void> => {
+    showToast('正在刷新规则…', 'info', 900);
+    try {
+      await refresh();
+      showToast('规则已更新', 'success');
+    } catch {
+      showToast('刷新规则失败，请重试', 'error');
+    }
+  };
+
+  // handleCardCreated 在卡密创建成功后刷新卡密列表，并仅在新卡密可用于自动发货时回填到发起位置。
+  const handleCardCreated = async (card: CreatedCard): Promise<void> => {
+    // target 是触发新建时记录的回填位置。
+    const target = cardTarget;
+    setCardTarget(null);
+    if (!target) return;
+    try {
+      // cardList 是刷新后的卡密列表；被更新的刷新取代时为空。
+      const cardList = await reloadCards();
+      if (!cardList) return;
+      // created 是刷新后列表中的新卡密。
+      const created = cardList.find(/* candidate 是待匹配的卡密。 */ candidate => candidate.id === card.id);
+      // variant 是发起新建的发货规格行。
+      const variant = displayVariants[target.index];
+      // usable 表示发起行仍存在且新卡密能被该位置使用。
+      const usable = !!variant && canUseCreatedCard(created, target.variableKey);
+      if (usable) {
+        updateVariant(target.index, variantPatchForCreatedCard(variant, card.id, target.variableKey));
+        showReplyToast('success', `已创建并选中「${card.name}」`);
+      } else {
+        showReplyToast('success', `已创建「${card.name}」，但暂不能用于自动发货（API 配置未就绪、已停用或类型不支持），请在下拉中确认`);
+      }
+    } catch {
+      showReplyToast('error', '卡密已创建，但刷新卡密列表失败，请稍后重试');
+    }
+  };
+
+  return (
+    <div className="min-w-0 space-y-4 sm:space-y-8 animate-fade-in">
+      <PageHeader title="自动化规则" description="系统通知卡片只进入自动化判断；买家消息进入关键词、默认或 AI 回复。">
+        <div className="flex w-full flex-row gap-2 sm:w-auto sm:flex-wrap sm:gap-3">
+          <select
+            value={selectedAccountId}
+            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
+			  setSelectedAccountId(event.target.value);
+			  setAutomationPage(1);
+			}}
+            className="ios-input min-w-0 flex-1 rounded-xl px-3 py-2.5 text-[13px] sm:w-64 sm:flex-none sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm"
+          >
+            <option value="">全部账号</option>
+            {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
+              <option key={account.id} value={account.id}>{accountLabel(account)}</option>
+            ))}
+          </select>
+          <button
+            onClick={/* 当前回调刷新规则并给出按下与完成提示。 */ () => void handleManualRefresh()}
+            className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 transition-colors hover:bg-gray-200 active:bg-brand/15 active:text-brand sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </button>
+          {activeTab !== 'greeting' && activeTab !== 'agent' && activeTab !== 'logs' && (
+          <button
+            onClick={activeTab === 'automation' ? /* 当前回调处理用户交互或异步状态变化。 */ () => openNewAutomationRule('order_paid') : activeTab === 'reply' ? handleAddReplyRule : /* 当前回调处理用户交互或异步状态变化。 */ () => void openDefaultReplyModal()}
+            disabled={!selectedAccountId}
+            className="ios-btn-primary flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-[13px] font-bold disabled:opacity-50 sm:gap-2 sm:rounded-2xl sm:px-5 sm:py-3 sm:text-sm sm:font-extrabold"
+          >
+            <Plus className="w-4 h-4" />
+            {primaryActionLabel}
+          </button>
+          )}
+        </div>
+      </PageHeader>
+
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-100/50 p-1.5 sm:flex sm:flex-wrap sm:gap-2 sm:rounded-2xl sm:p-2">
+        {[
+          { id: 'automation' as const, label: '交易自动化', icon: Zap },
+          { id: 'reply' as const, label: '关键词回复', icon: MessageCircle },
+          { id: 'default' as const, label: '账号默认回复', icon: Bot },
+          { id: 'greeting' as const, label: '商品首次回复', icon: Gift },
+          { id: 'logs' as const, label: '规则日志', icon: ScrollText },
+        ].map(/* 当前回调处理用户交互或异步状态变化。 */ tab => {
+          // Icon 渲染Icon React 组件。
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setActiveTab(tab.id)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-all sm:gap-2 sm:rounded-xl sm:px-5 sm:py-2.5 sm:text-sm ${
+                activeTab === tab.id
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'bg-white text-gray-600 hover:text-ink hover:bg-gray-50'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+	  {activeTab === 'automation' && (visibleAutomationIssues.runs.length > 0 || visibleAutomationIssues.pending_tasks.length > 0) ? (
+	    <AutomationIssuePanel
+	      runs={visibleAutomationIssues.runs}
+	      pendingTasks={visibleAutomationIssues.pending_tasks}
+	      onResolveRun={/* 当前回调处理用户交互或异步状态变化。 */ (id, resolution) => void handleResolveRunIssue(id, resolution)}
+	      onResolveDeferredTask={/* 当前回调处理用户交互或异步状态变化。 */ (id, resolution) => void handleResolveDeferredIssue(id, resolution)}
+	    />
+	  ) : null}
+
+      {activeTab === 'automation' && (
+        <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(270px,0.72fr)_minmax(0,1.28fr)] xl:gap-6">
+          <aside className="min-w-0 space-y-3 sm:space-y-4">
+            <div className="bg-white rounded-xl p-3.5 border border-gray-100 shadow-sm sm:p-5">
+              <div className="mb-2.5 flex items-baseline justify-between gap-2 sm:mb-4">
+                <h3 className="text-[15px] font-bold text-gray-900 sm:font-black">新建规则</h3>
+                <span className="text-[11px] text-gray-400">选类型即开始</span>
+              </div>
+              <p className="text-xs text-gray-500 mb-2.5 sm:text-sm sm:mb-4">先选自动化类型，再配置对应动作。</p>
+              <div className="space-y-2 sm:space-y-3">
+                {triggerOrder.map(/* 当前回调处理集合中的单个元素。 */ trigger => {
+                  // meta 元数据。
+                  const meta = triggerMeta[trigger];
+                  // Icon 渲染Icon React 组件。
+                  const Icon = meta.icon;
+                  return (
+                    <button
+                      key={trigger}
+                      type="button"
+                      onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => openNewAutomationRule(trigger)}
+                      className={`w-full text-left rounded-xl border p-2.5 transition-colors sm:rounded-2xl sm:p-4 ${accentClasses(meta.accent)}`}
+                    >
+                      <div className="flex items-start gap-2.5 sm:gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-white/80 flex items-center justify-center shrink-0 sm:w-10 sm:h-10 sm:rounded-xl">
+                          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-extrabold sm:text-base">{meta.label}</div>
+                          <div className="text-[11px] opacity-75 mt-0.5 leading-4 sm:text-xs sm:mt-1 sm:leading-5 line-clamp-2 sm:line-clamp-none">{meta.description}</div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-3.5 border border-gray-100 shadow-sm sm:p-5">
+              <div className="mb-2.5 flex items-center justify-between gap-3 sm:mb-4">
+				<h3 className="text-[14px] font-bold text-gray-900 sm:text-[15px] sm:font-black">筛选结果构成</h3>
+				<span className="text-xs font-bold text-gray-400">共 {automationTotal} 条</span>
+			  </div>
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                {triggerOrder.map(/* 当前回调处理集合中的单个元素。 */ trigger => {
+                  // meta 元数据。
+                  const meta = triggerMeta[trigger];
+                  // Icon 渲染Icon React 组件。
+                  const Icon = meta.icon;
+                  return (
+                    <div key={trigger} className="flex items-center justify-between gap-1.5 rounded-xl bg-gray-50 px-2.5 py-2 sm:px-3 sm:py-2.5">
+                      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+                        <Icon className="w-3.5 h-3.5 shrink-0 text-gray-500 sm:w-4 sm:h-4" />
+                        <span className="truncate text-xs font-bold text-gray-700 sm:text-sm">{meta.shortLabel}</span>
+                      </div>
+                      <span className="text-xs font-black text-gray-900 sm:text-sm">{automationTriggerCounts[trigger] || 0}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+
+		  <section className="min-w-0 space-y-3 sm:space-y-4">
+			<div className="rounded-xl border border-gray-100 bg-surface-muted p-3 shadow-sm sm:p-4">
+			  <div className="grid grid-cols-2 gap-2 xl:flex xl:flex-row xl:items-center xl:gap-3">
+				<div className="relative col-span-2 min-w-0 xl:col-span-1 xl:flex-1">
+				  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+				  <input
+					type="search"
+					aria-label="搜索自动化规则"
+					placeholder="搜索规则名、商品名或商品 ID..."
+					value={automationSearch}
+					onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
+					  setAutomationSearch(event.target.value);
+					  setAutomationPage(1);
+					}}
+					className="ios-input w-full rounded-xl border-none bg-white py-2 pl-10 pr-4 text-sm shadow-sm"
+				  />
+				</div>
+				<div className="relative min-w-0 xl:w-52">
+				  <SlidersHorizontal className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+				  <select
+					aria-label="按自动化类型筛选"
+					value={automationTriggerFilter}
+					onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
+					  setAutomationTriggerFilter(event.target.value as AutomationTriggerType | '');
+					  setAutomationPage(1);
+					}}
+					className="ios-input w-full truncate rounded-xl border-none bg-white py-2 pl-10 pr-7 text-sm shadow-sm"
+				  >
+					<option value="">全部自动化类型</option>
+					{triggerOrder.map(/* 当前回调处理集合中的单个元素。 */ trigger => <option key={trigger} value={trigger}>{triggerMeta[trigger].shortLabel}</option>)}
+				  </select>
+				</div>
+				<select
+				  aria-label="按启用状态筛选"
+				  value={automationStatusFilter}
+				  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
+					setAutomationStatusFilter(event.target.value as 'all' | 'enabled' | 'disabled');
+					setAutomationPage(1);
+				  }}
+				  className="ios-input w-full rounded-xl border-none bg-white px-3 py-2 text-sm shadow-sm xl:w-36"
+				>
+				  <option value="all">全部状态</option>
+				  <option value="enabled">已启用</option>
+				  <option value="disabled">已禁用</option>
+				</select>
+			  </div>
+			  <div className="mt-2.5 flex items-center justify-between gap-2 text-xs font-bold text-gray-400">
+				<div className="flex items-center gap-2.5">
+				  <span>找到 {automationTotal} 条规则</span>
+				  {hasAutomationListFilters && (
+					<button
+					  type="button"
+					  onClick={clearAutomationListFilters}
+					  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-brand hover:bg-gray-100"
+					  title="清除筛选"
+					  aria-label="清除筛选"
+					>
+					  <X className="h-3 w-3" />
+					  清除筛选
+					</button>
+				  )}
+				</div>
+				{loading && <span className="inline-flex items-center gap-1.5"><RefreshCw className="h-3.5 w-3.5 animate-spin" />正在更新</span>}
+			  </div>
+			</div>
+
+			{loading && visibleAutomationRules.length === 0 ? (
+			  <div className="flex min-h-56 items-center justify-center rounded-xl border border-gray-100 bg-white text-sm font-bold text-gray-400">
+				<RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+				正在加载规则
+			  </div>
+			) : visibleAutomationRules.length === 0 ? (
+			  <div className="bg-white rounded-xl border border-dashed border-gray-200 p-16 text-center">
+				<Zap className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+				<h3 className="text-xl font-black text-gray-900">{hasAutomationListFilters ? '没有匹配的自动化规则' : '还没有自动化规则'}</h3>
+				<p className="text-gray-500 mt-2">{hasAutomationListFilters ? '调整或清除筛选条件后再试。' : '从左侧选择一个模板开始配置。'}</p>
+			  </div>
+			) : (
+			  visibleAutomationRules.map(/* 当前回调处理集合中的单个元素。 */ rule => {
+                // meta 元数据。
+                const meta = triggerMeta[rule.trigger_type];
+                // Icon 渲染Icon React 组件。
+                const Icon = meta.icon;
+                return (
+                  <article key={rule.id} className="bg-white rounded-xl border border-gray-100 p-3.5 shadow-sm hover:shadow-lg transition-all sm:p-5">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+                      <div className="flex items-start gap-3 min-w-0 sm:gap-4">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 sm:w-12 sm:h-12 sm:rounded-2xl ${accentClasses(meta.accent, true)}`}>
+                          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1.5 sm:gap-2 sm:mb-2">
+                            <h3 className="text-[15px] font-black text-gray-900 leading-5 sm:text-lg sm:leading-7 break-words">{rule.name}</h3>
+                            <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold sm:px-2.5 sm:py-1 sm:text-xs ${statusPill(rule.enabled)}`}>
+                              {rule.enabled ? '已启用' : '已禁用'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 text-[11px] font-bold sm:gap-2 sm:text-xs">
+                            <span className="px-2 py-0.5 rounded-lg bg-gray-100 text-gray-600 sm:px-2.5 sm:py-1">{meta.label}</span>
+                            <span className="px-2 py-0.5 rounded-lg bg-gray-100 text-gray-600 sm:px-2.5 sm:py-1">
+                              {rule.item_id
+                                ? (rule.item_title || rule.item_id)
+                                : ruleGroupItemIDs(rule).length > 0
+                                  ? `分组 · ${ruleGroupItemIDs(rule).length} 个商品`
+                                  : ruleExcludeItemIDs(rule).length > 0
+                                    ? `全店商品（已排除 ${ruleExcludeItemIDs(rule).length} 个）`
+                                    : '全店商品'}
+                            </span>
+                            {needsAllItemsConfirmation(rule) && <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 sm:px-2.5 sm:py-1">需确认适用于全部商品 · 暂不发货</span>}
+                            <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 sm:px-2.5 sm:py-1">{actionSummary(rule)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 shrink-0 lg:flex lg:items-center">
+                        <button
+                          onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => openAutomationRule(rule)}
+                          className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap sm:text-sm lg:px-4"
+                        >
+                          <Edit className="w-4 h-4 shrink-0" />
+                          编辑
+                        </button>
+                        <button
+                          onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleToggleAutomation(rule)}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap sm:text-sm lg:px-4 ${rule.enabled ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+                        >
+                          {rule.enabled ? '禁用' : '启用'}
+                        </button>
+                        <button
+                          onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDeleteAutomation(rule.id)}
+                          className="px-3 py-2 rounded-xl text-red-500 hover:bg-red-50 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap sm:text-sm"
+                          title="删除"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                          删除
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+			)}
+
+			{automationTotal > 0 && (
+			  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2.5 sm:px-4 sm:py-3">
+				<div className="flex items-center gap-2 text-xs font-medium text-gray-500 sm:gap-3 sm:text-sm">
+				  <span className="whitespace-nowrap">第 {automationPage} / {Math.max(automationTotalPages, 1)} 页</span>
+				  <span className="h-4 w-px bg-gray-200" />
+				  <label className="flex items-center gap-2">
+					<span className="sr-only">每页显示数量</span>
+					<select
+					  value={automationPageSize}
+					  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
+						setAutomationPageSize(Number(event.target.value));
+						setAutomationPage(1);
+					  }}
+					  className="ios-input rounded-lg border-none bg-gray-50 px-2 py-1.5 text-xs sm:px-2.5 sm:py-2 sm:text-sm"
+					>
+					  {[10, 20, 50].map(/* 当前回调处理集合中的单个元素。 */ size => <option key={size} value={size}>{size} 条/页</option>)}
+					</select>
+				  </label>
+				</div>
+				<div className="flex items-center gap-1.5">
+				  <button
+					type="button"
+					disabled={automationPage <= 1 || loading}
+					onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setAutomationPage(/* 当前回调处理用户交互或异步状态变化。 */ page => Math.max(1, page - 1))}
+					className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-50 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
+					aria-label="上一页"
+					title="上一页"
+				  >
+					<ChevronLeft className="h-4 w-4" />
+				  </button>
+				  {automationPageNumbers.map(/* 当前回调处理集合中的单个元素。 */ pageNumber => (
+					<button
+					  key={pageNumber}
+					  type="button"
+					  disabled={loading}
+					  onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setAutomationPage(pageNumber)}
+					  className={`h-8 min-w-8 rounded-lg px-2 text-xs font-bold transition-colors sm:h-9 sm:min-w-9 sm:text-sm ${pageNumber === automationPage ? 'bg-brand text-on-accent' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'} disabled:cursor-not-allowed disabled:opacity-60`}
+					  aria-label={`第 ${pageNumber} 页`}
+					  aria-current={pageNumber === automationPage ? 'page' : undefined}
+					>
+					  {pageNumber}
+					</button>
+				  ))}
+				  <button
+					type="button"
+					disabled={automationPage >= automationTotalPages || loading}
+					onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setAutomationPage(/* 当前回调处理用户交互或异步状态变化。 */ page => Math.min(automationTotalPages, page + 1))}
+					className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-50 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
+					aria-label="下一页"
+					title="下一页"
+				  >
+					<ChevronRight className="h-4 w-4" />
+				  </button>
+				</div>
+			  </div>
+			)}
+		  </section>
+        </div>
+      )}
+
+      {activeTab === 'reply' && (
+        <section className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
+          <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-4 py-2 rounded-xl mb-5 w-fit">
+            <AlertCircle className="w-4 h-4" />
+            这里只处理买家用户消息；系统通知不会进入关键词或 AI 回复。
+          </div>
+          <div className="space-y-3">
+            {replyRules.map(/* rule 是当前列表中待展示的关键词回复规则。 */ rule => {
+              // itemLabels 是当前规则关联商品的可读标签集合。
+              const itemLabels = replyRuleItemLabels(rule);
+              // expressions 是当前规则按 OR 语义展示的表达式集合，兼容旧 keyword 单值。
+              const expressions = rule.expressions?.length ? rule.expressions : (rule.keyword ? [rule.keyword] : []);
+              // firstExpression 是列表中突出展示的首个表达式。
+              const firstExpression = expressions[0] || '';
+              // additionalExpressionCount 是除首项外仍隐藏在规则中的表达式数量。
+              const additionalExpressionCount = Math.max(0, expressions.length - 1);
+              // matchLabel 是列表中说明当前规则匹配模式的中文标签。
+              const matchLabel = rule.match_type === 'regexp' ? '正则表达式' : '包含匹配';
+              return (
+              <div key={rule.id} className="flex flex-col md:flex-row md:items-center justify-between p-5 rounded-2xl border border-gray-100 bg-surface-subtle hover:bg-white hover:shadow-lg transition-all gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-3 mb-2">
+                    <span className={`px-3 py-1 rounded-lg text-xs font-bold ${rule.match_type === 'regexp' ? 'bg-purple-100 text-purple-700' : 'bg-contrast text-on-contrast'}`}>{matchLabel}</span>
+                    <h3 className="font-bold text-gray-900">“{firstExpression}”</h3>
+                    {additionalExpressionCount > 0 && (
+                      <span className="px-3 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">+{additionalExpressionCount} 个表达式</span>
+                    )}
+                    {rule.notify_manual && (
+                      <span className="px-3 py-1 bg-orange-50 text-orange-700 rounded-lg text-xs font-bold">通知人工</span>
+                    )}
+                    {itemLabels.length === 0 ? (
+                      <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold">账号级</span>
+                    ) : (
+                      itemLabels.map(/* label 是当前规则关联商品的可读标题。 */ label => (
+                        <span key={`${rule.id}-${label}`} className="max-w-[16rem] truncate px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold" title={label}>{label}</span>
+                      ))
+                    )}
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-gray-100 text-sm text-gray-600 leading-relaxed">
+                    {rule.type === 'image' ? (rule.image_url || (rule.library_image_id ? `图片库图片 #${rule.library_image_id}` : '')) : rule.reply_content}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6">
+                  <button
+                    onClick={/* 当前回调处理用户编辑并回填历史表达式和匹配模式。 */ () => {
+                      // editExpressions 是编辑器需要展示的表达式行，兼容旧 keyword 响应。
+                      const editExpressions = rule.expressions?.length ? rule.expressions : [rule.keyword || ''];
+                      // editMatchType 是编辑器支持的匹配模式，历史 fuzzy/exact 均按 contains 展示。
+                      const editMatchType = rule.match_type === 'regexp' ? 'regexp' : 'contains';
+                      setEditingReplyRule({ ...rule, expressions: editExpressions, keyword: editExpressions[0] || '', match_type: editMatchType });
+                      setShowReplyModal(true);
+                    }}
+                    className="p-2 text-gray-400 hover:text-ink hover:bg-gray-100 rounded-xl transition-colors"
+                    title="编辑"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDeleteReply(rule.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除">
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              );
+            })}
+            {replyRules.length === 0 && <div className="text-center py-20 text-gray-400">暂无关键词回复规则</div>}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'default' && (
+        <section className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
+          <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-4 py-2 rounded-xl mb-5 w-fit">
+            <AlertCircle className="w-4 h-4" />
+            默认回复只处理买家用户消息；关键词未命中且 AI 未接管时才会使用。
+          </div>
+          <div className="space-y-3">
+            {visibleDefaultAccounts.map(/* 当前回调处理集合中的单个元素。 */ account => {
+              // defaultReply 默认Reply，负责当前功能中的对应处理。
+              const defaultReply = defaultReplies[account.id];
+              // enabled 启用状态。
+              const enabled = Boolean(defaultReply?.enabled);
+              return (
+                <div key={account.id} className={`flex flex-col md:flex-row md:items-center justify-between p-5 rounded-2xl border transition-all gap-4 ${enabled ? 'border-purple-100 bg-purple-50/50 hover:bg-white hover:shadow-lg' : 'border-gray-100 bg-surface-subtle hover:bg-white hover:shadow-lg'}`}>
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${enabled ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-400'}`}>
+                      <Bot className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h3 className="font-bold text-gray-900 text-lg truncate">{accountLabel(account)}</h3>
+                        <span className={`px-2 py-0.5 rounded-lg text-xs font-bold ${enabled ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}`}>
+                          {enabled ? '已启用' : '未启用'}
+                        </span>
+                        {defaultReply?.reply_once && (
+                          <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-700">只回复一次</span>
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600 line-clamp-2">
+                        {enabled ? (defaultReply.reply_content || defaultReply.reply_image_url || (defaultReply.reply_library_image_id ? `图片库图片 #${defaultReply.reply_library_image_id}` : '已配置默认回复')) : '未配置默认回复'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6">
+                    <button
+                      onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void openDefaultReplyModal(account.id)}
+                      className="p-2 text-gray-400 hover:text-ink hover:bg-gray-100 rounded-xl transition-colors"
+                      title="编辑"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    {enabled && (
+                      <>
+                        <button
+                          onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleClearDefaultReplyRecords(account.id)}
+                          className="px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+                        >
+                          清空记录
+                        </button>
+                        <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleDeleteDefaultReply(account.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除">
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {visibleDefaultAccounts.length === 0 && <div className="text-center py-20 text-gray-400">暂无账号</div>}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'greeting' && <ItemGreetingPanel accountID={selectedAccountId} libraryImageChooser={libraryImageChooser} />}
+
+      {activeTab === 'agent' && <AgentReplyPanel accountID={selectedAccountId} />}
+
+      {activeTab === 'logs' && (
+        AuditPanel ? (
+          <Suspense fallback={<div className="text-center py-20 text-gray-400">加载中…</div>}>
+            <AuditPanel key={selectedAccountId} accountId={selectedAccountId} accountLabel={auditAccountLabel} />
+          </Suspense>
+        ) : (
+          <div className="text-center py-20 text-gray-400">规则日志暂不可用</div>
+        )
+      )}
+
+      {showAutomationModal && editingAutomationRule && createPortal(
+        <div className="modal-overlay">
+          <div className="modal-container" style={{ maxWidth: '72rem', maxHeight: '92vh' }}>
+            <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-line flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-lg font-black text-gray-900 sm:text-2xl">{editingAutomationRule.id ? '编辑自动化规则' : '新建自动化规则'}</h3>
+                <p className="text-xs text-gray-500 mt-0.5 sm:text-sm sm:mt-1 line-clamp-2">{currentMeta.description}</p>
+              </div>
+              <button
+                onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowAutomationModal(false)}
+                className="w-8 h-8 shrink-0 rounded-xl bg-gray-100 hover:bg-gray-200 flex items-center justify-center sm:w-10 sm:h-10 sm:rounded-2xl"
+                title="关闭"
+              >
+                <X className="w-4 h-4 text-gray-600 sm:w-5 sm:h-5" />
+              </button>
+            </div>
+
+            <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] min-h-0">
+              <aside className="bg-surface-subtle text-ink p-3.5 sm:p-5 border-b border-line lg:border-b-0 overflow-y-auto">
+                <div className="text-xs font-bold text-muted mb-2 sm:mb-3">选择自动化类型</div>
+                <div className="grid grid-cols-2 gap-2 lg:block lg:space-y-3">
+                  {triggerOrder.map(/* 当前回调处理集合中的单个元素。 */ trigger => {
+                    // meta 元数据。
+                    const meta = triggerMeta[trigger];
+                    // Icon 渲染Icon React 组件。
+                    const Icon = meta.icon;
+                    // selected 处理当前选择（ed）。
+                    const selected = currentTrigger === trigger;
+                    return (
+                      <button
+                        key={trigger}
+                        type="button"
+                        onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleTriggerChange(trigger)}
+                        className={`w-full rounded-xl sm:rounded-2xl p-2.5 sm:p-4 text-left border transition-all ${
+                          selected ? 'bg-brand text-on-accent border-brand shadow-sm' : 'bg-surface text-ink border-line hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 sm:gap-3">
+                          <Icon className={`w-4 h-4 mt-0.5 shrink-0 sm:w-5 sm:h-5 ${selected ? 'text-on-accent' : 'text-brand'}`} />
+                          <div className="min-w-0">
+                            <div className="text-xs font-black leading-4 sm:text-sm sm:leading-5">{meta.label}</div>
+                            <div className={`hidden text-xs mt-1 leading-5 lg:block ${selected ? 'text-on-accent/80' : 'text-gray-500'}`}>{meta.description}</div>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 sm:mt-6 rounded-xl sm:rounded-2xl bg-surface border border-line p-3 sm:p-4">
+                  <div className="text-xs font-bold text-muted mb-2 sm:mb-3">执行流程</div>
+                  <div className="space-y-2 sm:space-y-3">
+                    {currentMeta.flow.map(/* 当前回调处理集合中的单个元素。 */ (step, index) => (
+                      <div key={step} className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-5 h-5 shrink-0 rounded-full bg-brand text-on-accent text-[11px] font-black flex items-center justify-center sm:w-6 sm:h-6 sm:text-xs">{index + 1}</div>
+                        <span className="text-xs font-bold text-ink sm:text-sm">{step}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </aside>
+
+              <div className="min-w-0 overflow-x-hidden overflow-y-auto bg-surface-subtle p-3.5 sm:p-6">
+                <div className="space-y-3 sm:space-y-5">
+                  <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:rounded-3xl sm:p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <CheckCircle2 className="w-5 h-5 text-brand" />
+                      <h4 className="font-black text-gray-900">生效范围</h4>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-bold text-gray-700 mb-2">规则名称</label>
+                        <input
+                          type="text"
+                          value={editingAutomationRule.name || ''}
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({ ...editingAutomationRule, name: event.target.value })}
+                          placeholder="不填时按类型和商品自动生成"
+                          className="w-full ios-input px-4 py-3 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-2">闲鱼账号</label>
+                        <select
+                          value={editingAutomationRule.cookie_id || ''}
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                            ...editingAutomationRule,
+                            cookie_id: event.target.value,
+                            config_json: withRuleScopeConfig(editingAutomationRule.config_json, {
+                              allowAll: scopeMode === 'all' && currentTrigger === 'order_paid',
+                              itemIDs: [],
+                              excludeItemIDs: [],
+                            }),
+                            item_id: '',
+                            item_title: '',
+                            item_keyword: '',
+                          })}
+                          className="w-full ios-input px-4 py-3 rounded-xl"
+                        >
+                          <option value="">选择账号</option>
+                          {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
+                            <option key={account.id} value={account.id}>{accountLabel(account)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <label className="block text-sm font-bold text-gray-700">适用商品范围</label>
+                          <button
+                            type="button"
+                            disabled={!editingAutomationRule.cookie_id || syncingItems}
+                            onClick={() => void handleSyncAccountItems(editingAutomationRule.cookie_id || '')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-ink transition hover:bg-surface-subtle active:scale-95 disabled:opacity-40"
+                            title="从闲鱼实时拉取该账号当前在售商品"
+                          >
+                            <RefreshCw className={`h-3 w-3 ${syncingItems ? 'animate-spin' : ''}`} />
+                            {syncingItems ? '同步中…' : '同步该账号商品'}
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-100 p-1">
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchScopeMode('all')}
+                            className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
+                              scopeMode === 'all'
+                                ? 'bg-brand text-white shadow-sm'
+                                : 'text-gray-600 hover:text-ink'
+                            }`}
+                          >
+                            全店商品（可排除）
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchScopeMode('specific')}
+                            className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
+                              scopeMode === 'specific'
+                                ? 'bg-brand text-white shadow-sm'
+                                : 'text-gray-600 hover:text-ink'
+                            }`}
+                          >
+                            指定商品（单品/分组）
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {scopeMode === 'specific' ? (
+                      <div className="mt-4">
+                        <label className="block text-xs font-bold text-gray-600 mb-2">
+                          选择生效商品（选 1 个 = 单品专属，选多个 = 一组商品共用本规则，优先级高于全店规则）
+                        </label>
+                        <ItemMultiSelect
+                          options={modalAccountItems}
+                          value={ruleSelectedItemIDs(editingAutomationRule)}
+                          onChange={handleScopeSelectedItemsChange}
+                          disabled={!editingAutomationRule.cookie_id}
+                          placeholder={modalAccountItems.length === 0 ? '暂无已同步商品，请先点右上角「同步该账号商品」' : '搜索并勾选 1 个或多个商品'}
+                        />
+                      </div>
+                    ) : (
+                      <div className="mt-4">
+                        <label className="block text-xs font-bold text-gray-600 mb-2">
+                          排除不自动发货的商品（可选，如实物/旧家电/需人工确认的宝贝）
+                        </label>
+                        <ItemMultiSelect
+                          options={modalAccountItems}
+                          value={ruleExcludeItemIDs(editingAutomationRule)}
+                          onChange={excludeIDs => setEditingAutomationRule({
+                            ...editingAutomationRule,
+                            config_json: withRuleScopeConfig(editingAutomationRule.config_json, { excludeItemIDs: excludeIDs }),
+                          })}
+                          disabled={!editingAutomationRule.cookie_id}
+                          placeholder="不排除任何商品（全店所有在售商品均按本规则执行）"
+                        />
+                      </div>
+                    )}
+
+                    {selectedRuleItem && currentTrigger !== 'review_missing_timeout' && currentTrigger !== 'order_created' && (
+                      <div className="mt-4 rounded-2xl bg-gray-50 border border-gray-100 p-4">
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                          <span className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold">{selectedRuleItem.item_title || selectedRuleItem.item_id}</span>
+                          <span className={`px-3 py-1.5 rounded-lg text-xs font-bold ${isMultiSpecRule ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>
+                            {isMultiSpecRule ? '多规格商品' : '普通商品'}
+                          </span>
+                          <span className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700">按订单购买数量自动发货</span>
+                        </div>
+                        <p className="text-xs leading-5 text-gray-500">
+                          多规格状态来自闲鱼商品本身，发布后不能在这里修改；系统会在买家付款后读取订单详情，按实际购买规格和数量匹配下面的发货规则。
+                        </p>
+                      </div>
+                    )}
+                  </section>
+
+                  {currentTrigger === 'order_paid' && scopeMode === 'all' ? (
+                    <AllItemsConfirmation
+                      confirmed={reviewConfig.allow_all_items === true}
+                      onChange={
+                        // confirmed 是用户对账号下全部商品适用范围的明确选择；更新时保留其他规则配置。
+                        confirmed => setEditingAutomationRule({ ...editingAutomationRule, config_json: withAllItemsConfirmation(editingAutomationRule.config_json, confirmed) })
+                      }
+                    />
+                  ) : null}
+
+                  {currentTrigger === 'order_created' ? (
+                    <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:rounded-3xl sm:p-5">
+                      <div className="flex items-center gap-2 mb-4">
+                        <CircleDollarSign className="w-5 h-5 text-violet-600" />
+                        <h4 className="font-black text-gray-900">改价设置</h4>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">目标价格（元）</label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={adjustPriceTarget(editingAutomationRule.actions)}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateAdjustPriceTarget(event.target.value)}
+                            placeholder="例如：9.9"
+                            className="w-full ios-input px-4 py-3 rounded-xl"
+                          />
+                          <p className="text-xs text-gray-500 mt-2">买家拍下未付款后，系统会把该笔订单价格修改为此金额（0.01 - 1000000 元，最多两位小数）。</p>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">改价后提醒买家（可选）</label>
+                          <textarea
+                            value={editingAutomationRule.actions?.find(/* 当前回调处理集合中的单个元素。 */ action => action.action_type === 'send_text')?.message_template || ''}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateAdjustPriceNotifyText(event.target.value)}
+                            placeholder="例如：已为您改好价格，请尽快支付哦～"
+                            className="w-full ios-input px-4 py-3 rounded-xl h-24 resize-none"
+                          />
+                          <p className="text-xs text-gray-500 mt-2">留空则只改价不发送消息。</p>
+                        </div>
+                      </div>
+                      <div className="mt-4 rounded-2xl bg-violet-50 border border-violet-100 p-4">
+                        <p className="text-xs leading-5 text-violet-700">
+                          改价仅对买家尚未付款的订单生效；订单已付款、已关闭或平台限制改价时任务会记录失败原因。建议配合商品说明引导买家「先拍下再等改价」。
+                        </p>
+                      </div>
+                    </section>
+                  ) : currentTrigger !== 'review_missing_timeout' ? (
+                    <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:rounded-3xl sm:p-5">
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <Layers3 className="w-5 h-5 text-brand" />
+                            <h4 className="font-black text-gray-900">{currentTrigger === 'buyer_reviewed' ? '赠品库存' : '发货库存'}</h4>
+                          </div>
+                          <p className="text-sm text-gray-500 mt-1">
+                            {isMultiSpecRule
+                              ? '每条发货内容绑定一个订单规格；同一规格可添加多条内容并全部发送。'
+                              : '可添加多条发货内容，买家付款后会按顺序全部发送。'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={appendDeliveryContent}
+                          className="px-3 py-2 rounded-xl bg-contrast text-on-contrast text-xs font-bold hover:bg-contrast/90 flex items-center gap-1.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          添加发货内容
+                        </button>
+                      </div>
+
+                      <div className="space-y-3">
+                        {displayVariants.map((variant, index) => (/* 当前回调处理集合中的单个元素。 */
+                          <div
+                            key={variant.id || index}
+                            className={`rules-delivery-grid grid min-w-0 grid-cols-1 gap-3 items-end rounded-2xl border border-gray-200 p-4 ${isMultiSpecRule ? 'rules-delivery-grid-multi' : ''}`}
+                          >
+                            {isMultiSpecRule && (
+                              <>
+                                <div>
+                                  <label className="block text-xs font-bold text-gray-600 mb-2">规格名称（多 SKU 用；连接）</label>
+                                  <input
+                                    value={variant.spec_name}
+                                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateVariant(index, { spec_name: event.target.value })}
+                                    className="w-full ios-input px-3 py-2.5 rounded-lg"
+                                    placeholder="例如：颜色；尺码"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-xs font-bold text-gray-600 mb-2">规格值（按同顺序填写）</label>
+                                  <input
+                                    value={variant.spec_value}
+                                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateVariant(index, { spec_value: event.target.value })}
+                                    className="w-full ios-input px-3 py-2.5 rounded-lg"
+                                    placeholder="例如：红色；M"
+                                  />
+                                </div>
+                              </>
+                            )}
+                            <div>
+                              <label className="block text-xs font-bold text-gray-600 mb-2">发货方式</label>
+                              <select
+                                value={variant.delivery_mode || 'card'}
+                                onChange={/* 当前回调切换卡密库存和模板两种发货模式。 */ event => updateVariant(index, { delivery_mode: event.target.value as 'card' | 'template', card_id: 0, delivery_template_id: 0, template_bindings: [] })}
+                                className="w-full ios-input px-3 py-2.5 rounded-lg"
+                              >
+                                <option value="card">发货内容（图片/文本/卡密）</option>
+                                <option value="template">多段发货模板</option>
+                              </select>
+                            </div>
+                            {variant.delivery_mode === 'template' ? (
+                              <TemplateVariantEditor index={index} variant={variant} cards={cards} deliveryTemplates={deliveryTemplates} updateVariant={updateVariant}
+                                onCreateCard={CardCreateDialog ? (/* variableKey 是要回填的模板变量键。 */ variableKey => setCardTarget({ index, variableKey })) : undefined} />
+                            ) : (
+                              <div>
+                                <label className="block text-xs font-bold text-gray-600 mb-2">发货内容（文本 / 图片 / 链接 / 卡密）</label>
+                                <SearchableSelect
+                                  options={cards.filter(isDeliveryCardReady).map(/* card 转换为可搜索选项，仅保留主键与名称。 */ card => ({ value: card.id, label: card.name }))}
+                                  value={variant.card_id}
+                                  onChange={/* cardID 是用户选中的卡密库存主键，0 表示清空。 */ cardID => updateVariant(index, { card_id: cardID })}
+                                  placeholder="请选择已建好的发货内容"
+                                  ariaLabel="发货内容"
+                                />
+                                {CardCreateDialog && <button type="button" aria-label="新建发货内容" className="mt-2 text-xs font-bold text-brand hover:underline" onClick={/* 新建并回填到本行发货内容。 */ () => setCardTarget({ index })}>+ 新建发货内容（支持上传图片 / 文本 / 卡密）</button>}
+
+                              </div>
+                            )}
+                            <div>
+                              <label className="block text-xs font-bold text-gray-600 mb-2">每件份数</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="100"
+                                value={variant.delivery_count}
+                                onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateVariant(index, { delivery_count: Math.max(1, Number(event.target.value) || 1) })}
+                                className="w-full ios-input px-3 py-2.5 rounded-lg"
+                              />
+                            </div>
+                            <div className="md:col-span-full flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 px-3 py-2">
+                              <label className="flex items-center gap-2 text-xs font-bold text-gray-600 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={variant.delay_override === true}
+                                  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateVariant(index, { delay_override: event.target.checked })}
+                                  className="accent-brand"
+                                />
+                                覆盖卡密默认延时
+                              </label>
+                              {variant.delay_override && (
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="3600"
+                                  value={variant.delay_seconds || 0}
+                                  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => updateVariant(index, { delay_seconds: Math.max(0, Number(event.target.value) || 0) })}
+                                  className="w-28 ios-input px-2 py-1.5 rounded-lg text-xs"
+                                  aria-label="动作延时秒数"
+                                />
+                              )}
+                              <span className="text-xs text-gray-500">{variant.delay_override ? `本动作延时 ${variant.delay_seconds || 0} 秒` : '使用卡密默认延时'}</span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={displayVariants.length === 1}
+                              onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setEditingAutomationRule({
+                                ...editingAutomationRule,
+                                variants: displayVariants.filter(/* 当前回调处理集合中的单个元素。 */ (_, variantIndex) => variantIndex !== index),
+                              })}
+                              className="w-10 h-10 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-50 disabled:opacity-25"
+                              title="删除发货内容"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  ) : (
+                    <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:rounded-3xl sm:p-5">
+                      <div className="flex items-center gap-2 mb-4">
+                        <Clock3 className="w-5 h-5 text-amber-600" />
+                        <h4 className="font-black text-gray-900">求评价计划</h4>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">发货后等待小时</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={Number(reviewConfig.after_shipped_hours || 72)}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                              ...editingAutomationRule,
+                              config_json: buildReviewConfig(editingAutomationRule.config_json, {
+                                after_shipped_hours: Math.max(1, Number(event.target.value) || 72),
+                              }),
+                            })}
+                            className="w-full ios-input px-4 py-3 rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">再次求评间隔小时</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={Number(reviewConfig.repeat_interval_hours || 24)}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                              ...editingAutomationRule,
+                              config_json: buildReviewConfig(editingAutomationRule.config_json, {
+                                repeat_interval_hours: Math.max(1, Number(event.target.value) || 24),
+                              }),
+                            })}
+                            className="w-full ios-input px-4 py-3 rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">最多求评次数</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={Number(reviewConfig.max_attempts || 1)}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                              ...editingAutomationRule,
+                              config_json: buildReviewConfig(editingAutomationRule.config_json, {
+                                max_attempts: Math.max(1, Number(event.target.value) || 1),
+                              }),
+                            })}
+                            className="w-full ios-input px-4 py-3 rounded-xl"
+                          />
+                        </div>
+                        <div className="md:col-span-3">
+                          <label className="block text-sm font-bold text-gray-700 mb-2">仅处理最近 N 小时内发货的订单</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={reviewLookbackHours(editingAutomationRule.config_json)}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                              ...editingAutomationRule,
+                              config_json: buildReviewConfig(editingAutomationRule.config_json, {
+                                max_lookback_hours: Math.max(1, Number(event.target.value) || 1),
+                              }),
+                            })}
+                            className="w-full ios-input px-4 py-3 rounded-xl"
+                          />
+                          <p className="text-xs text-gray-500 mt-2">发货时间早于该窗口的订单不会求评价，避免规则停用后重新启用时给历史订单补发消息。默认值为走完全部求评流程所需时长再加 24 小时；填写值不会小于「发货后等待小时」。</p>
+                        </div>
+                        <div className="md:col-span-3">
+                          <label className="block text-sm font-bold text-gray-700 mb-2">求评价文案</label>
+                          <textarea
+                            value={editingAutomationRule.actions?.find(/* 当前回调处理集合中的单个元素。 */ action => action.action_type === 'send_text')?.message_template || ''}
+                            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({
+                              ...editingAutomationRule,
+                              actions: (editingAutomationRule.actions?.length ? editingAutomationRule.actions : cardActionsForTrigger('review_missing_timeout')).map(/* 当前回调处理用户交互或异步状态变化。 */ action =>
+                                action.action_type === 'send_text' ? { ...action, message_template: event.target.value } : action
+                              ),
+                            })}
+                            className="w-full ios-input px-4 py-3 rounded-xl h-28 resize-none"
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="bg-white rounded-2xl border border-gray-100 p-4 sm:rounded-3xl sm:p-5">
+                    <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4 items-end">
+                      <div>
+						<label className="block text-sm font-bold text-gray-700 mb-2">优先级</label>
+						<p className="text-xs text-gray-500 mb-2">数字越小优先级越高；同一账号、商品和触发条件只执行优先级最高的一条规则；商品级规则存在时，账号级规则不会生效。</p>
+                        <input
+                          type="number"
+                          value={editingAutomationRule.priority || 100}
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({ ...editingAutomationRule, priority: Number(event.target.value) || 100 })}
+                          min="1"
+                          className="w-full ios-input px-4 py-3 rounded-xl"
+                        />
+                      </div>
+                      <label className="h-[48px] flex items-center gap-3 px-4 bg-gray-50 rounded-xl text-sm font-bold text-gray-800">
+                        <input
+                          type="checkbox"
+                          checked={editingAutomationRule.sku_migration_status !== 'needs_reconfiguration' && editingAutomationRule.enabled !== false}
+                          disabled={editingAutomationRule.sku_migration_status === 'needs_reconfiguration'}
+                          onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setEditingAutomationRule({ ...editingAutomationRule, enabled: event.target.checked })}
+                          className="w-4 h-4 rounded"
+                        />
+                        启用规则
+                      </label>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-line bg-surface flex gap-2.5 sm:gap-3">
+              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowAutomationModal(false)} className="flex-1 px-3 py-2.5 sm:px-6 sm:py-3 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 whitespace-nowrap">
+                取消
+              </button>
+              <button
+                onClick={() => {
+                  if (scopeMode === 'specific' && ruleSelectedItemIDs(editingAutomationRule).length === 0) {
+                    showReplyToast('error', '指定商品模式下请至少勾选 1 个商品（如需全店生效请切换回「全店商品」）');
+                    return;
+                  }
+                  if (currentTrigger === 'order_paid' && scopeMode === 'all' && reviewConfig.allow_all_items !== true) {
+                    showReplyToast('error', '请先勾选「我确认此发货内容适用于该账号的全部商品」，否则规则不会触发自动发货');
+                    return;
+                  }
+                  void handleSaveAutomationRule();
+                }}
+                className="flex-1 ios-btn-primary px-3 py-2.5 sm:px-6 sm:py-3 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4 shrink-0" />
+                <span className="sm:hidden">保存规则</span>
+                <span className="hidden sm:inline">保存自动化规则</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {showReplyModal && editingReplyRule && (
+        <ReplyRuleEditor
+          rule={editingReplyRule}
+          setRule={setEditingReplyRule}
+          items={replyModalItems}
+          onClose={/* 当前回调关闭关键词回复编辑器。 */ () => setShowReplyModal(false)}
+          onSave={/* 当前回调提交关键词回复规则。 */ handleSaveReplyRule}
+          libraryImageChooser={libraryImageChooser}
+        />
+      )}
+
+      {showDefaultModal && createPortal(
+        <div className="modal-overlay">
+          <div className="modal-container">
+            <div className="modal-header">
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <h3 className="text-2xl font-extrabold text-gray-900">账号默认回复</h3>
+                  <p className="text-sm text-gray-500 mt-1">关键词和 AI 都未处理时，才会使用默认回复。</p>
+                </div>
+                <button
+                  onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowDefaultModal(false)}
+                  className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"
+                  title="关闭"
+                >
+                  <X className="w-5 h-5 text-gray-600" />
+                </button>
+              </div>
+            </div>
+
+            <div className="modal-body space-y-5">
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">闲鱼账号</label>
+                <select
+                  value={defaultForm.cookie_id}
+                  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setDefaultForm({ ...defaultForm, cookie_id: event.target.value })}
+                  className="w-full ios-input px-4 py-3 rounded-xl"
+                >
+                  <option value="">选择账号</option>
+                  {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
+                    <option key={account.id} value={account.id}>{accountLabel(account)}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div>
+                  <div className="font-bold text-gray-900">启用默认回复</div>
+                  <div className="text-xs text-gray-500 mt-1">启用后，未命中关键词时自动发送</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setDefaultForm({ ...defaultForm, enabled: !defaultForm.enabled })}
+                  className={`w-14 h-8 rounded-full transition-colors duration-300 relative ${defaultForm.enabled ? 'bg-brand' : 'bg-gray-300'}`}
+                >
+                  <span className={`absolute top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 block ${defaultForm.enabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">回复内容</label>
+                <textarea
+                  value={defaultForm.reply_content}
+                  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setDefaultForm({ ...defaultForm, reply_content: event.target.value })}
+                  placeholder="输入默认回复内容"
+                  className="w-full ios-input px-4 py-3 rounded-xl h-32 resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-2">回复图片（可选）</label>
+                <ImageSourceField
+                  value={{ url: defaultForm.reply_image_url, libraryImageId: defaultForm.reply_library_image_id }}
+                  onChange={/* source 是用户选择的新图片来源；外链与图片库图片互斥。 */ source => setDefaultForm({ ...defaultForm, reply_image_url: source.url, reply_library_image_id: source.libraryImageId })}
+                  chooser={libraryImageChooser}
+                />
+              </div>
+
+              <label className="flex items-center justify-between p-4 bg-gray-50 rounded-xl text-sm font-bold text-gray-800">
+                <span>
+                  只回复一次
+                  <span className="block text-xs text-gray-500 font-medium mt-1">同一会话只发送一次默认回复</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={defaultForm.reply_once}
+                  onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setDefaultForm({ ...defaultForm, reply_once: event.target.checked })}
+                  className="w-4 h-4 rounded"
+                />
+              </label>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowDefaultModal(false)}
+                  className="flex-1 px-6 py-3 rounded-xl font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleSaveDefaultReply}
+                  className="flex-1 ios-btn-primary px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  保存默认回复
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {CardCreateDialog && cardTarget && (
+        <Suspense fallback={null}>
+          <CardCreateDialog libraryImageChooser={libraryImageChooser} onClose={/* 放弃新建，规则草稿保持不变。 */ () => setCardTarget(null)} onCreated={/* 创建成功后刷新并回填。 */ card => void handleCardCreated(card)} />
+        </Suspense>
+      )}
+
+      <Toast toast={toast} />
+    </div>
+  );
+};
+
+export default Rules;

@@ -1,0 +1,26 @@
+# 签名密钥与本机配置（切勿提交）
+*.jks
+*.keystore
+android/keystore/
+android/local.properties
+
+# 构建产物
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/arm64-v8a/*.so
+*.apk
+*.aab
+
+# 前端依赖与本地环境
+server/frontend/node_modules/
+server/frontend/coverage/
+server/.env
+server/.env.*
+!server/.env.example
+server/data/
+
+# 系统文件
+.DS_Store
+.idea/
+.vscode/

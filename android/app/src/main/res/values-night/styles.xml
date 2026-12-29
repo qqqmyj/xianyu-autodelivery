@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 系统深色模式下让平台向本 App 下发夜间配置，使跟随系统主题可靠生效 -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#0F172A</item>
+        <item name="android:navigationBarColor">#0F172A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#38BDF8</item>
+        <item name="android:alertDialogTheme">@style/DialogDark</item>
+    </style>
+</resources>

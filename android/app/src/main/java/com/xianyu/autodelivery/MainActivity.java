@@ -1,0 +1,1133 @@
+package com.xianyu.autodelivery;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLConnection;
+import java.util.zip.GZIPInputStream;
+
+public class MainActivity extends Activity {
+    private static final String AUTHOR_XIANYU = "爱哭小鬼";
+    private static final String HOME_URL = "http://127.0.0.1:59188";
+    private static final String HEALTH_URL = HOME_URL + "/health";
+    private static final int REQ_NOTIFICATION = 1001;
+    private static final int REQ_OPEN_BACKUP = 2002;
+    private static final int REQ_WRITE_STORAGE = 2003;
+    private static final int REQ_PICK_WALLPAPER = 2004;
+    private static final int MAX_POLL_ATTEMPTS = 180;
+
+    private WebView webView;
+    private TextView loading;
+    private TextView statusLine;
+    private TextView alertBar;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean pageLoaded = false;
+    private boolean serviceOnline = false;
+    private boolean maintaining = false;
+    private boolean pageError = false;
+    /** pendingReloadToast 表示顶部「刷新」触发的页面重载尚未完成，加载结束后给出完成提示。 */
+    private boolean pendingReloadToast = false;
+    private Runnable pendingAfterStorage = null;
+    private Runnable statusTicker = null;
+    private long pausedAt = 0;
+    private boolean unlocked = false;
+    private boolean lockDialogShowing = false;
+    private String lastBackupName = null;
+    private Boolean lastThemeDark = null;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        ApiClient.init(this);
+        buildUi();
+        lastThemeDark = ThemeUtil.isDark(this);
+        MenuSheet.preload(this);
+        askNotificationPermission();
+        AlertCenter.ensureChannels(this);
+        WatchdogReceiver.schedule(this);
+        startServer();
+        pollUntilReady(0);
+        startStatusTicker();
+        maybeAskBatteryWhitelist();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (LockManager.isEnabled(this)) {
+            long now = System.currentTimeMillis();
+            boolean immediate = getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock_immediately", false);
+            if (!unlocked && !lockDialogShowing && (immediate || pausedAt == 0 || now - pausedAt > 30000)) {
+                lockDialogShowing = true;
+                LockManager.showUnlockDialog(this, () -> {
+                    unlocked = true;
+                    lockDialogShowing = false;
+                });
+            }
+        }
+        updateStatusUi();
+        XianyuWidget.refresh(this);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        pausedAt = System.currentTimeMillis();
+        if (getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock_immediately", false)) {
+            unlocked = false;
+        }
+    }
+
+    private int dp(int value) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
+    }
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+
+        // 顶部栏
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setBackgroundColor(Color.parseColor("#0F172A"));
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(10), 0, dp(4), 0);
+
+        LinearLayout titleBox = new LinearLayout(this);
+        titleBox.setOrientation(LinearLayout.VERTICAL);
+        titleBox.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("闲鱼自动发货");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleBox.addView(title);
+
+        TextView authorLine = new TextView(this);
+        authorLine.setText("作者闲鱼：" + AUTHOR_XIANYU);
+        authorLine.setTextColor(Color.parseColor("#94A3B8"));
+        authorLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        titleBox.addView(authorLine);
+
+        statusLine = new TextView(this);
+        statusLine.setText("○ 连接中…");
+        statusLine.setTextColor(Color.parseColor("#FBBF24"));
+        statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        titleBox.addView(statusLine);
+        topBar.addView(titleBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tool = new TextView(this);
+        tool.setText("工具");
+        tool.setTextColor(Color.parseColor("#38BDF8"));
+        tool.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tool.setPadding(dp(8), dp(10), dp(8), dp(10));
+        tool.setOnClickListener(v -> showToolMenu());
+        topBar.addView(tool);
+
+        TextView backup = new TextView(this);
+        backup.setText("备份");
+        backup.setTextColor(Color.parseColor("#38BDF8"));
+        backup.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        backup.setPadding(dp(7), dp(10), dp(7), dp(10));
+        backup.setOnClickListener(v -> showBackupMenu());
+        topBar.addView(backup);
+
+        TextView refresh = new TextView(this);
+        refresh.setText("刷新");
+        refresh.setTextColor(Color.parseColor("#38BDF8"));
+        refresh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        refresh.setPadding(dp(8), dp(10), dp(8), dp(10));
+        refresh.setOnClickListener(v -> {
+            if (maintaining) {
+                Toast.makeText(this, "配置维护中，请稍候…", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (webView != null && pageLoaded) {
+                Toast.makeText(this, "正在刷新…", Toast.LENGTH_SHORT).show();
+                pendingReloadToast = true;
+                webView.reload();
+            } else {
+                showLoading("正在启动服务…");
+                pollUntilReady(0);
+            }
+        });
+        topBar.addView(refresh);
+
+        root.addView(topBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)));
+
+        // 异常 / 暂停 提示条（仅在有异常或暂停时显示，点击进入看板）
+        alertBar = new TextView(this);
+        alertBar.setTextColor(Color.parseColor("#FDE68A"));
+        alertBar.setBackgroundColor(Color.parseColor("#78350F"));
+        alertBar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        alertBar.setPadding(dp(12), dp(6), dp(12), dp(6));
+        alertBar.setVisibility(View.GONE);
+        alertBar.setOnClickListener(v -> startActivity(new Intent(this, DashboardActivity.class)));
+        root.addView(alertBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // 内容区
+        FrameLayout container = new FrameLayout(this);
+        webView = new WebView(this);
+        WebSettings settings = webView.getSettings();
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setTextZoom(100);
+        webView.setBackgroundColor(WallpaperPrefs.load(this).enabled ? Color.TRANSPARENT : ThemeUtil.bg(this));
+        webView.addJavascriptInterface(new StatusBridge(), "XianyuStatus");
+        webView.addJavascriptInterface(new WallpaperBridge(), "XianyuWallpaper");
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse wallpaper = serveWallpaper(request);
+                if (wallpaper != null) return wallpaper;
+                return injectNotificationShim(request);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (maintaining) return;
+                pageError = false;
+                hideLoading();
+                injectStats(view);
+                WallpaperPrefs.inject(MainActivity.this, view);
+                if (pendingReloadToast) {
+                    pendingReloadToast = false;
+                    Toast.makeText(MainActivity.this, "已刷新", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request != null && request.isForMainFrame() && !maintaining) {
+                    pageError = true;
+                    if (pendingReloadToast) {
+                        pendingReloadToast = false;
+                        Toast.makeText(MainActivity.this, "刷新失败，等待服务恢复…", Toast.LENGTH_SHORT).show();
+                    }
+                    showLoading("服务暂时不可用，恢复后会自动重新加载\n也可点右上角「刷新」");
+                }
+            }
+        });
+        container.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        loading = new TextView(this);
+        loading.setGravity(Gravity.CENTER);
+        loading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        loading.setTextColor(ThemeUtil.text(this));
+        loading.setBackgroundColor(ThemeUtil.bg(this));
+        loading.setText("正在启动服务…\n首次启动约需 5~10 秒");
+        loading.setOnClickListener(v -> {
+            if (maintaining) return;
+            if (pageLoaded) {
+                hideLoading();
+                webView.reload();
+            }
+        });
+        container.addView(loading, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        root.addView(container, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        setContentView(root);
+        PressFeedback.install(this);
+    }
+
+    private void showToolMenu() {
+        MenuSheet.show(this, "工具", new MenuSheet.Item[]{
+                new MenuSheet.Item("板", "今日看板", "订单 / 金额 / 近7天趋势 / 异常", "#0EA5E9"),
+                new MenuSheet.Item("单", "发货明细", "订单号 / 金额 / 状态 / 一键复制", "#14B8A6"),
+                new MenuSheet.Item("盾", "发货防坑自检", "敏感词扫描 / 一键安全凭证", "#8B5CF6"),
+                new MenuSheet.Item("停", "紧急暂停 / 恢复", "暂停所有账号自动发货与自动回复", "#F59E0B"),
+                new MenuSheet.Item("更", "更多设置与工具", "主题 / 安全锁 / 日志 / 诊断", "#64748B")
+        }, which -> {
+            if (which == 0) startActivity(new Intent(this, DashboardActivity.class));
+            else if (which == 1) startActivity(new Intent(this, OrdersActivity.class));
+            else if (which == 2) startActivity(new Intent(this, DeliverySafetyActivity.class));
+            else if (which == 3) emergencyPauseDialog();
+            else if (which == 4) showMoreMenu();
+        });
+    }
+
+    private void showMoreMenu() {
+        MenuSheet.show(this, "更多设置与工具", new MenuSheet.Item[]{
+                new MenuSheet.Item("挂", "挂机设置", "夜间静默 / 自动重启 / 唤醒 / 库存", "#0EA5E9"),
+                new MenuSheet.Item("电", "防杀后台设置", "省电白名单 / 自启动跳转指引", "#F59E0B"),
+                new MenuSheet.Item("色", "外观主题", "当前：" + ThemeUtil.modeName(this), "#8B5CF6"),
+                new MenuSheet.Item("锁", "安全锁", "App 密码 / 指纹保护", "#EF4444"),
+                new MenuSheet.Item("志", "服务日志", "查看 / 筛选 / 复制 / 重启", "#14B8A6"),
+                new MenuSheet.Item("话", "常用话术", "一键复制 / 编辑", "#6366F1"),
+                new MenuSheet.Item("诊", "导出诊断包", "版本 / 机型 / 日志，发给作者排查", "#22C55E"),
+                new MenuSheet.Item("查", "检测更新", "对接 GitHub Releases，发现新版直接下载", "#22C55E"),
+                new MenuSheet.Item("版", "更新说明", "查看各版本更新了什么", "#64748B"),
+                new MenuSheet.Item("关", "关于 · 独立版", "作者闲鱼：爱哭小鬼 / 开源许可", "#0EA5E9")
+        }, which -> {
+            if (which == 0) showHangSettings();
+            else if (which == 1) BatteryGuide.show(this);
+            else if (which == 2) showThemeMenu();
+            else if (which == 3) LockManager.showManage(this);
+            else if (which == 4) startActivity(new Intent(this, LogActivity.class));
+            else if (which == 5) startActivity(new Intent(this, PhrasesActivity.class));
+            else if (which == 6) exportDiagnostics();
+            else if (which == 7) UpdateChecker.check(this);
+            else if (which == 8) startActivity(new Intent(this, ChangelogActivity.class));
+            else if (which == 9) showAbout();
+        });
+    }
+
+    private void showThemeMenu() {
+        int cur = ThemeUtil.mode(this);
+        MenuSheet.show(this, "外观主题 · 原生页与后台同步", new MenuSheet.Item[]{
+                new MenuSheet.Item("系", "跟随系统", "随手机系统浅色 / 深色自动切换", "#0EA5E9", cur == 0 ? "当前" : null),
+                new MenuSheet.Item("亮", "浅色", "始终使用浅色界面", "#F59E0B", cur == 1 ? "当前" : null),
+                new MenuSheet.Item("暗", "深色", "始终使用深色界面，夜间更柔和", "#6366F1", cur == 2 ? "当前" : null)
+        }, which -> {
+            ThemeUtil.setMode(this, which);
+            lastThemeDark = ThemeUtil.isDark(this);
+            applyThemeUi();
+            ThemeUtil.applyToWebView(this, webView);
+        });
+    }
+
+    private void applyThemeUi() {
+        if (loading != null) {
+            loading.setTextColor(ThemeUtil.text(this));
+            loading.setBackgroundColor(ThemeUtil.bg(this));
+        }
+        if (webView != null) {
+            boolean wp = WallpaperPrefs.load(this).enabled && WallpaperPrefs.imageFile(this) != null;
+            webView.setBackgroundColor(wp ? Color.TRANSPARENT : ThemeUtil.bg(this));
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        checkSystemTheme();
+    }
+
+    /** 检测系统夜间模式变化并同步原生页与内置后台；定时轮询兜底部分机型不回调 uiMode 的情况。 */
+    private void checkSystemTheme() {
+        boolean dark = ThemeUtil.isDark(this);
+        if (lastThemeDark != null && lastThemeDark == dark) return;
+        lastThemeDark = dark;
+        applyThemeUi();
+        MenuSheet.dismissCurrent();
+        syncWebTheme(dark);
+    }
+
+    private void syncWebTheme(boolean dark) {
+        if (webView == null) return;
+        String pref = ThemeUtil.webValue(this);
+        webView.evaluateJavascript("(function(){try{localStorage.setItem('"
+                + ThemeUtil.WEB_KEY + "','" + pref + "');}catch(e){}"
+                + "document.documentElement.dataset.theme='" + (dark ? "dark" : "light") + "';"
+                + "var L=window.__xyThemeListeners||[];for(var i=0;i<L.length;i++){"
+                + "try{L[i]({matches:" + (dark ? "true" : "false") + "});}catch(e){}}})()", null);
+    }
+
+    private void exportDiagnostics() {
+        showLoading("正在打包诊断信息…");
+        new Thread(() -> {
+            try {
+                final File file = Diagnostics.build(this);
+                mainHandler.post(() -> {
+                    hideLoading();
+                    Uri uri = FileShareProvider.uriFor(this, file);
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("application/zip");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, "闲鱼自动发货诊断包");
+                    send.setClipData(ClipData.newRawUri("诊断包", uri));
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        startActivity(Intent.createChooser(send, "发送诊断包（发给作者排查问题）"));
+                    } catch (Exception e) {
+                        showError("分享失败", e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    hideLoading();
+                    showError("导出失败", e.getMessage());
+                });
+            }
+        }, "diagnostics").start();
+    }
+
+    /** 紧急暂停 / 恢复自动发货：暂停期间自动发货与自动回复都会积压，恢复后继续执行 */
+    private void emergencyPauseDialog() {
+        new Thread(() -> {
+            try {
+                final long until = ApiClient.fetchPausedUntil();
+                mainHandler.post(() -> showPauseOptions(until));
+            } catch (Exception e) {
+                mainHandler.post(() -> showError("读取账号状态失败", e.getMessage()));
+            }
+        }, "pause-state").start();
+    }
+
+    private void showPauseOptions(long until) {
+        boolean paused = until > System.currentTimeMillis() / 1000;
+        String state = paused ? "已暂停至 "
+                + new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                .format(new java.util.Date(until * 1000))
+                : "当前正常自动发货中";
+        MenuSheet.show(this, "紧急暂停 · " + state, new MenuSheet.Item[]{
+                new MenuSheet.Item("半", "暂停 30 分钟", "临时改规则或处理订单", "#F59E0B"),
+                new MenuSheet.Item("时", "暂停 2 小时", "短暂离开手机", "#F97316"),
+                new MenuSheet.Item("天", "暂停 24 小时", "最长暂停时长", "#EF4444"),
+                new MenuSheet.Item("复", "立即恢复自动发货", "积压订单会在恢复后继续处理", "#22C55E")
+        }, which -> {
+            int[] minutes = {30, 120, 1440, 0};
+            if (minutes[which] == 0 && !paused) {
+                Toast.makeText(this, "当前并未暂停", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            applyPause(minutes[which]);
+        });
+    }
+
+    private void applyPause(int minutes) {
+        showLoading(minutes > 0 ? "正在暂停自动发货…" : "正在恢复自动发货…");
+        new Thread(() -> {
+            try {
+                int n = ApiClient.pauseAll(minutes);
+                long until = minutes > 0 ? System.currentTimeMillis() / 1000 + minutes * 60L : 0;
+                getSharedPreferences("status", MODE_PRIVATE).edit().putLong("paused_until", until).apply();
+                mainHandler.post(() -> {
+                    hideLoading();
+                    Toast.makeText(this, minutes > 0
+                            ? "已暂停 " + n + " 个账号的自动发货（" + minutes + " 分钟）"
+                            : "已恢复自动发货", Toast.LENGTH_LONG).show();
+                    updateStatusUi();
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    hideLoading();
+                    showError("操作失败", e.getMessage());
+                });
+            }
+        }, "pause-apply").start();
+    }
+
+    private void showHangSettings() {
+        final SharedPreferences sp = getSharedPreferences("app", MODE_PRIVATE);
+        final String[] keys = {"quiet_hours", "daily_restart", "keep_awake", "stock_alert"};
+        String[] on = {"开", "开", "开", "开"};
+        for (int i = 0; i < keys.length; i++) if (!sp.getBoolean(keys[i], true)) on[i] = "关";
+        MenuSheet.show(this, "挂机设置", new MenuSheet.Item[]{
+                new MenuSheet.Item("静", "夜间免打扰", "0:00–7:00 异常提醒不响铃", "#6366F1", on[0]),
+                new MenuSheet.Item("重", "每日自动重启", "凌晨 4 点重启服务清内存", "#0EA5E9", on[1]),
+                new MenuSheet.Item("醒", "保持 CPU 唤醒", "防息屏断连，略耗电", "#F59E0B", on[2]),
+                new MenuSheet.Item("库", "卡密库存提醒", "剩余 ≤5 条时通知补货", "#22C55E", on[3])
+        }, which -> {
+            boolean cur = sp.getBoolean(keys[which], true);
+            sp.edit().putBoolean(keys[which], !cur).apply();
+            showHangSettings();
+        });
+    }
+
+    /**
+     * Android WebView 不提供可用的 Web Notification API，上游聊天页的「浏览器提醒」开关会被禁用。
+     * 在主页面注入兼容层，把网页通知转成 App 的原生通知，使该开关可用。
+     */
+    private static final String NOTIFICATION_SHIM_JS =
+            "(function(){if(window.__xyNotifShim)return;window.__xyNotifShim=true;"
+                    + "function XyNotification(title,opts){"
+                    + "var body=(opts&&opts.body)||'';"
+                    + "try{if(window.XianyuStatus)window.XianyuStatus.onBrowserNotify(String(title||''),String(body));}catch(e){}"
+                    + "this.onclick=null;this.close=function(){};}"
+                    + "Object.defineProperty(XyNotification,'permission',{configurable:true,get:function(){return 'granted';}});"
+                    + "XyNotification.requestPermission=function(cb){"
+                    + "if(typeof cb==='function')setTimeout(function(){cb('granted');},0);"
+                    + "return Promise.resolve('granted');};"
+                    + "Object.defineProperty(window,'Notification',{configurable:true,writable:true,value:XyNotification});"
+                    + "})();";
+
+    private static final String STATS_JS =
+            "(function(){if(window.__xyStatTimer)return;"
+                    + "window.__xyStatTimer=setInterval(function(){"
+                    + "var d=new Date(),p=function(n){return n<10?'0'+n:''+n};"
+                    + "var s=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());"
+                    + "fetch('/api/v1/analytics/orders?start_date='+s+'&end_date='+s)"
+                    + ".then(function(r){return r.json()})"
+                    + ".then(function(j){var n=(j.revenue_stats&&j.revenue_stats.total_orders)||"
+                    + "(j.data&&j.data.revenue_stats&&j.data.revenue_stats.total_orders)||0;"
+                    + "if(window.XianyuStatus)window.XianyuStatus.onTodayCount(n)})"
+                    + ".catch(function(){})},10000);})();";
+
+    /** 拦截首页 HTML，在 <head> 内注入 Web Notification 兼容脚本。 */
+    /** 拦截本地 /wallpaper 请求，直接从 App 私有目录返回用户上传的壁纸，无需经过 Go 服务。 */
+    private WebResourceResponse serveWallpaper(WebResourceRequest request) {
+        if (request == null || request.getUrl() == null) return null;
+        Uri u = request.getUrl();
+        if (!"http".equalsIgnoreCase(u.getScheme()) || !"127.0.0.1".equals(u.getHost())) return null;
+        if (!"/wallpaper".equals(u.getPath())) return null;
+        File img = WallpaperPrefs.imageFile(this);
+        if (img == null) return new WebResourceResponse("image/png", null, WallpaperPrefs.placeholder());
+        try {
+            return new WebResourceResponse(WallpaperPrefs.mimeOf(img), null, new FileInputStream(img));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private WebResourceResponse injectNotificationShim(WebResourceRequest request) {
+        if (request == null || request.getUrl() == null) return null;
+        Uri u = request.getUrl();
+        String path = u.getPath();
+        if (path == null || !("/".equals(path) || path.endsWith(".html"))) return null;
+        if (!"http".equalsIgnoreCase(u.getScheme()) || !"127.0.0.1".equals(u.getHost())) return null;
+        try {
+            URLConnection conn = new URL(u.toString()).openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(6000);
+            String enc = conn.getContentEncoding();
+            if (enc != null && !"identity".equalsIgnoreCase(enc) && !"gzip".equalsIgnoreCase(enc)) return null;
+            byte[] raw;
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                raw = bos.toByteArray();
+            }
+            if (enc != null && "gzip".equalsIgnoreCase(enc)) {
+                try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(raw))) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = gz.read(buf)) > 0) bos.write(buf, 0, n);
+                    raw = bos.toByteArray();
+                }
+            }
+            String html = new String(raw, "UTF-8");
+            if (html.contains("__xyNotifShim")) return null;
+            int idx = html.indexOf("</head>");
+            if (idx < 0) return null;
+            html = html.substring(0, idx) + "<script>" + ThemeUtil.preInjectJs(this) + NOTIFICATION_SHIM_JS + "</script>" + html.substring(idx);
+            return new WebResourceResponse("text/html", "utf-8",
+                    new ByteArrayInputStream(html.getBytes("UTF-8")));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void injectStats(WebView view) {
+        try {
+            view.evaluateJavascript(STATS_JS, null);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public class StatusBridge {
+        @JavascriptInterface
+        public void onBrowserNotify(String title, String body) {
+            AlertCenter.notifyMessage(MainActivity.this, title, body);
+        }
+
+        @JavascriptInterface
+        public void onTodayCount(int count) {
+            SharedPreferences sp = getSharedPreferences("status", MODE_PRIVATE);
+            String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                    .format(new java.util.Date());
+            sp.edit().putString("today_date", today).putInt("today_count", count).apply();
+            mainHandler.post(MainActivity.this::updateStatusUi);
+        }
+
+        /** 供网页主题同步脚本读取原生当前是否为深色（跟随系统时即系统夜间模式）。 */
+        @JavascriptInterface
+        public boolean isDarkTheme() {
+            return ThemeUtil.isDark(MainActivity.this);
+        }
+
+        /** 网页登录勾选「记住账号密码」后同步给原生本地服务客户端，避免后台改密后原生功能 401。 */
+        @JavascriptInterface
+        public void onAdminCredentials(final String username, final String pass) {
+            SharedPreferences sp = getSharedPreferences("app", MODE_PRIVATE);
+            if (pass == null || pass.trim().isEmpty()) {
+                sp.edit().remove("admin_password").apply();
+            } else {
+                sp.edit().putString("admin_password", pass.trim()).apply();
+            }
+            ApiClient.resetSession();
+        }
+
+        /** 网页后台内切换主题时回写原生偏好，保证菜单与后台一致。 */
+        @JavascriptInterface
+        public void onThemePreference(final String pref) {
+            int mode;
+            if ("light".equals(pref)) mode = 1;
+            else if ("dark".equals(pref)) mode = 2;
+            else mode = 0;
+            runOnUiThread(() -> {
+                if (ThemeUtil.mode(MainActivity.this) == mode) return;
+                ThemeUtil.setMode(MainActivity.this, mode);
+                applyThemeUi();
+            });
+        }
+    }
+
+    /** 供网页「自定义壁纸」面板调用：选图、读写参数、立即应用与移除。 */
+    public class WallpaperBridge {
+        @JavascriptInterface
+        public String getConfig() {
+            return WallpaperPrefs.load(MainActivity.this).toJsonString(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void pick() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.setType("image/*");
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(Intent.createChooser(intent, "选择壁纸图片"), REQ_PICK_WALLPAPER);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "无法打开相册，请检查是否安装了文件选择器", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setConfig(final String json) {
+            WallpaperPrefs.Config c = WallpaperPrefs.Config.fromJson(json);
+            WallpaperPrefs.save(MainActivity.this, c);
+            runOnUiThread(() -> applyWallpaper());
+        }
+
+        @JavascriptInterface
+        public void clear() {
+            WallpaperPrefs.clear(MainActivity.this);
+            runOnUiThread(() -> applyWallpaper());
+        }
+    }
+
+    private void applyWallpaper() {
+        applyThemeUi();
+        WallpaperPrefs.inject(this, webView);
+        webView.evaluateJavascript("window.XianyuWallpaperCallback&&XianyuWallpaperCallback()", null);
+    }
+
+    private void startStatusTicker() {
+        if (statusTicker != null) mainHandler.removeCallbacks(statusTicker);
+        statusTicker = new Runnable() {
+            @Override
+            public void run() {
+                new Thread(() -> {
+                    boolean ok = checkHealth();
+                    mainHandler.post(() -> {
+                        checkSystemTheme();
+                        serviceOnline = ok;
+                        updateStatusUi();
+                        if (ok && pageError && !maintaining && webView != null) {
+                            showLoading("服务已恢复，正在加载后台…");
+                            webView.loadUrl(HOME_URL);
+                        }
+                    });
+                }, "status-check").start();
+                mainHandler.postDelayed(this, 3000);
+            }
+        };
+        mainHandler.post(statusTicker);
+    }
+
+    private void updateStatusUi() {
+        if (statusLine == null) return;
+        SharedPreferences sp = getSharedPreferences("status", MODE_PRIVATE);
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                .format(new java.util.Date());
+        boolean isToday = today.equals(sp.getString("today_date", ""));
+        int count = isToday ? sp.getInt("today_count", 0) : 0;
+        String amount = isToday ? sp.getString("today_amount", "0.00") : "0.00";
+        int issues = sp.getInt("issue_count", 0);
+        boolean paused = sp.getLong("paused_until", 0) > System.currentTimeMillis() / 1000;
+        boolean compacting = new File(new File(getFilesDir(), "data"), "xianyu_data.db.compacting").exists();
+        if (maintaining) {
+            statusLine.setText("○ 配置维护中 · 服务稍后自动恢复");
+            statusLine.setTextColor(Color.parseColor("#FBBF24"));
+        } else if (compacting) {
+            statusLine.setText("○ 正在清理数据库 · 首次可能需要几分钟");
+            statusLine.setTextColor(Color.parseColor("#FBBF24"));
+        } else if (serviceOnline) {
+            statusLine.setText("● 在线 · 今日 " + count + " 单");
+            statusLine.setTextColor(Color.parseColor("#4ADE80"));
+        } else {
+            statusLine.setText("○ 本地服务未响应 · 正在重启");
+            statusLine.setTextColor(Color.parseColor("#F87171"));
+        }
+        if (alertBar != null) {
+            StringBuilder ab = new StringBuilder();
+            if (issues > 0) ab.append("⚠ ").append(issues).append(" 单异常待处理");
+            if (paused) {
+                if (ab.length() > 0) ab.append("  ·  ");
+                long until = sp.getLong("paused_until", 0);
+                ab.append("⏸ 已暂停自动发货（")
+                        .append(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA)
+                                .format(new java.util.Date(until * 1000)))
+                        .append(" 恢复）");
+            }
+            if (ab.length() > 0) {
+                ab.append("   点击处理 ›");
+                alertBar.setText(ab.toString());
+                alertBar.setVisibility(View.VISIBLE);
+            } else {
+                alertBar.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void showAbout() {
+        String ver = "1.1.18";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        MenuSheet.show(this, "关于 · 独立版 v" + ver, new MenuSheet.Item[]{
+                new MenuSheet.Item("鱼", "闲鱼：爱哭小鬼", "作者联系方式 · 点此复制闲鱼号", "#0EA5E9"),
+                new MenuSheet.Item("源", "开源许可", "基于 xiaohuangyu-assistant（Apache-2.0）", "#64748B")
+        }, which -> {
+            if (which == 0) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("闲鱼号", AUTHOR_XIANYU));
+                Toast.makeText(this, "已复制作者闲鱼号：" + AUTHOR_XIANYU, Toast.LENGTH_SHORT).show();
+            } else if (which == 1) {
+                ThemeUtil.dialogBuilder(this)
+                        .setTitle("开源许可")
+                        .setMessage("内核基于 Fangyuan-fyyyy/xiaohuangyu-assistant（Apache-2.0 许可）二次封装，安卓外壳由本 App 独立实现。\n\n原项目地址：github.com/Fangyuan-fyyyy/xiaohuangyu-assistant\n作者闲鱼：爱哭小鬼")
+                        .setPositiveButton("知道了", null)
+                        .show();
+            }
+        });
+    }
+
+    private void showBackupMenu() {
+        if (maintaining) {
+            Toast.makeText(this, "配置维护中，请稍候…", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MenuSheet.show(this, "配置管理", new MenuSheet.Item[]{
+                new MenuSheet.Item("备", "一键备份配置", "打包账号 / 库存 / 规则到「下载」目录", "#0EA5E9"),
+                new MenuSheet.Item("复", "一键恢复配置", "导入备份，恢复前自动留一份快照", "#22C55E")
+        }, which -> {
+            if (which == 0) doBackup();
+            else if (which == 1) confirmRestore();
+        });
+    }
+
+    private void doBackup() {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingAfterStorage = this::doBackup;
+            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE_STORAGE);
+            return;
+        }
+        maintaining = true;
+        updateStatusUi();
+        showLoading("正在备份配置…\n服务会短暂暂停，完成后自动恢复");
+        stopServerAndWait(() -> new Thread(() -> {
+            try {
+                String name = ConfigBackup.backup(this, getFilesDir());
+                String note = ConfigBackup.lastLocationNote;
+                mainHandler.post(() -> {
+                    lastBackupName = name;
+                    showLoading("备份完成，正在恢复服务…");
+                    startServer();
+                    waitServerReady(() -> ThemeUtil.dialogBuilder(this)
+                            .setTitle("备份成功")
+                            .setMessage("已保存：\n" + name
+                                    + (note == null ? "（手机「下载」目录）" : "\n" + note)
+                                    + "\n\n换机或重装 App 后，可用「一键恢复配置」导入；"
+                                    + "也可以点「分享」直接发到微信 / QQ 保存。")
+                            .setPositiveButton("分享到微信 / QQ", (dialog, which) -> shareBackup(name))
+                            .setNegativeButton("知道了", null)
+                            .show());
+                });
+            } catch (Exception e) {
+                android.util.Log.e("XianyuBackup", "backup failed", e);
+                mainHandler.post(() -> {
+                    showLoading("备份失败，正在恢复服务…");
+                    startServer();
+                    showError("备份失败", friendlyBackupError(e));
+                    waitServerReady(null);
+                });
+            }
+        }, "backup-task").start());
+    }
+
+    private String friendlyBackupError(Exception e) {
+        String msg = e == null ? "" : String.valueOf(e.getMessage());
+        if (msg.contains("Permission") || msg.contains("权限")) {
+            return "无法写入手机「下载」目录，请检查存储权限或剩余空间后重试。\n\n" + msg;
+        }
+        if (msg.contains("空间") || msg.contains("ENOSPC") || msg.contains("No space")) {
+            return "手机存储空间不足，请清理后重试。\n\n" + msg;
+        }
+        return "打包配置时出错：" + msg + "\n\n原有配置未受影响，可重试或导出诊断包联系作者。";
+    }
+
+    private void shareBackup(String name) {
+        File f = ConfigBackup.latestShareFile(this, name);
+        if (f == null) {
+            showError("分享失败", "备份文件已不在缓存中，请到「下载」目录里手动发送。");
+            return;
+        }
+        Uri uri = FileShareProvider.uriFor(this, f);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("application/zip");
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.putExtra(Intent.EXTRA_SUBJECT, "闲鱼自动发货配置备份");
+        send.setClipData(ClipData.newRawUri("备份", uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(send, "分享备份到"));
+        } catch (Exception e) {
+            showError("分享失败", e.getMessage());
+        }
+    }
+
+    private void confirmRestore() {
+        ThemeUtil.dialogBuilder(this)
+                .setTitle("恢复配置")
+                .setMessage("恢复会覆盖当前所有账号、发货库存和规则；恢复前会自动为当前配置留一份快照到「下载」目录。\n请在接下来的文件选择器中选中备份 zip 文件：\n· 手机保存的：在「下载」目录\n· 微信收到的：在选择器里点「微信」或右上角搜索文件名\n· QQ 收到的：点「QQ」目录")
+                .setPositiveButton("选择备份文件", (dialog, which) -> {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    try {
+                        startActivityForResult(intent, REQ_OPEN_BACKUP);
+                    } catch (Exception e) {
+                        showError("无法打开文件选择器", e.getMessage());
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void stopServerAndWait(Runnable next) {
+        getSharedPreferences("app", MODE_PRIVATE).edit()
+                .putLong("maintenance_until", System.currentTimeMillis() + 5L * 60 * 1000).apply();
+        stopService(new Intent(this, ServerService.class));
+        new Thread(() -> {
+            for (int i = 0; i < 60 && checkHealth(); i++) {
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException ignored) {
+                }
+            }
+            if (checkHealth()) {
+                // 极少数情况下 stopService 与服务启动竞态，补停一次
+                mainHandler.post(() -> stopService(new Intent(MainActivity.this, ServerService.class)));
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException ignored) {
+                }
+            }
+            try {
+                Thread.sleep(600);
+            } catch (InterruptedException ignored) {
+            }
+            mainHandler.post(next);
+        }, "stop-server").start();
+    }
+
+    /** 等待本地服务恢复并重新加载后台页面，期间保留友好遮罩，避免露出 ERR_CONNECTION_REFUSED 错误页 */
+    private void waitServerReady(Runnable onReady) {
+        new Thread(() -> {
+            boolean ok = false;
+            for (int i = 0; i < 120; i++) {
+                if (checkHealth()) {
+                    ok = true;
+                    break;
+                }
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException ignored) {
+                    break;
+                }
+            }
+            final boolean ready = ok;
+            mainHandler.post(() -> {
+                if (ready) {
+                    serviceOnline = true;
+                    maintaining = false;
+                    updateStatusUi();
+                    showLoading("服务已恢复，正在加载后台…");
+                    if (webView != null) {
+                        webView.loadUrl(HOME_URL);
+                        mainHandler.postDelayed(() -> {
+                            if (!maintaining && loading != null && loading.getVisibility() == View.VISIBLE
+                                    && "服务已恢复，正在加载后台…".equals(loading.getText().toString())) {
+                                hideLoading();
+                            }
+                        }, 6000);
+                    } else {
+                        hideLoading();
+                    }
+                } else {
+                    maintaining = false;
+                    getSharedPreferences("app", MODE_PRIVATE).edit().putLong("maintenance_until", 0).apply();
+                    updateStatusUi();
+                    showLoading("服务恢复超时，请点右上角「刷新」重试");
+                }
+                if (onReady != null) onReady.run();
+            });
+        }, "wait-server-ready").start();
+    }
+
+    private void showError(String title, String message) {
+        ThemeUtil.dialogBuilder(this)
+                .setTitle(title)
+                .setMessage(message == null ? "未知错误" : message)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (LockManager.handleCredentialResult(requestCode, resultCode)) {
+            return;
+        }
+        if (requestCode == REQ_PICK_WALLPAPER) {
+            boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
+                    && WallpaperPrefs.saveImage(this, data.getData());
+            if (ok) {
+                applyWallpaper();
+                Toast.makeText(this, "壁纸已应用", Toast.LENGTH_SHORT).show();
+            } else if (resultCode == RESULT_OK) {
+                Toast.makeText(this, "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (requestCode != REQ_OPEN_BACKUP || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) {
+        }
+        maintaining = true;
+        updateStatusUi();
+        showLoading("正在恢复配置…\n服务会短暂暂停，完成后自动恢复");
+        stopServerAndWait(() -> new Thread(() -> {
+            try {
+                String snapshot = ConfigBackup.backup(this, getFilesDir());
+                ConfigBackup.restore(this, getFilesDir(), uri);
+                final String snapName = snapshot;
+                mainHandler.post(() -> {
+                    showLoading("恢复完成，正在启动服务…");
+                    startServer();
+                    waitServerReady(() -> ThemeUtil.dialogBuilder(this)
+                            .setTitle("恢复成功")
+                            .setMessage("配置已导入，服务已恢复。\n恢复前的配置已自动留档到「下载」目录：\n"
+                                    + snapName + "\n\n如发现异常，可用这份快照恢复回去。")
+                            .setPositiveButton("知道了", null)
+                            .show());
+                });
+            } catch (Exception e) {
+                android.util.Log.e("XianyuBackup", "restore failed", e);
+                mainHandler.post(() -> {
+                    showLoading("恢复失败，正在恢复服务…");
+                    startServer();
+                    showError("恢复失败", "原有配置已自动保留，未受影响。\n" + e.getMessage());
+                    waitServerReady(null);
+                });
+            }
+        }, "restore-task").start());
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WRITE_STORAGE && pendingAfterStorage != null) {
+            Runnable action = pendingAfterStorage;
+            pendingAfterStorage = null;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                action.run();
+            } else {
+                showError("未获得存储权限", "Android 9 及以下需要允许写入存储才能导出备份到「下载」目录。");
+            }
+        }
+    }
+
+    private void showLoading(String text) {
+        loading.setText(text);
+        loading.setVisibility(View.VISIBLE);
+    }
+
+    private void hideLoading() {
+        if (maintaining && loading != null) return;
+        loading.setVisibility(View.GONE);
+    }
+
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION);
+            }
+        }
+    }
+
+    private void startServer() {
+        getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("service_enabled", true)
+                .putLong("maintenance_until", 0).putInt("watchdog_fail_streak", 0).apply();
+        Intent intent = new Intent(this, ServerService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (Exception e) {
+            showLoading("启动服务失败：" + e.getMessage());
+        }
+    }
+
+    private void pollUntilReady(int attempt) {
+        if (attempt > MAX_POLL_ATTEMPTS) {
+            showLoading("服务启动超时，请点右上角「刷新」重试");
+            return;
+        }
+        new Thread(() -> {
+            boolean ok = checkHealth();
+            mainHandler.post(() -> {
+                if (ok) {
+                    loadHome();
+                } else {
+                    mainHandler.postDelayed(() -> pollUntilReady(attempt + 1), 500);
+                }
+            });
+        }, "health-check").start();
+    }
+
+    private boolean checkHealth() {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(HEALTH_URL).openConnection();
+            conn.setConnectTimeout(800);
+            conn.setReadTimeout(800);
+            int code = conn.getResponseCode();
+            return code == 200;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private void loadHome() {
+        hideLoading();
+        pageLoaded = true;
+        webView.loadUrl(HOME_URL);
+    }
+
+    private void maybeAskBatteryWhitelist() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            return;
+        }
+        SharedPreferences sp = getSharedPreferences("app", MODE_PRIVATE);
+        if (sp.getBoolean("battery_asked", false)) {
+            return;
+        }
+        sp.edit().putBoolean("battery_asked", true).apply();
+        ThemeUtil.dialogBuilder(this)
+                .setTitle("保持后台运行")
+                .setMessage("为了避免息屏或切到后台后系统杀掉服务导致漏单，请在接下来的系统弹窗里选择「允许」（忽略电池优化）。")
+                .setPositiveButton("去设置", (dialog, which) -> openBatterySettings())
+                .setNegativeButton("稍后", null)
+                .show();
+    }
+
+    private void openBatterySettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (MenuSheet.dismissCurrent()) {
+            return;
+        }
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        MenuSheet.release(this);
+        if (statusTicker != null) mainHandler.removeCallbacks(statusTicker);
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

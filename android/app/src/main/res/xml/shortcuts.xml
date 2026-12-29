@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_stat"
+        android:shortcutId="logs"
+        android:shortcutLongLabel="@string/sc_logs"
+        android:shortcutShortLabel="@string/sc_logs">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.xianyu.autodelivery.LogActivity"
+            android:targetPackage="com.xianyu.autodelivery" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_stat"
+        android:shortcutId="dashboard"
+        android:shortcutLongLabel="@string/sc_dashboard"
+        android:shortcutShortLabel="@string/sc_dashboard">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.xianyu.autodelivery.DashboardActivity"
+            android:targetPackage="com.xianyu.autodelivery" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_stat"
+        android:shortcutId="phrases"
+        android:shortcutLongLabel="@string/sc_phrases"
+        android:shortcutShortLabel="@string/sc_phrases">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.xianyu.autodelivery.PhrasesActivity"
+            android:targetPackage="com.xianyu.autodelivery" />
+    </shortcut>
+</shortcuts>

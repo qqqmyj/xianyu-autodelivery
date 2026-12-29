@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="press_feedback_bound" type="id" />
+    <item name="press_feedback_watched" type="id" />
+    <item name="press_feedback_alpha" type="id" />
+    <item name="press_feedback_scale_x" type="id" />
+    <item name="press_feedback_scale_y" type="id" />
+    <item name="press_feedback_foreground" type="id" />
+</resources>
