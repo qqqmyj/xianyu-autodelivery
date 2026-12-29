@@ -33,7 +33,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
     hasMoreContacts, emojiOpen, sending, error, sendNotice, liveState, pendingImage, scrollRef, imageInputRef, setActiveAccountID,
     setActiveChatID, setSearch, setUnreadOnly, setDraft, setEmojiOpen, reloadSessions, loadMoreContacts,
     loadOlderMessages, handleMessageScroll, handleSend, handleQuickReply, handleQuickReplyImage, handleLibraryImage, handleImage, handlePastedImages, confirmSendImage, closeImagePreview, retrySend, retryAvailable,
-    deletingChatID, deleteError, deleteConversation, clearDeleteError, acceptOutgoingMessage, unreadForAccount, emojiURL, xianyuEmojis, renderXianyuText, formatClock, messageTime,
+    deletingChatID, deleteError, deleteConversation, clearDeleteError, acceptOutgoingMessage, unreadForAccount, clearAllUnread, emojiURL, xianyuEmojis, renderXianyuText, formatClock, messageTime,
   } = useChat(initialChatLink);
 
   // mobilePane 保存移动端当前显示的单栏面板；openChat 在选中会话后进入消息详情，showList 在返回、切换账号或删除后回到列表。
@@ -42,6 +42,8 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
   const deepLinkOpenedRef = React.useRef(false);
   // sessionsRefreshing 控制会话刷新图标旋转，让点击「刷新」立即有可见反馈。
   const [sessionsRefreshing, setSessionsRefreshing] = React.useState(false);
+  // clearingUnread 控制「一键清红点」的加载状态，避免连续重复提交。
+  const [clearingUnread, setClearingUnread] = React.useState(false);
 
   /** 当前副作用在深链目标真正成为当前会话时切入移动端消息面板一次；桌面端两栏始终可见，不受该面板状态影响。 */
   React.useEffect(/* deepLinkOpenEffect 只执行一次移动端自动导航，不重复改变用户后续返回操作。 */ () => {
@@ -159,11 +161,30 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                 <input value={search} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setSearch(event.target.value)} placeholder="搜索用户、商品或消息"
                   className="h-9 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10" />
               </div>
-              <div className="flex items-center justify-between">
-                <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setUnreadOnly(/* 当前回调处理用户交互或异步状态变化。 */ value => !value)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 ${unreadOnly ? 'bg-brand text-white shadow-xs' : 'text-slate-500 hover:bg-surface-subtle hover:text-ink'}`}>
-                  {unreadOnly ? '只看未读' : '全部会话'}
-                </button>
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setUnreadOnly(/* 当前回调处理用户交互或异步状态变化。 */ value => !value)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${unreadOnly ? 'bg-brand text-white shadow-xs' : 'text-muted hover:bg-surface-subtle hover:text-ink'}`}>
+                    {unreadOnly ? '只看未读' : '全部会话'}
+                  </button>
+                  <button type="button" title="一键清理所有账号的未读小红点" aria-label="一键清理小红点" disabled={clearingUnread} onClick={/* 当前回调一次清理全部账号未读红点并同步闲鱼已读。 */ () => {
+                    setClearingUnread(true);
+                    showToast('正在清理小红点…', 'info', 900);
+                    void clearAllUnread().then(
+                      /* 清理完成后提示已清会话数。 */ cleared => {
+                        setClearingUnread(false);
+                        showToast(cleared > 0 ? `已清理 ${cleared} 个会话的小红点` : '当前没有未读小红点', 'success');
+                      },
+                      /* 清理失败后恢复按钮并提示重试。 */ () => {
+                        setClearingUnread(false);
+                        showToast('清理小红点失败，请重试', 'error');
+                      },
+                    );
+                  }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60">
+                    {clearingUnread ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />}
+                    一键清红点
+                  </button>
+                </div>
                 <button type="button" title="刷新会话" aria-label="刷新会话" disabled={sessionsRefreshing} onClick={/* 当前回调刷新会话并给出按下与完成提示。 */ () => {
                   setSessionsRefreshing(true);
                   showToast('正在刷新会话…', 'info', 900);

@@ -216,6 +216,7 @@ func testOpenAPIChatHistoryAndReadSuccess(t *testing.T) {
 	requests := []*http.Request{
 		httptest.NewRequest(http.MethodGet, "/api/v1/chat/messages?account_id=acc1&chat_id=chat-contract", nil),
 		httptest.NewRequest(http.MethodPost, "/api/v1/chat/read", strings.NewReader(`{"account_id":"acc1","chat_id":"chat-contract"}`)),
+		httptest.NewRequest(http.MethodPost, "/api/v1/chat/read-all", strings.NewReader(`{}`)),
 		httptest.NewRequest(http.MethodDelete, "/api/v1/chat/sessions?account_id=acc1&chat_id=chat-contract", nil),
 	}
 	// request 是当前待验证的聊天 HTTP 请求。

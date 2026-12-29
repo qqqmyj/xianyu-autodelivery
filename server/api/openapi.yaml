@@ -3504,6 +3504,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/chat/read-all":
+    post:
+      operationId: postApiV1ChatReadAll
+      summary: 一键清理未读红点并尽力上报平台已读
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReadAllRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReadAllResponse'
+        '400':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   "/api/v1/chat/sessions":
     delete:
       operationId: deleteApiV1ChatSessions
@@ -9611,6 +9653,10 @@ components:
       properties:
         account_id: {type: string}
         auto_rate_enabled: {type: boolean}
+        auto_flower_enabled: {type: boolean}
+        auto_flower_delivery_hint: {type: boolean}
+        auto_receive_flower_enabled: {type: boolean}
+        flower_hint_text: {type: string}
         rate_content: {type: string}
         auto_polish_enabled: {type: boolean}
         polish_time: {type: string}
@@ -9623,6 +9669,10 @@ components:
       properties:
         account_id: {type: string}
         auto_rate_enabled: {type: boolean}
+        auto_flower_enabled: {type: boolean}
+        auto_flower_delivery_hint: {type: boolean}
+        auto_receive_flower_enabled: {type: boolean}
+        flower_hint_text: {type: string}
         rate_content: {type: string}
         auto_polish_enabled: {type: boolean}
         polish_time: {type: string}
@@ -9635,7 +9685,7 @@ components:
       properties:
         task_type:
           type: string
-          enum: [auto_rate, auto_polish]
+          enum: [auto_rate, auto_flower, receive_flower, auto_polish]
     AccountTaskRunResponse:
       type: object
       required: [id, run_key, account_id, task_type, target_id, run_date, status, success_count, failed_count, error_message, next_retry_at, started_at, finished_at]
@@ -9666,7 +9716,7 @@ components:
       properties:
         task_type:
           type: string
-          enum: [auto_rate, auto_polish]
+          enum: [auto_rate, auto_flower, receive_flower, auto_polish]
         found: {type: integer}
         success: {type: integer}
         failed: {type: integer}
@@ -10605,6 +10655,14 @@ components:
           type: string
         auto_rate_enabled:
           type: boolean
+        auto_flower_enabled:
+          type: boolean
+        auto_flower_delivery_hint:
+          type: boolean
+        auto_receive_flower_enabled:
+          type: boolean
+        flower_hint_text:
+          type: string
         rate_content:
           type: string
         auto_polish_enabled:
@@ -11036,6 +11094,17 @@ components:
         account_id: {type: string}
         chat_id: {type: string}
         message_ids: {type: array, items: {type: object, additionalProperties: {oneOf: [{type: string}, {type: number}]}}}
+    ChatReadAllRequest:
+      type: object
+      properties:
+        account_id: {type: string, description: 可选；留空表示清理当前用户全部账号}
+    ChatReadAllResponse:
+      type: object
+      required: [success, cleared_sessions, failed_sessions]
+      properties:
+        success: {type: boolean}
+        cleared_sessions: {type: integer}
+        failed_sessions: {type: integer}
     ChatQuickReply:
       type: object
       required: [id, account_id, content, created_at]

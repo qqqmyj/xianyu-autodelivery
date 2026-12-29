@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.53", "versionCode 59 · 2026-12-30",
+                    "· 聊天页会话列表新增「一键清红点」：一次清掉所有账号的账号标签红点、会话未读数和底部聊天红点\n"
+                    + "· 清理时同时向闲鱼上报已读，避免下次刷新会话时红点又重新亮起\n"
+                    + "· 同步补齐 OpenAPI 契约中的小红花任务字段，避免重新生成类型时丢失\n"
+            },
             {"v1.1.52", "versionCode 58 · 2026-12-30",
                     "· 账号卡片补齐「自动收花」标签：开启自动收下小红花后，和自动发货、求小红花、自动评价、每日擦亮一样直接显示在卡片上\n"
                     + "· 修复保存自动任务后卡片状态不立即刷新的问题（补上 auto_receive_flower_enabled 回写）\n"

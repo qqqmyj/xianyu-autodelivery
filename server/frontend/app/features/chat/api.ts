@@ -248,3 +248,10 @@ export const markChatRead = async (accountId: string, chatId: string, messageIDs
     body: { account_id: accountId, chat_id: chatId, message_ids: messageIDs.map(/* receipt 是当前待序列化的平台已读回执。 */ receipt => ({ messageId: receipt.messageId, sessionId: receipt.sessionId, cid: receipt.cid, conversationType: receipt.conversationType })) },
     signal,
   }), options);
+
+/** 一键清理所有账号或指定账号的未读红点，并尽力向闲鱼上报已读。 */
+export const markAllChatRead = async (accountId?: string, options?: RequestControlOptions): Promise<{ /** success 表示请求成功。 */ success: boolean; /** cleared_sessions 表示已清理的会话数。 */ cleared_sessions: number; /** failed_sessions 表示未成功的会话数。 */ failed_sessions: number }> =>
+  runContractRequest(/* signal 是本次一键清红点请求的超时与取消控制信号。 */ signal => contractClient.POST('/api/v1/chat/read-all', {
+    body: accountId ? { account_id: accountId } : {},
+    signal,
+  }), options);

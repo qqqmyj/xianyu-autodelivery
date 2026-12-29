@@ -971,3 +971,47 @@ func TestCookieCreateAndUpdateHandlersCoverValidationAndErrors(t *testing.T) {
 		t.Fatalf("update validation status=%d", updateValidationRecorder.Code)
 	}
 }
+
+// TestMarkAllChatReadHandler 覆盖一键清红点的成功统计与越权拦截分支。
+func TestMarkAllChatReadHandler(t *testing.T) {
+	// srv、cleanup 是启用聊天应用的测试服务及资源释放函数。
+	srv, _, cleanup := newTestServerWithChat(t)
+	defer cleanup()
+	// port 是当前测试注入的已读应用端口。
+	port := &chatHandlerCoveragePort{
+		ownsAccountResult: true,
+		listSessionsResult: []chatapp.Session{
+			{ChatID: "chat1", UnreadCount: 3},
+			{ChatID: "chat2", UnreadCount: 0},
+		},
+		listStoredPage: chatapp.Page{Messages: []chatapp.Message{
+			{MessageKey: "incoming-1", Direction: "incoming", MessageType: "text"},
+		}},
+		resolvedReadID: "incoming-1.PNM",
+	}
+	srv.applications.chat = port
+	// handler 是注入可控聊天端口后的真实路由。
+	handler := srv.Router()
+	// cookie 是通过真实登录流程取得的管理员会话。
+	cookie := loginHelper(t, handler)
+
+	// successRecorder 保存指定账号的一键清红点成功响应。
+	successRecorder := serveChatCoverageRequest(handler, cookie, http.MethodPost, "/api/v1/chat/read-all", `{"account_id":"acc1"}`)
+	if successRecorder.Code != http.StatusOK {
+		t.Fatalf("success status=%d body=%s", successRecorder.Code, successRecorder.Body.String())
+	}
+	if !strings.Contains(successRecorder.Body.String(), `"cleared_sessions":1`) {
+		t.Fatalf("cleared sessions mismatch: %s", successRecorder.Body.String())
+	}
+	// allAccountsRecorder 保存空请求体清理全部账号的响应。
+	allAccountsRecorder := serveChatCoverageRequest(handler, cookie, http.MethodPost, "/api/v1/chat/read-all", `{}`)
+	if allAccountsRecorder.Code != http.StatusOK {
+		t.Fatalf("all accounts status=%d body=%s", allAccountsRecorder.Code, allAccountsRecorder.Body.String())
+	}
+	port.ownsAccountResult = false
+	// forbiddenRecorder 保存越权账号的拦截响应。
+	forbiddenRecorder := serveChatCoverageRequest(handler, cookie, http.MethodPost, "/api/v1/chat/read-all", `{"account_id":"acc1"}`)
+	if forbiddenRecorder.Code != http.StatusForbidden {
+		t.Fatalf("forbidden status=%d body=%s", forbiddenRecorder.Code, forbiddenRecorder.Body.String())
+	}
+}

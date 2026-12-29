@@ -31,6 +31,12 @@ type markChatReadRequest struct {
 	MessageIDs []map[string]any `json:"message_ids"`
 }
 
+// markAllChatReadRequest 是一键清理所有或指定账号未读红点的 HTTP 请求 DTO。
+type markAllChatReadRequest struct {
+	// AccountID 为空表示清理当前用户全部账号，非空时只清理指定账号。
+	AccountID string `json:"account_id"`
+}
+
 // platformReadReportTimeout 限制平台已读回执的独立远端等待时间，浏览器断开不应取消该尽力上报。
 const platformReadReportTimeout = 5 * time.Second
 
@@ -41,6 +47,7 @@ func (s *Server) mountChat(r chi.Router) {
 	r.Post("/api/chat/messages", s.sendChatMessage)
 	r.Post("/api/chat/images", s.sendChatImage)
 	r.Post("/api/chat/read", s.markChatRead)
+	r.Post("/api/chat/read-all", s.markAllChatRead)
 	r.Get("/api/chat/ws", s.chatWebSocket)
 }
 
@@ -440,14 +447,31 @@ func (s *Server) markChatRead(w http.ResponseWriter, r *http.Request) {
 	// sess 保存当前认证用户，用于本地未读状态归属隔离。
 	sess := auth.SessionFromContext(r.Context())
 	slog.Debug("收到聊天已读请求", "account", input.AccountID, "chat_id", input.ChatID, "message_count", len(input.MessageIDs))
-	if len(input.MessageIDs) == 0 {
+	if err := s.applyChatRead(r.Context(), sess.UserID, input.AccountID, input.ChatID, input.MessageIDs); err != nil {
+		writeErr(w, http.StatusInternalServerError, "更新已读状态失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, operationResponse{Success: true})
+}
+
+// applyChatRead 将单个会话标记已读并尽力向闲鱼上报平台已读，用于单会话和一键清理共用。
+func (s *Server) applyChatRead(ctx context.Context, userID int64, accountID, chatID string, messageIDs []map[string]any) error {
+	if len(messageIDs) == 0 {
 		// page 保存应用层返回的本地消息页，只含非敏感字段。
-		page, listErr := s.chatApplication().ListStoredMessages(r.Context(), sess.UserID, input.AccountID, input.ChatID, 0, 200)
+		page, listErr := s.chatApplication().ListStoredMessages(ctx, userID, accountID, chatID, 0, 200)
 		if listErr == nil {
-			// message 是当前用于补全平台已读消息标识的入站消息。
+			// 优先上报当前仍未读的入站消息，避免一键清理时重复上报整段历史。
 			for _, message := range page.Messages {
-				if message.Direction == "incoming" && message.MessageType != "system" {
-					input.MessageIDs = append(input.MessageIDs, map[string]any{"messageId": message.MessageKey})
+				if message.Direction == "incoming" && message.MessageType != "system" && message.ReadStatus != 2 {
+					messageIDs = append(messageIDs, map[string]any{"messageId": message.MessageKey})
+				}
+			}
+			if len(messageIDs) == 0 {
+				// 平台红点仍在但本地已读状态缺失时回退全部入站消息，保证已读回执可送达。
+				for _, message := range page.Messages {
+					if message.Direction == "incoming" && message.MessageType != "system" {
+						messageIDs = append(messageIDs, map[string]any{"messageId": message.MessageKey})
+					}
 				}
 			}
 		}
@@ -456,24 +480,73 @@ func (s *Server) markChatRead(w http.ResponseWriter, r *http.Request) {
 	// ID，数据库里会留下 32 位关联 ID。闲鱼的 read 接口实际要求 1.3 的
 	// PNM ID；这里从已保存的解密 WS 诊断帧把旧 ID 转回 PNM，避免升级后
 	// 仍有历史实时消息无法被标记已读。
-	input.MessageIDs = s.resolveChatReadMessageIDs(r.Context(), input.AccountID, input.ChatID, input.MessageIDs)
-	if // err 保存应用层已读状态更新错误。
-	err := s.chatApplication().MarkRead(r.Context(), sess.UserID, input.AccountID, input.ChatID); err != nil {
-		writeErr(w, http.StatusInternalServerError, "更新已读状态失败")
-		return
+	messageIDs = s.resolveChatReadMessageIDs(ctx, accountID, chatID, messageIDs)
+	if err := s.chatApplication().MarkRead(ctx, userID, accountID, chatID); err != nil {
+		return err
 	}
 	// reportCtx 和 reportCancel 为尽力上报提供独立的有界生命周期：本地已读提交成功后，浏览器中止请求不应取消平台回执。
 	reportCtx, reportCancel := context.WithTimeout(context.Background(), platformReadReportTimeout)
 	defer reportCancel()
 	// reportErr 表示平台已读上报失败；本地已读状态已成功保存，不能回滚。
-	if reportErr := s.chatApplication().ReportPlatformRead(reportCtx, input.AccountID, input.ChatID, input.MessageIDs); reportErr != nil {
+	if reportErr := s.chatApplication().ReportPlatformRead(reportCtx, accountID, chatID, messageIDs); reportErr != nil {
 		if errors.Is(reportErr, context.Canceled) {
-			slog.Debug("上报闲鱼已读状态已取消", "account", input.AccountID, "chat_id", input.ChatID)
+			slog.Debug("上报闲鱼已读状态已取消", "account", accountID, "chat_id", chatID)
 		} else {
-			slog.Warn("上报闲鱼已读状态失败", "account", input.AccountID, "chat_id", input.ChatID, "err", reportErr)
+			slog.Warn("上报闲鱼已读状态失败", "account", accountID, "chat_id", chatID, "err", reportErr)
 		}
 	}
-	writeJSON(w, http.StatusOK, operationResponse{Success: true})
+	return nil
+}
+
+// markAllChatRead 一次清理当前用户所有账号（或指定账号）的未读红点，并尽力同步平台已读。
+func (s *Server) markAllChatRead(w http.ResponseWriter, r *http.Request) {
+	// sess 保存当前认证用户，用于账号归属与会话归属隔离。
+	sess := auth.SessionFromContext(r.Context())
+	// input 允许空 body，表示清理全部账号。
+	var input markAllChatReadRequest
+	_ = decodeJSON(r, &input)
+	// target 是可选的指定账号标识。
+	target := strings.TrimSpace(input.AccountID)
+	// accountIDs 保存本次需要清理的已授权账号集合。
+	var accountIDs []string
+	if target != "" {
+		if !s.ownsAccount(r, target) {
+			writeErr(w, http.StatusForbidden, "无权操作该账号")
+			return
+		}
+		accountIDs = []string{target}
+	} else {
+		summaries, err := s.accountSummaryApplication().ListSummaries(r.Context(), sess.UserID)
+		if err != nil {
+			writeInternalErr(w, r, http.StatusInternalServerError, "读取账号列表失败", err)
+			return
+		}
+		for _, summary := range summaries {
+			accountIDs = append(accountIDs, summary.ID)
+		}
+	}
+	// cleared 和 failed 分别统计成功清理与失败的会话数。
+	cleared, failed := 0, 0
+	for _, accountID := range accountIDs {
+		sessions, err := s.chatApplication().ListSessions(r.Context(), sess.UserID, accountID, 500)
+		if err != nil {
+			slog.Warn("一键清理红点读取会话失败", "account", accountID, "err", err)
+			failed++
+			continue
+		}
+		for _, session := range sessions {
+			if session.UnreadCount <= 0 {
+				continue
+			}
+			if err := s.applyChatRead(r.Context(), sess.UserID, accountID, session.ChatID, nil); err != nil {
+				slog.Warn("一键清理红点标记会话已读失败", "account", accountID, "chat_id", session.ChatID, "err", err)
+				failed++
+				continue
+			}
+			cleared++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "cleared_sessions": cleared, "failed_sessions": failed})
 }
 
 // resolveChatReadMessageIDs 将旧版关联标识交给应用服务解析，并移除无效或重复的已读项。

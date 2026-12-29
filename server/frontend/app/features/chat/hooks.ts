@@ -3,7 +3,7 @@ import { useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'r
 import { consumeChatAccountTarget } from '../../../shared/browser/chatAccountTarget';
 import { emojiURL,renderXianyuText,xianyuEmojis } from '../../../chatEmojis';
 import type { AccountDetail,ChatMessage,ChatSession } from './api';
-import { confirmedOutgoingMessageFromError,deleteChatSession,getAccountDetails,getAccountRuntimeStatuses,getChatMessagePage,getChatSessionPage,markChatRead,sendChatImage,sendChatLibraryImage,sendChatMessage,uncertainOutgoingMessageFromError } from './api';
+import { confirmedOutgoingMessageFromError,deleteChatSession,getAccountDetails,getAccountRuntimeStatuses,getChatMessagePage,getChatSessionPage,markAllChatRead,markChatRead,sendChatImage,sendChatLibraryImage,sendChatMessage,uncertainOutgoingMessageFromError } from './api';
 import { publishChatUnreadStatus,subscribeToChatLiveEvents } from './liveEvents';
 import { collectChatReadReceipts,filterChatSessions,formatClock,isChatAbortError,isCurrentChatRequest,markOutgoingMessagesReadByIncoming,mergeChatSessions,mergeLiveMessage,mergeOlderMessages,messageTime } from './state';
 import type { ChatFeatureState,ChatLiveState,SessionsByAccount } from './types';
@@ -90,6 +90,8 @@ export type UseChatResult = ChatFeatureState & {
 	acceptOutgoingMessage: (message: ChatMessage, notice?: string) => void;
   /** 列出指定账号的未读总数。 */
   unreadForAccount: (accountID: string) => number;
+  /** 一键清理所有账号未读红点，返回成功清理的会话数。 */
+  clearAllUnread: () => Promise<number>;
   /** 表情资源导出，保持页面兼容入口。 */
   emojiURL: typeof emojiURL;
   /** 闲鱼表情列表导出，保持页面兼容入口。 */
@@ -642,6 +644,21 @@ export const useChat = (initialChatLink?: ChatDeepLink): UseChatResult => {
   // unreadForAccount unreadFor账号，负责当前功能中的对应处理。
   const unreadForAccount = useCallback(/* 当前回调处理集合中的单个元素。 */ (accountID: string) => (sessionsByAccount[accountID] || []).reduce(/* 当前回调处理集合中的单个元素。 */ (sum, session) => sum + session.unread_count, 0), [sessionsByAccount]);
 
+  /** 一键清理所有账号未读红点：服务端同时清本地与上报闲鱼已读，成功后立即更新全部界面徽标。 */
+  const clearAllUnread = useCallback(/* 当前回调封装可复用的交互处理逻辑。 */ async (): Promise<number> => {
+    const result = await markAllChatRead();
+    setSessionsByAccount(/* 当前回调处理集合中的单个元素。 */ current => {
+      // next 保存归零未读数后的会话索引，确保账号 Tab、会话行和底部导航同步清除。
+      const next: SessionsByAccount = {};
+      for (const [accountID, rows] of Object.entries(current)) {
+        next[accountID] = rows.map(/* session 保存当前参与未读归零的会话。 */ session => session.unread_count > 0 ? { ...session, unread_count: 0 } : session);
+      }
+      return next;
+    });
+    publishChatUnreadStatus(false);
+    return result.cleared_sessions;
+  }, []);
+
   /** 加载当前账号下一页联系人。 */
   const loadMoreContacts = useCallback(/* 当前回调封装可复用的交互处理逻辑。 */ async (): Promise<void> => {
     if (!activeAccountID || sessionReloadingRef.current || deletingAccountIDRef.current === activeAccountID || contactsLoading || !(platformHasMoreContacts[activeAccountID] || storedHasMoreContacts[activeAccountID])) return;
@@ -933,7 +950,7 @@ export const useChat = (initialChatLink?: ChatDeepLink): UseChatResult => {
   return {
     accounts, activeAccountID, activeSessions, selectedSession, activeAccount, messages, search, unreadOnly, draft, loading, messagesLoading, olderLoading, hasOlder, contactsLoading, hasMoreContacts: platformHasMoreContacts[activeAccountID] === true || storedHasMoreContacts[activeAccountID] === true, emojiOpen, sending, error, sendNotice, liveState, pendingImage,
     activeChatID, filteredSessions, scrollRef, imageInputRef, setActiveAccountID, setActiveChatID, setSearch, setUnreadOnly, setDraft, setEmojiOpen,
-		reloadSessions, loadMoreContacts, loadOlderMessages, handleMessageScroll, handleSend, handleQuickReply, handleQuickReplyImage, handleLibraryImage, handleImage, handlePastedImages, confirmSendImage, closeImagePreview, retrySend, retryAvailable: Boolean(retryText || retryImage), deletingChatID, deleteError, deleteConversation, clearDeleteError, acceptOutgoingMessage, unreadForAccount,
+		reloadSessions, loadMoreContacts, loadOlderMessages, handleMessageScroll, handleSend, handleQuickReply, handleQuickReplyImage, handleLibraryImage, handleImage, handlePastedImages, confirmSendImage, closeImagePreview, retrySend, retryAvailable: Boolean(retryText || retryImage), deletingChatID, deleteError, deleteConversation, clearDeleteError, acceptOutgoingMessage, unreadForAccount, clearAllUnread,
     emojiURL, xianyuEmojis, renderXianyuText, formatClock, messageTime,
   };
 };
