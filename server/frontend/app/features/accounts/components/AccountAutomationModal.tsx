@@ -1,4 +1,4 @@
-import { CalendarClock,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
+import { CalendarClock,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
 import React from 'react';
 import { AccountDetail,AccountTaskSettings } from '../api';
 import { useAccountAutomation } from '../accountAutomationHooks';
@@ -56,6 +56,27 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                   <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_rate')}
                     className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                     {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-start gap-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Heart className="h-5 w-5" /></div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h4 className="font-black text-slate-900">自动求小红花</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">买家确认收货后，向买家发送求赠小红花卡片；同一订单只求一次。</p>
+                  </div>
+                  <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" />
+                </div>
+                <div className="mt-4 flex items-center justify-end gap-3">
+                  <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
+                    className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
+                    {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
                   </button>
                 </div>
               </div>

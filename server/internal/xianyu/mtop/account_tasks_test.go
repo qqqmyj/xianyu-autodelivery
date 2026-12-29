@@ -63,6 +63,41 @@ func TestAccountTaskEndpointsAndParsing(t *testing.T) {
 	}
 }
 
+// TestRequireFlowerEndpointAndPermanentErrors 验证求小红花接口参数、签名路径与永久业务拒绝识别。
+func TestRequireFlowerEndpointAndPermanentErrors(t *testing.T) {
+	var received map[string]any
+	var gotAPI string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(r.Form.Get("data")), &received); err != nil {
+			t.Fatalf("decode data: %v", err)
+		}
+		gotAPI = r.URL.Query().Get("api")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ret":["SUCCESS::调用成功"],"data":{}}`))
+	}))
+	defer server.Close()
+
+	client := &ClientImpl{HTTPClient: server.Client(), RequireFlowerURL: server.URL}
+	result, err := client.RequireFlower(context.Background(), "unb=123; _m_h5_tk=token_1", "order-999")
+	if err != nil || result == nil || !result.Success {
+		t.Fatalf("require flower=%+v err=%v", result, err)
+	}
+	if gotAPI != "mtop.taobao.idlemessage.red.flower" || received["orderId"] != "order-999" {
+		t.Fatalf("api=%s data=%+v", gotAPI, received)
+	}
+	permanent := &MTopResponseError{API: gotAPI, Kind: MTopErrorBusiness,
+		Ret: []string{"FAIL_BIZ_BAD_REQUEST::已求过小红花"}}
+	if !IsRequireFlowerPermanentErr(permanent) {
+		t.Fatal("已求过小红花应识别为永久失败")
+	}
+	if IsRequireFlowerPermanentErr(&MTopResponseError{API: gotAPI, Kind: MTopErrorTokenExpired, Ret: []string{"FAIL_SYS_TOKEN_EXOIRED::令牌过期"}}) {
+		t.Fatal("令牌过期不应识别为永久失败")
+	}
+}
+
 // TestIsRateOrderExpiredErrRecognizesPermanentPlatformFailure 验证超过评价期限的结构化及包装错误会被识别为永久失败，其他业务错误不会误判。
 func TestIsRateOrderExpiredErrRecognizesPermanentPlatformFailure(t *testing.T) {
 	// expiredErr 保存平台明确拒绝超期订单的 MTOP 错误。

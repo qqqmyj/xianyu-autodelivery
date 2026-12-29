@@ -91,6 +91,7 @@ export const getAccountDetails = async (options?: RequestControlOptions): Promis
     profile_error: item.profile_error || '',
     ai_enabled: false,
 		auto_rate_enabled: item.auto_rate_enabled,
+		auto_flower_enabled: item.auto_flower_enabled === true,
 		rate_content: item.rate_content || '不错的买家，交易愉快',
 		auto_polish_enabled: item.auto_polish_enabled,
 		polish_time: item.polish_time || '03:00',
@@ -111,7 +112,7 @@ export const updateAccountTaskSettings = async (id: string, settings: AccountTas
 	runContractRequest(/* signal 控制账号计划任务更新的取消和超时。 */ signal => contractClient.PUT('/api/v1/account-tasks/{cid}', { params: { path: { cid: id } }, body: settings, signal }), options);
 
 // runAccountTask 立即执行账号计划任务。
-export const runAccountTask = async (id: string, taskType: 'auto_rate' | 'auto_polish', options?: RequestControlOptions): Promise<AccountTaskRunResponseEnvelope> =>
+export const runAccountTask = async (id: string, taskType: 'auto_rate' | 'auto_flower' | 'auto_polish', options?: RequestControlOptions): Promise<AccountTaskRunResponseEnvelope> =>
 	runContractRequest(/* signal 控制账号计划任务立即执行的取消和长超时。 */ signal => contractClient.POST('/api/v1/account-tasks/{cid}/run', { params: { path: { cid: id } }, body: { task_type: taskType }, signal }), { timeoutMs: 120_000, ...options });
 
 

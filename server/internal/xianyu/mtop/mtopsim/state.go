@@ -143,6 +143,8 @@ type Order struct {
 	ConsignPictures []string
 	// SellerRated 表示卖家是否已评价买家。
 	SellerRated bool
+	// FlowerRequested 表示卖家是否已向买家索要过小红花。
+	FlowerRequested bool
 	// SellerFeedback 是卖家评价内容。
 	SellerFeedback string
 	// BuyerRated 表示买家是否已评价卖家。

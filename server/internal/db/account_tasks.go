@@ -21,6 +21,8 @@ var ErrAccountTaskRetryLimit = errors.New("账号任务已达到最大重试次�
 type AccountTaskSettings struct {
 	CookieID          string `json:"account_id"`
 	AutoRateEnabled   bool   `json:"auto_rate_enabled"`
+	// AutoFlowerEnabled 表示买家确认收货后是否自动向买家索要小红花。
+	AutoFlowerEnabled bool   `json:"auto_flower_enabled"`
 	RateContent       string `json:"rate_content"`
 	AutoPolishEnabled bool   `json:"auto_polish_enabled"`
 	PolishTime        string `json:"polish_time"`
@@ -63,17 +65,18 @@ func defaultAccountTaskSettings(cookieID string) AccountTaskSettings {
 func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTaskSettings, error) {
 	// result 用于本次流程后续判断的结果
 	result := defaultAccountTaskSettings(cookieID)
-	// rateEnabled、polishEnabled 用于本次流程后续判断的rateEnabled、polish启用状态
-	var rateEnabled, polishEnabled int
+	// rateEnabled、flowerEnabled、polishEnabled 用于本次流程后续判断的启用状态
+	var rateEnabled, flowerEnabled, polishEnabled int
 	// err 用于本次流程后续判断的err
-	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_content,auto_polish_enabled,polish_time,
+	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,auto_flower_enabled,rate_content,auto_polish_enabled,polish_time,
 		last_rate_scan_at,last_polish_date,last_polish_at FROM account_task_settings WHERE cookie_id=?`, cookieID).Scan(
-		&rateEnabled, &result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
+		&rateEnabled, &flowerEnabled, &result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
 		&result.LastPolishDate, &result.LastPolishAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
 	}
 	result.AutoRateEnabled = rateEnabled != 0
+	result.AutoFlowerEnabled = flowerEnabled != 0
 	result.AutoPolishEnabled = polishEnabled != 0
 	return result, err
 }
@@ -91,14 +94,16 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	now := time.Now().UTC().Unix()
 	// query 用于本次流程后续判断的查询
 	query := `INSERT INTO account_task_settings
-		(cookie_id,auto_rate_enabled,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
-		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "rate_content": "EXCLUDED.rate_content",
+		(cookie_id,auto_rate_enabled,auto_flower_enabled,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
+		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
+		"rate_content": "EXCLUDED.rate_content",
 		"auto_polish_enabled": "EXCLUDED.auto_polish_enabled", "polish_time": "EXCLUDED.polish_time",
 		"updated_at": "EXCLUDED.updated_at",
 	})
 	// err 用于本次流程后续判断的err
-	_, err := s.DB.ExecContext(ctx, query, settings.CookieID, boolInt(settings.AutoRateEnabled), settings.RateContent,
+	_, err := s.DB.ExecContext(ctx, query, settings.CookieID, boolInt(settings.AutoRateEnabled),
+		boolInt(settings.AutoFlowerEnabled), settings.RateContent,
 		boolInt(settings.AutoPolishEnabled), settings.PolishTime, settings.LastRateScanAt, settings.LastPolishDate,
 		settings.LastPolishAt, now, now)
 	return err
@@ -107,10 +112,10 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 // Enabled 封装启用状态业务协调。
 func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, error) {
 	// rows、err 用于本次流程后续判断的rows、err
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_content,s.auto_polish_enabled,s.polish_time,
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.auto_flower_enabled,s.rate_content,s.auto_polish_enabled,s.polish_time,
 		s.last_rate_scan_at,s.last_polish_date,s.last_polish_at
 		FROM account_task_settings s JOIN cookies c ON c.id=s.cookie_id
-		WHERE s.auto_rate_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
+		WHERE s.auto_rate_enabled=1 OR s.auto_flower_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -120,14 +125,14 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 	for rows.Next() {
 		// row 用于本次流程后续判断的row
 		var row AccountTaskSettings
-		// rate、polish 用于本次流程后续判断的rate、polish
-		var rate, polish int
+		// rate、flower、polish 用于本次流程后续判断的启用状态
+		var rate, flower, polish int
 		if // err 用于本次流程后续判断的err
-		err := rows.Scan(&row.CookieID, &rate, &row.RateContent, &polish, &row.PolishTime,
+		err := rows.Scan(&row.CookieID, &rate, &flower, &row.RateContent, &polish, &row.PolishTime,
 			&row.LastRateScanAt, &row.LastPolishDate, &row.LastPolishAt); err != nil {
 			return nil, err
 		}
-		row.AutoRateEnabled, row.AutoPolishEnabled = rate != 0, polish != 0
+		row.AutoRateEnabled, row.AutoFlowerEnabled, row.AutoPolishEnabled = rate != 0, flower != 0, polish != 0
 		result = append(result, row)
 	}
 	return result, rows.Err()
@@ -141,6 +146,17 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 // 永久占满 limit 个名额，更新的订单进不了窗口（issue #96）。仍可领取的订单只有：尚无运行记录，或运行为 failed、
 // 未达重试上限、未标记永久失败且已过重试冷却时间；其余（success、needs_review、running、重试用尽、永久失败、冷却中）都不返回。
 func (s *AccountTaskStore) DueAutoRateOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
+	return s.dueOrderTaskIDs(ctx, cookieID, "auto_rate", limit)
+}
+
+// DueAutoFlowerOrderIDs 返回由买家确认收货 WebSocket 标记、尚可由本地自动求小红花任务消费的订单号。
+// 它只读取本地 orders 表，并以独立的 auto_flower 运行记录做幂等与重试退避。
+func (s *AccountTaskStore) DueAutoFlowerOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
+	return s.dueOrderTaskIDs(ctx, cookieID, "auto_flower", limit)
+}
+
+// dueOrderTaskIDs 按任务类型读取本地已确认收货且尚未完成该任务的候选订单。
+func (s *AccountTaskStore) dueOrderTaskIDs(ctx context.Context, cookieID, taskType string, limit int) ([]string, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
@@ -148,14 +164,14 @@ func (s *AccountTaskStore) DueAutoRateOrderIDs(ctx context.Context, cookieID str
 	rows, err := s.DB.QueryContext(ctx, `SELECT o.order_id FROM orders o
 		WHERE o.cookie_id=? AND o.deleted_at IS NULL AND o.order_status IN `+completedStatusSQLList()+` AND o.completed_at<>''
 		AND NOT EXISTS (SELECT 1 FROM account_task_runs r
-			WHERE r.cookie_id=o.cookie_id AND r.task_type='auto_rate' AND r.target_id=o.order_id
+			WHERE r.cookie_id=o.cookie_id AND r.task_type=? AND r.target_id=o.order_id
 			AND (r.status<>'failed' OR r.attempt_count>=? OR r.error_message LIKE ? OR r.next_retry_at>?))
-		ORDER BY o.completed_at,o.order_id LIMIT ?`, cookieID, accountTaskMaxAttempts, NoRetryErrorPrefix+"%", time.Now().UTC().Unix(), limit)
+		ORDER BY o.completed_at,o.order_id LIMIT ?`, cookieID, taskType, accountTaskMaxAttempts, NoRetryErrorPrefix+"%", time.Now().UTC().Unix(), limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	// orderIDs 保存本轮允许尝试评价的本地已确认收货订单标识。
+	// orderIDs 保存本轮允许尝试该任务的本地已确认收货订单标识。
 	orderIDs := make([]string, 0)
 	for rows.Next() {
 		// orderID 保存当前已确认收货订单的稳定业务标识。

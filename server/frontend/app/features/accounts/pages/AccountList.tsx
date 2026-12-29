@@ -363,6 +363,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
             setAccounts(/* 当前回调处理集合中的单个元素。 */ current => current.map(/* 当前回调处理集合中的单个元素。 */ account => account.id === taskAccount.id ? {
               ...account,
               auto_rate_enabled: settings.auto_rate_enabled,
+              auto_flower_enabled: settings.auto_flower_enabled,
               rate_content: settings.rate_content,
               auto_polish_enabled: settings.auto_polish_enabled,
               polish_time: settings.polish_time,

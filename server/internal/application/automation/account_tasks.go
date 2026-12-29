@@ -17,6 +17,9 @@ var ErrInvalidTaskType = errors.New("不支持的任务类型")
 // TaskAutoRate 表示自动评价任务。
 const TaskAutoRate = "auto_rate"
 
+// TaskAutoFlower 表示确认收货后自动求小红花任务。
+const TaskAutoFlower = "auto_flower"
+
 // TaskAutoPolish 表示商品擦亮任务。
 const TaskAutoPolish = "auto_polish"
 
@@ -29,6 +32,8 @@ type AccountTaskSettings struct {
 	CookieID string `json:"account_id"`
 	// AutoRateEnabled 表示是否启用自动评价。
 	AutoRateEnabled bool `json:"auto_rate_enabled"`
+	// AutoFlowerEnabled 表示是否启用确认收货后自动求小红花。
+	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
 	// RateContent 是自动评价使用的文字内容。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示是否启用商品擦亮。
@@ -168,7 +173,7 @@ func (s *Service) Run(ctx context.Context, accountID, taskType string) (TaskSumm
 	if s == nil || s.runner == nil {
 		return TaskSummary{}, ErrUnavailable
 	}
-	if taskType != TaskAutoRate && taskType != TaskAutoPolish {
+	if taskType != TaskAutoRate && taskType != TaskAutoFlower && taskType != TaskAutoPolish {
 		return TaskSummary{}, ErrInvalidTaskType
 	}
 	return s.runner.RunAccountTask(ctx, strings.TrimSpace(accountID), taskType)

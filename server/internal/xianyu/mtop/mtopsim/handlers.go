@@ -27,6 +27,7 @@ func (g *Gateway) handlers() map[string]handlerFunc {
 		APIAdjustPrice:       g.handleAdjustPrice,
 		APIRateList:          g.handleRateList,
 		APIRateCreate:        g.handleRateCreate,
+		APIRequireFlower:     g.handleRequireFlower,
 		APIPolish:            g.handlePolish,
 		APIPolishBackup:      g.handlePolish,
 		APIDownShelf:         g.handleDownShelf,
@@ -355,6 +356,22 @@ func (g *Gateway) handleRateCreate(acct *account, data map[string]any) ([]string
 	}
 	order.SellerRated = true
 	order.SellerFeedback = dataString(data, "feedback")
+	return success(map[string]any{})
+}
+
+// handleRequireFlower 向买家索要小红花：只有本卖家、交易成功且尚未求过花的订单可以成功。
+func (g *Gateway) handleRequireFlower(acct *account, data map[string]any) ([]string, any) {
+	order := g.sellerOrder(acct, dataString(data, "orderId"))
+	if order == nil {
+		return failure(RetOrderNotFound)
+	}
+	if order.FlowerRequested {
+		return failure(RetFlowerAlreadyRequested)
+	}
+	if order.Status != OrderCompleted {
+		return failure(RetFlowerNotAllowed)
+	}
+	order.FlowerRequested = true
 	return success(map[string]any{})
 }
 

@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.44", "versionCode 50 · 2026-12-29",
+                    "· 新增「自动求小红花」：买家确认收货后自动向买家推送求赠小红花卡片，同一订单只求一次，不重复打扰\n"
+                    + "· 入口：账号列表 → 点账号「自动任务」→ 打开「自动求小红花」开关，也可点「立即求花」补求已完成订单\n"
+                    + "· 支持令牌自动刷新、Cookie 轮换写回、失败退避重试与风控阻断；签名不变，覆盖安装保留全部数据"},
             {"v1.1.43", "versionCode 49 · 2026-12-29",
                     "· 更换 App 图标为「戴墨镜点赞的小黄太阳」，抠图去白底并适配各分辨率与 Android 自适应图标\n"
                     + "· 其余功能不变，覆盖安装保留全部账号、订单、卡密、规则与壁纸"},

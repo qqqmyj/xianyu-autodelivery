@@ -105,6 +105,8 @@ type ClientImpl struct {
 	LoginUserURL   string
 	RateCreateURL  string
 	RateListURL    string
+	// RequireFlowerURL 覆盖求小红花端点，仅供本地 HTTP 回归测试注入替身；生产空值使用官方端点。
+	RequireFlowerURL string
 	PolishItemURL  string
 	// DownShelfItemURL 允许测试将商品下架请求指向本地 HTTP 服务；生产空值使用闲鱼 PC 下架端点。
 	DownShelfItemURL string

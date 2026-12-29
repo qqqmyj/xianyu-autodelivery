@@ -82,6 +82,8 @@ export interface AccountDetail {
 	// 账号级计划任务
 	/** 是否启用自动评价。 */
 	auto_rate_enabled?: boolean;
+	/** 是否启用确认收货后自动求小红花。 */
+	auto_flower_enabled?: boolean;
 	/** 自动评价使用的文案。 */
 	rate_content?: string;
 	/** 是否启用每日擦亮。 */
@@ -106,6 +108,8 @@ export interface AccountTaskSettings {
 	account_id: string;
 	/** 是否启用自动评价。 */
 	auto_rate_enabled: boolean;
+	/** 是否启用确认收货后自动求小红花。 */
+	auto_flower_enabled?: boolean;
 	/** 自动评价文案。 */
 	rate_content: string;
 	/** 是否启用每日擦亮。 */
@@ -127,7 +131,7 @@ export interface AccountTaskSettings {
 /** 由当前 feature adapter 归一后的 AccountTaskSummary UI 模型；不直接暴露 HTTP DTO。 */
 export interface AccountTaskSummary {
 	/** 任务类型。 */
-	task_type: 'auto_rate' | 'auto_polish';
+	task_type: 'auto_rate' | 'auto_flower' | 'auto_polish';
 	/** 发现的任务数量。 */
 	found: number;
 	/** 成功处理的任务数量。 */
@@ -272,6 +276,8 @@ export interface AccountSummaryResponse {
   ai_enabled: boolean;
   /** 自动评价计划开关。 */
   auto_rate_enabled: boolean;
+  /** 自动求小红花计划开关。 */
+  auto_flower_enabled?: boolean;
   /** 自动评价文案。 */
   rate_content: string;
   /** 自动擦亮计划开关。 */
@@ -401,6 +407,8 @@ export interface AccountTaskSettingsResponse {
   account_id: string;
   /** 是否启用自动评价。 */
   auto_rate_enabled: boolean;
+  /** 是否启用自动求小红花。 */
+  auto_flower_enabled?: boolean;
   /** 自动评价文案。 */
   rate_content: string;
   /** 是否启用自动擦亮。 */

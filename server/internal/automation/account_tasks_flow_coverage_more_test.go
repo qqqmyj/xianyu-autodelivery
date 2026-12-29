@@ -52,6 +52,11 @@ func (repository *accountTaskFlowRepository) DueAutoRateOrderIDs(context.Context
 	return repository.dueOrderIDs, repository.dueOrderIDsErr
 }
 
+// DueAutoFlowerOrderIDs 返回测试预置的本地买家已确认收货订单，供自动求小红花流程复用。
+func (repository *accountTaskFlowRepository) DueAutoFlowerOrderIDs(context.Context, string, int) ([]string, error) {
+	return repository.dueOrderIDs, repository.dueOrderIDsErr
+}
+
 // UpdateValueExisting 返回测试预置的 Cookie 持久化错误。
 func (repository *accountTaskFlowRepository) UpdateValueExisting(context.Context, string, string) error {
 	return repository.updateErr

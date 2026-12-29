@@ -38,7 +38,8 @@ func (r *AccountTaskRepository) SaveSettings(ctx context.Context, settings autom
 		return validateErr
 	}
 	return r.store.AccountTasks.Upsert(ctx, db.AccountTaskSettings{
-		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled, RateContent: settings.RateContent,
+		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
+		AutoFlowerEnabled: settings.AutoFlowerEnabled, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
 		LastRateScanAt: settings.LastRateScanAt, LastPolishDate: settings.LastPolishDate, LastPolishAt: settings.LastPolishAt,
 	})
@@ -79,7 +80,8 @@ func (r *AccountTaskRepository) validate() error {
 // accountTaskSettingsModel 将数据库账号任务设置转换为应用模型。
 func accountTaskSettingsModel(settings db.AccountTaskSettings) automationapp.AccountTaskSettings {
 	return automationapp.AccountTaskSettings{
-		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled, RateContent: settings.RateContent,
+		CookieID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
+		AutoFlowerEnabled: settings.AutoFlowerEnabled, RateContent: settings.RateContent,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
 		LastRateScanAt: settings.LastRateScanAt, LastPolishDate: settings.LastPolishDate, LastPolishAt: settings.LastPolishAt,
 	}

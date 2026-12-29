@@ -20,6 +20,9 @@ const (
 	PendingRateListAPI  = "https://h5api.m.goofish.com/h5/mtop.taobao.idle.merchant.rate.list/1.0/"
 	PolishItemAPI       = "https://h5api.m.goofish.com/h5/mtop.taobao.idle.item.polish/2.0/"
 	PolishItemBackupAPI = "https://h5api.m.goofish.com/h5/mtop.idle.item.polish/1.0/"
+	// RequireFlowerAPI 是卖家向已确认收货订单的买家索要小红花的端点；
+	// 成功后平台会在买家会话中推送一张求花卡片，同一订单只可成功一次。
+	RequireFlowerAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.idlemessage.red.flower/1.0/"
 )
 
 // PendingRateOrder 用于本次流程后续判断的PendingRate订单
@@ -99,6 +102,43 @@ func (c *ClientImpl) RateBuyer(ctx context.Context, cookiesStr, tradeID, feedbac
 		return nil, err
 	}
 	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+}
+
+// RequireFlower 向买家已确认收货的订单索要小红花；平台会给买家发送一张求花卡片。
+// 调用方必须保证同一订单只成功调用一次，且只在订单交易成功后调用。
+func (c *ClientImpl) RequireFlower(ctx context.Context, cookiesStr, orderID string) (*AccountTaskResult, error) {
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		return nil, fmt.Errorf("订单号不能为空")
+	}
+	decoded, updated, err := c.accountTaskRequest(ctx, cookiesStr, firstNonEmptyURL(c.RequireFlowerURL, RequireFlowerAPI),
+		"mtop.taobao.idlemessage.red.flower", "1.0", map[string]any{"orderId": orderID}, "https://www.goofish.com/")
+	if err != nil {
+		return nil, err
+	}
+	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+}
+
+// IsRequireFlowerPermanentErr 判断求花接口是否明确返回不可重试的业务拒绝
+// （订单尚未确认收货、订单已求过小红花、超出可求花范围等），此类失败不应继续自动重试。
+func IsRequireFlowerPermanentErr(err error) bool {
+	if err == nil || IsSessionExpiredErr(err) || IsRiskVerificationErr(err) || IsMTopTokenExpiredErr(err) {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	var responseErr *MTopResponseError
+	if errors.As(err, &responseErr) {
+		text += " " + strings.ToLower(strings.Join(responseErr.Ret, " "))
+	}
+	if !strings.Contains(text, "fail_biz_bad_request") && !strings.Contains(text, "fail_biz_order_status") {
+		return false
+	}
+	for _, reason := range []string{"已送出小红花", "已收下", "已求过", "已赠送", "已经送", "重复", "不能重复", "不能求小红花", "订单状态"} {
+		if strings.Contains(text, reason) {
+			return true
+		}
+	}
+	return false
 }
 
 // rateBizRejected 判断评价接口错误是否同时包含平台业务错误码 FAIL_BIZ_BAD_REQUEST 与任一给定原因文案。

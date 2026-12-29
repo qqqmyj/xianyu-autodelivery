@@ -2763,6 +2763,7 @@ export interface components {
         AccountTaskSettingsResponse: {
             account_id: string;
             auto_rate_enabled: boolean;
+            auto_flower_enabled?: boolean;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -2773,6 +2774,7 @@ export interface components {
         AccountTaskSettingsUpdateRequest: {
             account_id?: string;
             auto_rate_enabled: boolean;
+            auto_flower_enabled?: boolean;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -2782,7 +2784,7 @@ export interface components {
         };
         AccountTaskRunRequest: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "auto_polish";
         };
         AccountTaskRunResponse: {
             id: number;
@@ -2804,7 +2806,7 @@ export interface components {
         };
         AccountTaskSummaryResponse: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "auto_polish";
             found: number;
             success: number;
             failed: number;
@@ -3561,6 +3563,7 @@ export interface components {
             last_login_at: number;
             profile_error: string;
             auto_rate_enabled: boolean;
+            auto_flower_enabled?: boolean;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
