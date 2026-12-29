@@ -15,6 +15,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.48", "versionCode 54 · 2026-12-29",
+                    "· 修复深色主题下商品卡片左上角价格签看不清：价格签改为恒白文字 + 更深的半透明底色，浅色/深色主题都清晰\n"
+                    + "· 价格签字号略微放大并加粗，同步修复发布商品图顶部条在深色主题下变黑字的问题"},
             {"v1.1.47", "versionCode 53 · 2026-12-29",
                     "· 修正求小红花时机：闲鱼官方求花卡片在卖家确认发货后即可推送，不必等买家确认收货\n"
                     + "· 打开「自动求小红花」后，发货成功立即推送官方求赠卡片；同一订单只求一次，确认收货后不会重复\n"

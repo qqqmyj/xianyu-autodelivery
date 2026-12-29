@@ -63,8 +63,10 @@ export default {
         pink: palette('accent'),
       },
       // text-white 表示“实心色块上的白字”，不随 --color-white（深色下为表面灰）变化。
+      // pure-white 用于固定深色半透明底上的恒白文字，深色主题下也不会反转成黑字。
       textColor: {
         white: color('on-accent'),
+        'pure-white': color('pure-white'),
       },
       // 圆角统一收紧到 5–10px 区间，UI 更紧凑、信息密度更高。
       borderRadius: {

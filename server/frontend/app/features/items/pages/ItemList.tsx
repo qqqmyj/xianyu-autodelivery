@@ -595,7 +595,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                               <Box className="w-8 h-8" />
                           </div>
                       )}
-                      <div className="absolute top-1.5 left-1.5 bg-black/50 backdrop-blur-md text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+                      <div className="absolute top-1.5 left-1.5 bg-black/75 backdrop-blur-md text-pure-white text-xs font-extrabold px-2 py-0.5 rounded-md shadow-sm [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
                           {formatItemPrice(item.item_price)}
                       </div>
                   </div>
