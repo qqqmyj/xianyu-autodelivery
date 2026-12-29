@@ -10,7 +10,7 @@ export interface WallpaperConfig {
   blur: number;
   /** dim 是壁纸暗化遮罩强度（0~70），用于保证文字可读。 */
   dim: number;
-  /** cardAlpha 是卡片与页面表面的不透明度（25~100），越小越能透出壁纸。 */
+  /** cardAlpha 是卡片与页面表面的不透明度（15~100），越小越能透出壁纸。 */
   cardAlpha: number;
   /** fit 是壁纸填充方式：cover 覆盖 / contain 适应 / tile 平铺。 */
   fit: 'cover' | 'contain' | 'tile';

@@ -40,7 +40,7 @@ public final class WallpaperPrefs {
         public int opacity = 85;      // 壁纸浓度 0~100
         public int blur = 4;          // 模糊半径 0~20 px
         public int dim = 12;          // 暗化遮罩 0~70 %
-        public int cardAlpha = 68;    // 卡片不透明度 25~100 %
+        public int cardAlpha = 68;    // 卡片不透明度 15~100 %
         public String fit = "cover";  // cover / contain / tile
         public String scope = "both"; // both / light / dark
         public int version = 1;       // 换图递增，避免 WebView 缓存旧图
@@ -71,7 +71,7 @@ public final class WallpaperPrefs {
                 if (o.has("opacity")) c.opacity = clamp(o.optInt("opacity", c.opacity), 0, 100);
                 if (o.has("blur")) c.blur = clamp(o.optInt("blur", c.blur), 0, 20);
                 if (o.has("dim")) c.dim = clamp(o.optInt("dim", c.dim), 0, 70);
-                if (o.has("cardAlpha")) c.cardAlpha = clamp(o.optInt("cardAlpha", c.cardAlpha), 25, 100);
+                if (o.has("cardAlpha")) c.cardAlpha = clamp(o.optInt("cardAlpha", c.cardAlpha), 15, 100);
                 // 旧版默认参数（壁纸 70% + 暗化 20% + 卡片 88%）几乎不透出背景，升级时一次性放宽到通透默认值；
                 // 用户手动调过任意一项则保持原设置不变。
                 if (o.optInt("opacity", -1) == 70 && o.optInt("dim", -1) == 20 && o.optInt("cardAlpha", -1) == 88) {
@@ -96,6 +96,17 @@ public final class WallpaperPrefs {
 
     private static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** 给逗号分隔的选择器列表逐项追加相同前缀，避免重复书写长选择器。 */
+    private static String withPrefix(String prefix, String selectors) {
+        String[] parts = selectors.split(",");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(prefix).append(parts[i].trim());
+        }
+        return sb.toString();
     }
 
     private static File dir(Context ctx) {
@@ -253,7 +264,7 @@ public final class WallpaperPrefs {
             repeat = "no-repeat";
         }
         double card = c.cardAlpha / 100.0;
-        double soft = Math.max(0.2, card - 0.06);
+        double soft = Math.max(0.12, card - 0.06);
         String cardS = String.format(java.util.Locale.ROOT, "%.3f", card);
         String softS = String.format(java.util.Locale.ROOT, "%.3f", soft);
         String dimS = String.format(java.util.Locale.ROOT, "%.3f", c.dim / 100.0);
@@ -281,27 +292,38 @@ public final class WallpaperPrefs {
                 + "html[data-wallpaper=\"on\"] .bg-gray-200,"
                 + "html[data-wallpaper=\"on\"] .bg-neutral-50,"
                 + "html[data-wallpaper=\"on\"] .bg-neutral-100,"
-                + "html[data-wallpaper=\"on\"] .ios-card";
+                + "html[data-wallpaper=\"on\"] .ios-card,"
+                + "html[data-wallpaper=\"on\"] .ios-input,"
+                + "html[data-wallpaper=\"on\"] .ios-btn-secondary";
         sb.append(surfaceSelector).append("{--tw-bg-opacity:").append(cardS).append("!important;}")
           .append("html[data-wallpaper=\"on\"] .bg-surface-subtle,"
                 + "html[data-wallpaper=\"on\"] .bg-gray-50,"
                 + "html[data-wallpaper=\"on\"] .bg-gray-100,"
                 + "html[data-wallpaper=\"on\"] .bg-neutral-50{--tw-bg-opacity:").append(softS).append("!important;}");
 
+        // .ios-card / .ios-input / .ios-btn-secondary 等自定义表面原本用实心 rgb(...) 背景，
+        // 不读 Tailwind 的 --tw-bg-opacity；这里再直接覆盖 background-color，确保白色卡片随滑块变通透。
+        String customSurface = ".ios-card,.ios-input,.ios-btn-secondary";
+        sb.append(withPrefix("html[data-wallpaper=\"on\"] ", customSurface))
+          .append("{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
+          .append("html[data-wallpaper=\"on\"] .ios-btn-secondary:hover{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}")
+          .append("html[data-wallpaper=\"on\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
+          .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}");
+
         if ("light".equals(c.scope)) {
-            sb.append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] body::before,html[data-wallpaper=\"on\"][data-theme=\"dark\"] body::after{display:none;}")
-              .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] body{background-color:rgb(var(--color-canvas))!important;}")
-              .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] .bg-white,"
-                    + "html[data-wallpaper=\"on\"][data-theme=\"dark\"] .bg-surface,"
-                    + "html[data-wallpaper=\"on\"][data-theme=\"dark\"] .bg-surface-subtle,"
-                    + "html[data-wallpaper=\"on\"][data-theme=\"dark\"] .bg-canvas{--tw-bg-opacity:1!important;}");
+            String off = "html[data-wallpaper=\"on\"][data-theme=\"dark\"] ";
+            sb.append(off).append("body::before,").append(off).append("body::after{display:none;}")
+              .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
+              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
+              .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
+              .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle))!important;}");
         } else if ("dark".equals(c.scope)) {
-            sb.append("html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) body::before,html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) body::after{display:none;}")
-              .append("html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) body{background-color:rgb(var(--color-canvas))!important;}")
-              .append("html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) .bg-white,"
-                    + "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) .bg-surface,"
-                    + "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) .bg-surface-subtle,"
-                    + "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) .bg-canvas{--tw-bg-opacity:1!important;}");
+            String off = "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) ";
+            sb.append(off).append("body::before,").append(off).append("body::after{display:none;}")
+              .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
+              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
+              .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
+              .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface))!important;}");
         }
         return sb.toString();
     }

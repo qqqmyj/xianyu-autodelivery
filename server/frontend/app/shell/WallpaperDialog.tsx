@@ -218,9 +218,9 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
           />
           <WallpaperSlider
             disabled={!usable}
-            hint="数值越大，卡片/抽屉透出的壁纸越多；文字看不清时调小"
+            hint="数值越大，白色账号卡片、统计块和输入框透出的壁纸越多；文字看不清时调小"
             label="卡片透明度"
-            max={75}
+            max={85}
             min={0}
             onChange={/* cardTransparencyChange 实时调整卡片透明度（与原生 cardAlpha 反向映射）。 */ value => update({ cardAlpha: 100 - value })}
             unit="%"

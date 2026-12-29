@@ -354,7 +354,7 @@ body {
 
 /* 方案 1（coss ui × Attio 2026）精致卡片表面 */
 .ios-card {
-  background: rgb(var(--color-surface));
+  background: rgb(var(--color-surface) / var(--tw-bg-opacity, 1));
   border-radius: 12px;
   border: 1px solid rgb(var(--color-line));
   box-shadow: 0 1px 2px rgb(var(--color-black) / 0.03), 0 4px 12px -4px rgb(var(--color-black) / 0.03);
@@ -391,7 +391,7 @@ body {
 
 /* 闲鱼风格输入框 */
 .ios-input {
-  background: rgb(var(--color-surface-subtle));
+  background: rgb(var(--color-surface-subtle) / var(--tw-bg-opacity, 1));
   border: 1px solid var(--color-transparent);
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   color: rgb(var(--color-ink));
@@ -399,7 +399,7 @@ body {
 }
 
 .ios-input:focus {
-  background: rgb(var(--color-surface));
+  background: rgb(var(--color-surface) / var(--tw-bg-opacity, 1));
   border-color: rgb(var(--color-brand));
   box-shadow: 0 0 0 4px rgb(var(--color-brand) / 0.3);
   outline: none;
@@ -457,7 +457,7 @@ body {
 
 /* 次要按钮 */
 .ios-btn-secondary {
-  background: rgb(var(--color-surface));
+  background: rgb(var(--color-surface) / var(--tw-bg-opacity, 1));
   color: rgb(var(--color-ink));
   font-weight: 600;
   border: 1px solid rgb(var(--color-line));
@@ -467,7 +467,7 @@ body {
 }
 
 .ios-btn-secondary:hover:not(:disabled) {
-  background: rgb(var(--color-surface-subtle));
+  background: rgb(var(--color-surface-subtle) / var(--tw-bg-opacity, 1));
   border-color: rgb(var(--color-neutral-300));
 }
 
@@ -819,7 +819,7 @@ html {
   outline: none !important;
   border-color: rgb(var(--color-brand)) !important;
   box-shadow: 0 0 0 3px rgb(var(--color-brand) / 0.24) !important;
-  background-color: rgb(var(--color-surface)) !important;
+  background-color: rgb(var(--color-surface) / var(--tw-bg-opacity, 1)) !important;
 }
 
 /* 搜索框左侧放大镜随输入聚焦一起高亮，让整条搜索栏的点击反馈更明显。 */
@@ -833,7 +833,7 @@ html {
 :root[data-theme="dark"] :where(input, textarea, select):focus:not([disabled]):not([type="checkbox"]):not([type="radio"]) {
   border-color: rgb(var(--color-brand)) !important;
   box-shadow: 0 0 0 3px rgb(var(--color-brand) / 0.38), 0 0 12px rgb(var(--color-brand) / 0.18) !important;
-  background-color: rgb(var(--color-surface-subtle)) !important;
+  background-color: rgb(var(--color-surface-subtle) / var(--tw-bg-opacity, 1)) !important;
 }
 
 /* 全局轻提示：按下与刷新完成都给出可见反馈，浅色与深色下均为高对比实色底。 */
