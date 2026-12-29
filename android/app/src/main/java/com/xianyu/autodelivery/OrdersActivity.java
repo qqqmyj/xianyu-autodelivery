@@ -5,14 +5,21 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,6 +28,9 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -41,6 +51,8 @@ public class OrdersActivity extends Activity {
     private final Object jobLock = new Object();
     private volatile String pendingJobId = null;
     private volatile boolean syncActive = false;
+    // 订单商品缩略图缓存，避免同步刷新列表时反复下载同一张图。
+    private static final LruCache<String, Bitmap> IMAGE_CACHE = new LruCache<>(8 * 1024 * 1024);
 
     private int dp(int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
@@ -399,31 +411,54 @@ public class OrdersActivity extends Activity {
 
     private View card(JSONObject o, String status, String created) {
         LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackgroundColor(ThemeUtil.card(this));
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(ThemeUtil.card(this));
+        bg.setCornerRadius(dp(10));
+        bg.setStroke(1, Color.parseColor(ThemeUtil.isDark(this) ? "#334155" : "#E2E8F0"));
+        c.setBackground(bg);
         c.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(8);
 
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+
         String orderId = o.optString("order_id", "");
         String amount = o.optString("amount", "");
         TextView line1 = new TextView(this);
-        line1.setText("订单 " + tail(orderId) + (amount.isEmpty() ? "" : "   ¥" + amount));
+        line1.setText("订单 " + tail(orderId));
         line1.setTextColor(ThemeUtil.text(this));
         line1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         line1.setTypeface(null, Typeface.BOLD);
-        c.addView(line1);
+        line1.setSingleLine(true);
+        info.addView(line1);
 
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.HORIZONTAL);
+        mid.setGravity(Gravity.CENTER_VERTICAL);
+        mid.setPadding(0, dp(3), 0, 0);
+        TextView itemView = new TextView(this);
         String item = o.optString("item_title", "");
-        if (!item.isEmpty()) {
-            TextView t = new TextView(this);
-            t.setText(item);
-            t.setTextColor(ThemeUtil.muted(this));
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            t.setPadding(0, dp(3), 0, 0);
-            c.addView(t);
+        itemView.setText(item.isEmpty() ? "标价就是售价" : item);
+        itemView.setTextColor(ThemeUtil.muted(this));
+        itemView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        itemView.setSingleLine(true);
+        itemView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(itemView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (!amount.isEmpty()) {
+            TextView price = new TextView(this);
+            price.setText("¥" + amount);
+            price.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#38BDF8" : "#0284C7"));
+            price.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            price.setTypeface(null, Typeface.BOLD);
+            price.setPadding(dp(8), 0, 0, 0);
+            mid.addView(price);
         }
+        info.addView(mid, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView line2 = new TextView(this);
         String shipped = o.optBoolean("system_shipped", false) ? " · 自动发货" : "";
@@ -432,10 +467,93 @@ public class OrdersActivity extends Activity {
         line2.setTextColor(isBad(status) ? Color.parseColor("#F87171") : ThemeUtil.muted(this));
         line2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         line2.setPadding(0, dp(4), 0, 0);
-        c.addView(line2);
+        info.addView(line2);
+        c.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        final ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumb.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#334155" : "#E2E8F0"));
+        if (Build.VERSION.SDK_INT >= 21) {
+            thumb.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(6));
+                }
+            });
+            thumb.setClipToOutline(true);
+        }
+        int thumbSize = dp(56);
+        LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(thumbSize, thumbSize);
+        imgLp.leftMargin = dp(10);
+        c.addView(thumb, imgLp);
+        loadItemImage(o.optString("item_image", ""), thumb);
 
         c.setOnClickListener(v -> showActions(o));
         return c;
+    }
+
+    /** 把订单里的商品图地址规范成可直接访问的 https 链接。 */
+    private static String normalizeImageUrl(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.startsWith("//")) s = "https:" + s;
+        else if (s.startsWith("http://")) s = "https://" + s.substring(7);
+        return s.startsWith("https://") ? s : "";
+    }
+
+    /** 异步加载并缓存订单缩略图；失败时保持占位，不影响订单信息展示。 */
+    private void loadItemImage(String rawUrl, final ImageView target) {
+        final String url = normalizeImageUrl(rawUrl);
+        if (url.isEmpty()) {
+            target.setVisibility(View.GONE);
+            return;
+        }
+        Bitmap cached = IMAGE_CACHE.get(url);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            return;
+        }
+        target.setTag(url);
+        new Thread(() -> {
+            Bitmap bmp = downloadThumb(url, dp(56) * 2);
+            if (bmp != null) IMAGE_CACHE.put(url, bmp);
+            main.post(() -> {
+                if (!url.equals(target.getTag())) return;
+                if (bmp != null) target.setImageBitmap(bmp);
+                else target.setVisibility(View.GONE);
+            });
+        }, "orders-thumb").start();
+    }
+
+    /** 按目标像素读取网络商品图，先用边界探测计算采样率，避免大图占内存。 */
+    private static Bitmap downloadThumb(String url, int targetPx) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream in = conn.getInputStream()) {
+                BitmapFactory.decodeStream(in, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            int minSide = Math.min(bounds.outWidth, bounds.outHeight);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = Math.max(1, minSide / Math.max(48, targetPx));
+            conn.disconnect();
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            try (InputStream in = conn.getInputStream()) {
+                return BitmapFactory.decodeStream(in, null, opts);
+            }
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static String tail(String s) {
