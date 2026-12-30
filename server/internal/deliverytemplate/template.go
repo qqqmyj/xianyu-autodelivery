@@ -6,19 +6,20 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // cardVariablePattern 匹配模板中按名称绑定卡密库存的变量。
 var cardVariablePattern = regexp.MustCompile(`\{\{(?:delivery\.)?cards\.([A-Za-z0-9_-]+)\}\}`)
 
 // builtinVariablePattern 匹配由订单和买家事实直接提供的模板变量。
-var builtinVariablePattern = regexp.MustCompile(`\{\{(?:delivery\.)?(buyer_nickname|order_id|buyer_id|card_name)\}\}`)
+var builtinVariablePattern = regexp.MustCompile(`\{\{(?:delivery\.)?(buyer_nickname|order_id|buyer_id|card_name|date|item_title|order_amount)\}\}`)
 
 // customVariablePattern 匹配发货规则传入的字符串键值变量。
 var customVariablePattern = regexp.MustCompile(`\{\{(?:delivery\.)?custom\.([A-Za-z0-9_-]+)\}\}`)
 
 // fullVariablePattern 只匹配完整且受支持的模板变量令牌。
-var fullVariablePattern = regexp.MustCompile(`^\{\{(?:delivery\.)?(?:cards\.[A-Za-z0-9_-]+|custom\.[A-Za-z0-9_-]+|buyer_nickname|order_id|buyer_id|card_name)\}\}$`)
+var fullVariablePattern = regexp.MustCompile(`^\{\{(?:delivery\.)?(?:cards\.[A-Za-z0-9_-]+|custom\.[A-Za-z0-9_-]+|buyer_nickname|order_id|buyer_id|card_name|date|item_title|order_amount)\}\}$`)
 
 // imageTokenPattern 匹配整条消息就是一张图片库图片的令牌，例如 {{library_image:12}}。
 var imageTokenPattern = regexp.MustCompile(`^\{\{library_image:([1-9][0-9]{0,17})\}\}$`)
@@ -152,16 +153,29 @@ type VariableValues struct {
 	CardValues map[string]string
 	// CustomValues 是发货规则传入的自定义字符串键值表。
 	CustomValues map[string]string
+	// Date 是发货日期（YYYY-MM-DD），为空时按当天填充。
+	Date string
+	// ItemTitle 是订单关联商品标题。
+	ItemTitle string
+	// OrderAmount 是订单金额文本。
+	OrderAmount string
 }
 
 // Replace 将模板支持的变量替换为当前订单和规则上下文中的值。
 func Replace(message string, values VariableValues) string {
+	date := strings.TrimSpace(values.Date)
+	if date == "" {
+		date = time.Now().Format("2006-01-02")
+	}
 	// fixedValues 保存固定变量令牌和当前任务字段的对应关系。
 	fixedValues := map[string]string{
 		"buyer_nickname": values.BuyerNickname,
 		"order_id":       values.OrderID,
 		"buyer_id":       values.BuyerID,
 		"card_name":      values.CardName,
+		"date":           date,
+		"item_title":     values.ItemTitle,
+		"order_amount":   values.OrderAmount,
 	}
 	// out 保存逐类替换后的消息正文。
 	out := builtinVariablePattern.ReplaceAllStringFunc(message, func(token string) string {

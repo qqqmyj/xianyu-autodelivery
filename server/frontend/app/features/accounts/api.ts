@@ -405,6 +405,10 @@ export const updateAccountAISettings = async (cookieId: string, settings: Partia
     ...(settings.shop_knowledge === undefined ? {} : { shop_knowledge: settings.shop_knowledge }),
     ...(settings.ai_temperature === undefined ? {} : { ai_temperature: settings.ai_temperature }),
     ...(settings.ai_omni_enabled === undefined ? {} : { ai_omni_enabled: settings.ai_omni_enabled }),
+    ...(settings.ai_tools_enabled === undefined ? {} : { ai_tools_enabled: settings.ai_tools_enabled }),
+    ...(settings.ai_daily_budget === undefined ? {} : { ai_daily_budget: settings.ai_daily_budget }),
+    ...(settings.ai_stream_enabled === undefined ? {} : { ai_stream_enabled: settings.ai_stream_enabled }),
+    ...(settings.ai_protocol === undefined ? {} : { ai_protocol: settings.ai_protocol }),
     ...(settings.chat_context_limit === undefined ? {} : { chat_context_limit: settings.chat_context_limit }),
   };
   return runContractRequest(/* signal 控制账号 AI 设置更新的取消和超时。 */ signal => contractClient.PUT('/api/v1/settings/ai-reply/{cookie_id}', { params: { path: { cookie_id: cookieId } }, body: payload, signal }), options);
@@ -465,3 +469,115 @@ export const getAccountBindings = async (cookieId: string, options?: RequestCont
   const result = objectFrom<Partial<AccountBindingsResponse>>(response, ['data', 'result']) || {};
   return Array.isArray(result.channel_ids) ? result.channel_ids : [];
 }
+
+// 以下为 AI 增强与运营增强接口；与同源后端共享登录 Cookie。
+const opsRequest = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await fetch(path, {
+    credentials: 'same-origin',
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+  });
+  if (!response.ok) throw new Error(`请求失败 (${response.status})`);
+  return response.json() as Promise<T>;
+};
+
+export interface AccountModelOverride {
+  model: string;
+  base_url: string;
+  protocol: string;
+  api_key_configured: boolean;
+}
+
+export interface AIUsageRow {
+  day: string;
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  failures: number;
+  total_latency_ms: number;
+}
+
+export interface AIKnowledgeRow {
+  id: number;
+  cookie_id: string;
+  item_id: string;
+  title: string;
+  content: string;
+}
+
+export interface DeliveryExceptionRow {
+  id: number;
+  cookie_id: string;
+  order_id: string;
+  item_id: string;
+  status: string;
+  event_type: string;
+  summary: string;
+  reason: string;
+  created_at: number;
+}
+
+// previewAIReplyStream 逐段回调模型输出，返回完整试问回复。
+export const previewAIReplyStream = async (cookieId: string, question: string, onDelta?: (delta: string) => void): Promise<string> => {
+  const response = await fetch('/api/v1/ai-reply-preview-stream', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cookie_id: cookieId, question }),
+  });
+  if (!response.ok || !response.body) throw new Error(`试问失败 (${response.status})`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let answer = '';
+  let errorMessage = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        const chunk = JSON.parse(line) as { delta?: string; reply?: string; error?: string };
+        if (chunk.delta) { answer += chunk.delta; onDelta?.(chunk.delta); }
+        if (chunk.reply) answer = chunk.reply;
+        if (chunk.error) errorMessage = chunk.error;
+      } catch { /* 忽略不完整行 */ }
+    }
+  }
+  if (errorMessage) throw new Error(errorMessage);
+  return answer;
+};
+
+export const getAccountModel = (cookieId: string) =>
+  opsRequest<AccountModelOverride>(`/api/v1/ai-account-model?cookie_id=${encodeURIComponent(cookieId)}`);
+
+export const saveAccountModel = (body: {
+  cookie_id: string; model?: string; base_url?: string; protocol?: string;
+  api_key?: string; clear_key?: boolean; clear_override?: boolean;
+}) => opsRequest<{ success: boolean }>('/api/v1/ai-account-model', { method: 'PUT', body: JSON.stringify(body) });
+
+export const getAIUsage = (cookieId: string, days = 14) =>
+  opsRequest<{ rows: AIUsageRow[] }>(`/api/v1/ai-usage?cookie_id=${encodeURIComponent(cookieId)}&days=${days}`);
+
+export const listAIKnowledge = (cookieId: string, itemId = '') =>
+  opsRequest<{ rows: AIKnowledgeRow[] }>(`/api/v1/ai-item-knowledge?cookie_id=${encodeURIComponent(cookieId)}&item_id=${encodeURIComponent(itemId)}`);
+
+export const saveAIKnowledge = (body: { id?: number; cookie_id: string; item_id?: string; title: string; content: string }) =>
+  opsRequest<{ success: boolean }>('/api/v1/ai-item-knowledge', { method: 'POST', body: JSON.stringify(body) });
+
+export const deleteAIKnowledge = (id: number, cookieId: string) =>
+  opsRequest<{ success: boolean }>(`/api/v1/ai-item-knowledge/${id}?cookie_id=${encodeURIComponent(cookieId)}`, { method: 'DELETE' });
+
+export const listDeliveryExceptions = () =>
+  opsRequest<{ rows: DeliveryExceptionRow[] }>('/api/v1/delivery-exceptions');
+
+export const checkStockAlerts = (threshold = 5) =>
+  opsRequest<{ sent: number }>(`/api/v1/stock-alerts/check?threshold=${threshold}`, { method: 'POST' });
+
+export const checkOpsReminders = () =>
+  opsRequest<{ sent: number }>('/api/v1/ops-reminders/check', { method: 'POST' });
+
+export const ordersExportCSVUrl = (cookieId = '') =>
+  `/api/v1/orders/export.csv${cookieId ? `?cookie_id=${encodeURIComponent(cookieId)}` : ''}`;

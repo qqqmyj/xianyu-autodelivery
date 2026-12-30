@@ -67,6 +67,14 @@ type AIReplySettings struct {
 	ChatContextLimit int
 	// AIOmniEnabled 表示启用全能 AI：所有买家消息优先直连用户大模型。
 	AIOmniEnabled bool
+	// AIToolsEnabled 表示允许 AI 通过只读工具查询订单、库存和商品价格事实。
+	AIToolsEnabled bool
+	// AIDailyBudget 是账号单日 AI 调用次数上限，0 表示不限。
+	AIDailyBudget int
+	// AIStreamEnabled 表示启用流式输出。
+	AIStreamEnabled bool
+	// AIProtocol 是账号级模型协议覆盖。
+	AIProtocol string
 }
 
 // AuditRecord 是敏感设置访问审计的非敏感应用模型。

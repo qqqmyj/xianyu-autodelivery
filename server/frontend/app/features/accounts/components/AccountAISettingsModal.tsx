@@ -1,9 +1,10 @@
 import { Bot, Loader2, Save, Send, Settings, Sparkles, X } from 'lucide-react';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { previewAIReply } from '../api';
+import { previewAIReply, previewAIReplyStream } from '../api';
 import type { AccountDetail, AIReplySettings } from '../api';
 import { CUSTOM_PERSONA_TEMPLATE, PERSONA_OPTIONS, PREVIEW_QUESTIONS, SHOP_KNOWLEDGE_TEMPLATE } from '../personas';
+import { AIEnhancementPanel } from './AIEnhancementPanel';
 
 // AccountAISettingsModalProps 描述账号 AI 设置弹窗需要的状态和回调。
 export interface AccountAISettingsModalProps {
@@ -93,8 +94,10 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
     setPreviewError('');
     setPreviewLoading(true);
     try {
-      // reply 是服务端按当前角色卡与店铺知识生成的回复。
-      const reply = await previewAIReply(account.id, text);
+      // 启用流式输出时逐字回显试问结果，否则保持一次性返回。
+      const reply = settings.ai_stream_enabled
+        ? await previewAIReplyStream(account.id, text, delta => setPreviewAnswer(prev => prev + delta))
+        : await previewAIReply(account.id, text);
       setPreviewAnswer(reply);
     } catch (/* error 保存试问失败原因。 */ error) {
       setPreviewError(error instanceof Error ? error.message : '试问失败，请稍后再试');
@@ -151,7 +154,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <div className="ios-card px-3.5 py-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-ink">AI 角色卡</span>
-              <span className="text-[11px] text-muted">选一个人设，回复语气立即生效</span>
+              <span className="text-[11px] text-muted">全能 AI 下同样生效，只影响语气</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {PERSONA_OPTIONS.map(option => {
@@ -270,6 +273,8 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
               </div>
             )}
           </div>
+
+          <AIEnhancementPanel accountId={account.id} settings={settings} onChange={onChange} />
 
           <div className="ios-card bg-surface-subtle px-3.5 py-2.5 text-xs leading-5 text-muted">
             <span className="font-bold text-ink">AI 工作方式：</span>{omniEnabled ? '全能 AI：买家任意问题与聊天上下文优先直连你的大模型，不限商品与店铺；准确优先、不编造，关键词与默认回复不拦截；仅开启自动改价时校验结构化报价。' : '买家消息和聊天上下文直连你的大模型自由回答 · 角色卡/店铺知识仅作参考 · 不套用固定话术 · 砍价受你设定的折扣上限保护'}

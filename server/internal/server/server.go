@@ -45,6 +45,14 @@ type Dependencies struct {
 	Applications *ApplicationPorts
 	// AIPreview 是可选的设置页 AI 试问 Port；未注入时试问接口返回不可用提示。
 	AIPreview AIPreviewPort
+	// AIOps 是可选的 AI 增强与运营增强 Port；未注入时相关接口返回不可用提示。
+	AIOps AIOpsPort
+}
+
+// AIPreviewStreamPort 是 AIPreviewPort 的可选流式扩展；未实现时试问接口回退到一次性输出。
+type AIPreviewStreamPort interface {
+	// PreviewStream 逐段回调模型输出并返回完整回复。
+	PreviewStream(ctx context.Context, cookieID, question string, onDelta func(string)) (string, error)
 }
 
 // AIPreviewPort 定义设置页 AI 试问所需的最小能力。
@@ -70,6 +78,8 @@ type Server struct {
 	applications *ApplicationPorts
 	// aiPreview 是设置页试问 Port 快照。
 	aiPreview AIPreviewPort
+	// aiOps 是 AI 增强与运营增强 Port 快照。
+	aiOps AIOpsPort
 	// databaseHealth 提供健康检查所需的数据库探测能力，避免 handler 直接触碰 SQL 连接。
 	databaseHealth DatabaseHealthPort
 	// proxyPool 提供 IP 代理池与账号绑定管理能力。
@@ -124,6 +134,7 @@ func New(dependencies Dependencies) (*Server, error) {
 		Addr:           dependencies.Addr,
 		applications:   &copiedApplications,
 		aiPreview:      dependencies.AIPreview,
+		aiOps:          dependencies.AIOps,
 		databaseHealth: dependencies.DatabaseHealth,
 		proxyPool:      dependencies.ProxyPool,
 		loginLimiter:   newLoginFailureLimiter(),
@@ -203,6 +214,8 @@ func (s *Server) Router() chi.Router {
 		s.mountSettingsReal(r)
 		// AI 设置
 		s.mountAIReplyReal(r)
+		// AI 增强与运营增强
+		s.mountAIOpsReal(r)
 		// 用户
 		s.mountUserReal(r)
 

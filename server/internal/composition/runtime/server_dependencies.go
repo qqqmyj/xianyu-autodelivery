@@ -198,6 +198,8 @@ type HTTPDependencies struct {
 	ProxyPool server.ProxyPoolPort
 	// AIPreview 是设置页 AI 试问服务。
 	AIPreview server.AIPreviewPort
+	// AIOps 是 AI 增强与运营增强服务。
+	AIOps server.AIOpsPort
 }
 
 // ServerDependencies 将组合层服务投影为 HTTP Server 需要的不可变最小 Port 快照。
@@ -211,7 +213,7 @@ func ServerDependencies(services *composition.Services, base HTTPDependencies, s
 		return server.Dependencies{}, fmt.Errorf("组合层 transport Port 未初始化")
 	}
 	return server.Dependencies{
-		Auth: base.Auth, WebDir: base.WebDir, Addr: base.Addr, Logger: base.Logger, DatabaseHealth: base.DatabaseHealth, ProxyPool: base.ProxyPool, AIPreview: base.AIPreview,
+		Auth: base.Auth, WebDir: base.WebDir, Addr: base.Addr, Logger: base.Logger, DatabaseHealth: base.DatabaseHealth, ProxyPool: base.ProxyPool, AIPreview: base.AIPreview, AIOps: base.AIOps,
 		Applications: server.NewApplicationPorts(server.ApplicationPortsInput{
 			Orders: ordersTransport{services: ports.Orders}, OrderRefreshJobs: orderRefreshJobsTransport{service: ports.OrderRefreshJobs, lifecycleContext: services.LifecycleContext},
 			ItemSinglePublish: ports.ItemSinglePublish, ItemBatchPreview: ports.ItemBatchPreview,

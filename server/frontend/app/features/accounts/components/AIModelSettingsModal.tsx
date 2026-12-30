@@ -1,7 +1,8 @@
-import { Bot, Check, KeyRound, Loader2, Save, Sparkles, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, KeyRound, Loader2, Save, Sparkles, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { contractClient, runContractRequest } from '../../../../shared/api-contract/client';
+import { normalizeSystemSettingsUpdate } from '../../../../shared/api-contract/settings';
 import { getAllAISettings, getAccountDetails, updateAccountAISettings } from '../api';
 import type { AIReplySettings } from '../models';
 
@@ -47,6 +48,13 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
   const [clearKey, setClearKey] = useState(false);
   const [visionEnabled, setVisionEnabled] = useState(false);
   const [enableFullService, setEnableFullService] = useState(true);
+  const [fallbackExpanded, setFallbackExpanded] = useState(false);
+  const [fallbackProtocol, setFallbackProtocol] = useState<'openai' | 'anthropic'>('openai');
+  const [fallbackBaseURL, setFallbackBaseURL] = useState('');
+  const [fallbackModel, setFallbackModel] = useState('');
+  const [fallbackKey, setFallbackKey] = useState('');
+  const [fallbackKeyConfigured, setFallbackKeyConfigured] = useState(false);
+  const [fallbackClearKey, setFallbackClearKey] = useState(false);
   const [activePreset, setActivePreset] = useState('dashscope');
   const [models, setModels] = useState<string[]>([]);
   const [testing, setTesting] = useState(false);
@@ -71,6 +79,10 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
         if (savedModel) setModel(savedModel);
         if (savedProtocol === 'anthropic') setProtocol('anthropic');
         setKeyConfigured(str('ai_api_key_configured') === 'true');
+        setFallbackBaseURL(str('ai_fallback_base_url'));
+        setFallbackModel(str('ai_fallback_model'));
+        setFallbackProtocol(str('ai_fallback_protocol').toLowerCase() === 'anthropic' ? 'anthropic' : 'openai');
+        setFallbackKeyConfigured(str('ai_fallback_api_key_configured') === 'true');
         setVisionEnabled(['true', '1', 'on', 'yes'].includes(str('ai_vision_enabled').toLowerCase()));
         const matched = aiProviderPresets.find(item => item.baseURL === savedURL);
         if (matched) {
@@ -151,12 +163,15 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
     setFeedback(null);
     try {
       await runContractRequest(signal => contractClient.PUT('/api/v1/settings/system', {
-        body: {
+        body: normalizeSystemSettingsUpdate({
           values: {
             ai_api_url: baseURL.trim(),
             ai_model: model.trim(),
             ai_api_protocol: protocol,
             ai_vision_enabled: visionEnabled ? 'true' : 'false',
+            ai_fallback_base_url: fallbackBaseURL.trim(),
+            ai_fallback_model: fallbackModel.trim(),
+            ai_fallback_protocol: fallbackProtocol,
           },
           secrets: {
             ai_api_key: clearKey
@@ -164,8 +179,13 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
               : apiKey.trim()
                 ? { action: 'replace', value: apiKey.trim() }
                 : { action: 'retain' },
+            ai_fallback_api_key: fallbackClearKey
+              ? { action: 'clear' }
+              : fallbackKey.trim()
+                ? { action: 'replace', value: fallbackKey.trim() }
+                : { action: 'retain' },
           },
-        },
+        }),
         signal,
       }));
 
@@ -188,6 +208,9 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
       setApiKey('');
       setClearKey(false);
       setKeyConfigured(true);
+      setFallbackKey('');
+      setFallbackClearKey(false);
+      if (fallbackKey.trim() || fallbackClearKey) setFallbackKeyConfigured(!fallbackClearKey);
       setFeedback({ ok: true, text: enableFullService ? `已保存，并为 ${updatedAccounts} 个账号开启全能 AI` : '已保存模型配置' });
       onSaved?.();
       onClose();
@@ -339,6 +362,43 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
                   <span className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-on-accent shadow transition-transform ${enableFullService ? 'translate-x-5' : ''}`} />
                 </button>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-line/70 bg-surface-subtle px-3 py-2">
+              <button type="button" onClick={() => setFallbackExpanded(current => !current)} className="flex w-full items-center justify-between gap-2 text-left">
+                <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />备用模型（自动故障转移）
+                  <span className="text-[10px] font-normal text-muted">{fallbackKeyConfigured ? '已启用' : '未启用'}</span>
+                </span>
+                {fallbackExpanded ? <ChevronDown className="w-4 h-4 text-muted" /> : <ChevronRight className="w-4 h-4 text-muted" />}
+              </button>
+              <p className="mt-1 text-[11px] leading-4 text-muted">主模型限流、超时或 5xx 时自动切换到备用模型；配置错误（401/403/400）不会切换。</p>
+              {fallbackExpanded && (
+                <div className="mt-2.5 space-y-2 border-t border-line/70 pt-2.5">
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1" role="group" aria-label="备用模型协议">
+                    {(['openai', 'anthropic'] as const).map(item => (
+                      <button key={item} type="button" onClick={() => setFallbackProtocol(item)}
+                        className={`min-h-8 rounded-md text-[11px] font-bold ${fallbackProtocol === item ? 'bg-emerald-500 text-white' : 'text-muted'}`}>
+                        {item === 'openai' ? 'OpenAI 兼容' : 'Anthropic'}
+                      </button>
+                    ))}
+                  </div>
+                  <input value={fallbackBaseURL} onChange={event => setFallbackBaseURL(event.target.value)}
+                    placeholder="备用模型地址（留空用默认地址）" className="w-full ios-input px-2.5 py-1.5 text-xs" />
+                  <input value={fallbackModel} onChange={event => setFallbackModel(event.target.value)}
+                    placeholder="备用模型名称（留空用默认模型）" className="w-full ios-input px-2.5 py-1.5 text-xs" />
+                  <input type="password" autoComplete="off" value={fallbackKey}
+                    onChange={event => { setFallbackKey(event.target.value); setFallbackClearKey(false); }}
+                    placeholder={fallbackKeyConfigured ? '已配置备用密钥，留空保持不变' : '备用模型 API Key（填写后启用故障转移）'}
+                    className="w-full ios-input px-2.5 py-1.5 text-xs" />
+                  <div className="flex items-center justify-between text-[11px] text-muted">
+                    <span>{fallbackClearKey ? '保存后将清除备用密钥' : fallbackKeyConfigured ? '备用端点已启用' : '未配置备用密钥，暂不启用'}</span>
+                    {fallbackKeyConfigured && !fallbackClearKey && (
+                      <button type="button" onClick={() => { setFallbackClearKey(true); setFallbackKey(''); }} className="font-bold text-ink underline">清除备用密钥</button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {feedback && (

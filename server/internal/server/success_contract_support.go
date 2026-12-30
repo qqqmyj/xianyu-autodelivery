@@ -39,6 +39,14 @@ type aiReplySettingsResponse struct {
 	ChatContextLimit int `json:"chat_context_limit"`
 	// AIOmniEnabled 表示是否已开启全能 AI（所有买家消息优先直连大模型）。
 	AIOmniEnabled bool `json:"ai_omni_enabled"`
+	// AIToolsEnabled 表示是否允许只读事实工具调用。
+	AIToolsEnabled bool `json:"ai_tools_enabled"`
+	// AIDailyBudget 是单日 AI 调用次数上限，0 表示不限。
+	AIDailyBudget int `json:"ai_daily_budget"`
+	// AIStreamEnabled 表示是否启用流式输出。
+	AIStreamEnabled bool `json:"ai_stream_enabled"`
+	// AIProtocol 是账号级模型协议覆盖。
+	AIProtocol string `json:"ai_protocol"`
 }
 
 // aiModelsResponse 是 AI 模型发现接口的具名响应 DTO。

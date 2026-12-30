@@ -389,6 +389,10 @@ func (n *Notifier) notifyEvent(ctx context.Context, ev NotificationEvent, idempo
 	if ev.Time.IsZero() {
 		ev.Time = time.Now()
 	}
+	// 通知分级与免打扰时段：紧急事件始终放行。
+	if n.shouldSuppress(ctx, ev) {
+		return
+	}
 	// full 用于本次流程后续判断的full
 	full := formatEvent(ev)
 	// eligible、err 保存订阅匹配的渠道及渠道查询错误。

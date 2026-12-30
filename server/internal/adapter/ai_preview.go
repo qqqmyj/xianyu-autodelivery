@@ -38,3 +38,18 @@ func (p *AIPreview) Preview(ctx context.Context, cookieID, question string) (str
 	}
 	return result.Text, nil
 }
+
+// PreviewStream 在设置页试问时逐段回调模型输出，返回完整回复文本。
+func (p *AIPreview) PreviewStream(ctx context.Context, cookieID, question string, onDelta func(string)) (string, error) {
+	if p == nil || p.store == nil {
+		return "", errors.New("AI 试问服务未初始化")
+	}
+	result, err := engine.PreviewReplyStream(ctx, p.store, cookieID, question, onDelta, p.logger)
+	if err != nil {
+		return "", err
+	}
+	if result == nil || strings.TrimSpace(result.Text) == "" {
+		return "", errors.New("当前设置下 AI 未生成回复，请确认已启用 AI 并配置模型密钥")
+	}
+	return result.Text, nil
+}

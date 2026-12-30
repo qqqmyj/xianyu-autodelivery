@@ -9444,6 +9444,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthDegradedResponse'
+  "/api/v1/ai-reply-preview-stream":
+    post:
+      operationId: postApiV1AiReplyPreviewStream
+      summary: 流式 AI 试问，逐行返回 NDJSON（delta / reply / error）
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIReplyPreviewRequest'
+      responses:
+        '200': {description: NDJSON 流式试问结果}
+        '400': {description: 参数错误}
+        '401': {description: 未登录}
+  "/api/v1/ai-account-model":
+    get:
+      operationId: getApiV1AiAccountModel
+      summary: 读取账号级模型覆盖摘要
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: cookie_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 账号级模型覆盖摘要}
+    put:
+      operationId: putApiV1AiAccountModel
+      summary: 保存或清除账号级模型覆盖
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {cookie_id: {type: string}, model: {type: string}, base_url: {type: string}, protocol: {type: string}, api_key: {type: string}, clear_key: {type: boolean}, clear_override: {type: boolean}}}
+      responses:
+        '200': {description: 保存成功}
+  "/api/v1/ai-usage":
+    get:
+      operationId: getApiV1AiUsage
+      summary: 查询账号最近 N 天 AI 调用用量
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: cookie_id, in: query, required: true, schema: {type: string}}
+        - {name: days, in: query, schema: {type: integer, default: 14}}
+      responses:
+        '200': {description: 按天统计的用量记录}
+  "/api/v1/ai-item-knowledge":
+    get:
+      operationId: getApiV1AiItemKnowledge
+      summary: 列出结构化商品知识
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: cookie_id, in: query, schema: {type: string}}
+        - {name: item_id, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 知识条目列表}
+    post:
+      operationId: postApiV1AiItemKnowledge
+      summary: 新增或更新结构化商品知识
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [cookie_id, title, content], properties: {id: {type: integer}, cookie_id: {type: string}, item_id: {type: string}, title: {type: string}, content: {type: string}}}
+      responses:
+        '200': {description: 保存成功}
+  "/api/v1/ai-item-knowledge/{id}":
+    delete:
+      operationId: deleteApiV1AiItemKnowledge
+      summary: 删除一条结构化商品知识
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: cookie_id, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 删除成功}
+  "/api/v1/delivery-exceptions":
+    get:
+      operationId: getApiV1DeliveryExceptions
+      summary: 查询发货异常与兜底记录
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: 发货异常列表}
+  "/api/v1/stock-alerts/check":
+    post:
+      operationId: postApiV1StockAlertsCheck
+      summary: 立即执行一次低库存预警检查
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: threshold, in: query, schema: {type: integer, default: 5}}
+      responses:
+        '200': {description: 已发出的预警条数}
+  "/api/v1/ops-reminders/check":
+    post:
+      operationId: postApiV1OpsRemindersCheck
+      summary: 立即执行一次运营提醒检查（超时未付款/未确认收货）
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: 已发出的提醒条数}
+  "/api/v1/orders/export.csv":
+    get:
+      operationId: getApiV1OrdersExportCsv
+      summary: 导出订单对账 CSV（UTF-8 BOM）
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      parameters:
+        - {name: cookie_id, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: CSV 文件
+          content:
+            text/csv:
+              schema: {type: string}
 components:
   securitySchemes:
     cookieAuth:
@@ -9972,6 +10084,10 @@ components:
         ai_temperature: {type: number}
         chat_context_limit: {type: integer}
         ai_omni_enabled: {type: boolean, description: 是否开启全能 AI，所有买家消息优先直连用户大模型。}
+        ai_tools_enabled: {type: boolean, description: 是否允许 AI 调用只读事实工具（订单阶段、库存、商品价格）。}
+        ai_daily_budget: {type: integer, description: 单账号每日 AI 调用上限，0 表示不限。}
+        ai_stream_enabled: {type: boolean, description: 设置页试问是否启用流式输出。}
+        ai_protocol: {type: string, description: 账号级模型协议覆盖；为空时沿用全局模型。}
     AIReplySettingsUpdateRequest:
       type: object
       required: [ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts]
@@ -9992,6 +10108,10 @@ components:
         ai_temperature: {type: number, minimum: 0.1, maximum: 1.2}
         chat_context_limit: {type: integer, minimum: 4, maximum: 30}
         ai_omni_enabled: {type: boolean, description: 是否开启全能 AI；省略时保留已保存的值。}
+        ai_tools_enabled: {type: boolean, description: 是否允许只读事实工具调用；省略时保留已保存的值。}
+        ai_daily_budget: {type: integer, minimum: 0, maximum: 100000, description: 单账号每日 AI 调用上限，0 不限；省略时保留已保存的值。}
+        ai_stream_enabled: {type: boolean, description: 试问是否流式输出；省略时保留已保存的值。}
+        ai_protocol: {type: string, description: 账号级模型协议覆盖（openai / anthropic）；省略时保留已保存的值。}
     AIReplyPreviewRequest:
       type: object
       required: [cookie_id, question]

@@ -42,7 +42,13 @@ type Store struct {
 	AgentReply *AgentReply
 	// ItemAISettings 保存商品级 AI 启停覆盖与专属资料。
 	ItemAISettings *ItemAISettings
-	Notifications  *Notifications
+	// AIItemKnowledge 保存按商品绑定的结构化知识条目。
+	AIItemKnowledge *AIItemKnowledgeStore
+	// AIUsage 保存每日 AI 调用量与 token 统计。
+	AIUsage *AIUsageStore
+	// StockAlerts 保存库存预警去重状态。
+	StockAlerts   *StockAlertStore
+	Notifications *Notifications
 	Settings       *SystemSettings
 	UserSettings   *UserSettings
 	WSMessages     *WSMessageStore
@@ -112,6 +118,9 @@ func NewStore(db *sql.DB, dialect Dialect) *Store {
 		AIReply:           &AIReply{DB: db, Dialect: dialect, codec: codec},
 		AgentReply:        &AgentReply{DB: db, Dialect: dialect, codec: codec},
 		ItemAISettings:    &ItemAISettings{DB: db, Dialect: dialect},
+		AIItemKnowledge:   &AIItemKnowledgeStore{DB: db, Dialect: dialect},
+		AIUsage:           &AIUsageStore{DB: db, Dialect: dialect},
+		StockAlerts:       &StockAlertStore{DB: db, Dialect: dialect},
 		Notifications:     &Notifications{DB: db, Dialect: dialect, codec: codec},
 		Settings:          &SystemSettings{DB: db, Dialect: dialect, codec: codec},
 		UserSettings:      &UserSettings{DB: db, Dialect: dialect},

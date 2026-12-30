@@ -87,15 +87,23 @@ type AIReplierImpl struct {
 	orders buyerOrderFactsFinder
 	// preview 表示当前调用来自设置页试问：跳过工作模式门禁，且不写入任何对话历史。
 	preview bool
+	// onDelta 非空时启用流式输出（仅设置页试问使用），逐段回调生成中的文本。
+	onDelta func(string)
 }
 
 // PreviewReply 在设置页输入买家问题时返回真实的 AI 回复预览，不触碰买家会话和历史。
 func PreviewReply(ctx context.Context, store *db.Store, cookieID, question string, logger *slog.Logger) (*ReplyResult, error) {
+	return PreviewReplyStream(ctx, store, cookieID, question, nil, logger)
+}
+
+// PreviewReplyStream 在设置页试问时逐段回调模型输出，同时返回完整回复。
+func PreviewReplyStream(ctx context.Context, store *db.Store, cookieID, question string, onDelta func(string), logger *slog.Logger) (*ReplyResult, error) {
 	if strings.TrimSpace(question) == "" {
 		return nil, fmt.Errorf("试问内容不能为空")
 	}
 	replier := NewAIReplier(cookieID, store, logger)
 	replier.preview = true
+	replier.onDelta = onDelta
 	return replier.Reply(ctx, ChatMessage{
 		AccountID:    cookieID,
 		CookieStr:    "",
@@ -173,13 +181,21 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	if aiMode == "bargain_only" && !omni && !isBargainMessage && !a.preview {
 		return nil, nil
 	}
-	// aiCfg、err 用于本次流程后续判断的人工智能Cfg、err
+	// aiCfg 保存全局协议与图片识别开关；endpoints 按顺序包含主端点与可选备用端点。
 	aiCfg, err := a.globalAIConfig(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("读取全局 AI 配置失败: %w", err)
 	}
-	if aiCfg.APIKey == "" {
+	endpoints, err := a.modelEndpoints(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if len(endpoints) == 0 {
 		a.logger.Warn("AI 已启用但未配置 APIKey")
+		return nil, nil
+	}
+	if a.dailyBudgetReached(ctx, cfg) {
+		a.logger.WarnContext(ctx, "AI 今日调用预算已用尽，本轮跳过模型调用")
 		return nil, nil
 	}
 
@@ -215,7 +231,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		bargainCount, isBargainMessage, now,
 	)
 	if omni {
-		systemPrompt = buildOmniSystemPrompt(cfg, itemTitle, itemPrice, itemDesc, itemSettings.Context, now)
+		systemPrompt = buildOmniSystemPrompt(cfg, itemTitle, itemPrice, itemDesc, itemSettings.Context, m.Text, now)
 	}
 	if cfg.OrderContextEnabled {
 		// orderStages、orderAvailable、orderErr 保存买家订单阶段、事实是否可用及本地查询错误；
@@ -230,25 +246,38 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		systemPrompt += "\n当前买家已经超过最大砍价轮次。不得继续降价，只能礼貌说明价格不再优惠。"
 	}
 
-	// 按全局协议调用模型端点（OpenAI 兼容或 Anthropic）。
-	httpClient, err := newAIHTTPClient(aiCfg.BaseURL)
-	if err != nil {
-		return nil, fmt.Errorf("AI API 地址无效: %w", err)
-	}
-	// turns 是历史对话（纯文字，图片不进入历史）。
-	turns := make([]llmclient.Turn, 0, len(history))
+	// turns 是历史对话；低信任文本经过结构化转义，降低提示词注入风险。
+	turns := make([]llmclient.Turn, 0, len(history)+1)
 	// message 表示当前遍历过程中的历史消息
 	for _, message := range history {
-		turns = append(turns, llmclient.Turn{Role: message.Role, Text: truncateAIContent(message.Content)})
+		turns = append(turns, llmclient.Turn{Role: message.Role, Text: sanitizeUntrustedText(message.Content)})
 	}
 	// userText、images 是本轮买家输入（合并批次时是合并后的文字）：仅在开启图片识别且取到公网图片地址时附带图片，文字部分不再只是占位符。
 	userText, images := m.Text, []string(nil)
 	if aiCfg.VisionEnabled {
 		userText, images = modelUserInput(m)
+		// 多轮图片上下文：把最近的历史买家图片作为独立轮次注入，避免「发图→追问」失忆。
+		if a.store.AIReply != nil && m.ChatID != "" {
+			if histImages, imgErr := a.store.AIReply.RecentImageURLs(ctx, a.cookieID, m.ChatID, 2); imgErr == nil {
+				seen := make(map[string]bool, len(images))
+				for _, url := range images {
+					seen[url] = true
+				}
+				filtered := make([]string, 0, len(histImages))
+				for _, url := range histImages {
+					if !seen[url] {
+						filtered = append(filtered, url)
+					}
+				}
+				if len(filtered) > 0 {
+					turns = append(turns, llmclient.Turn{Role: "user", Text: "买家此前在会话中发送的图片（供结合上下文理解）：", Images: filtered})
+				}
+			}
+		}
 	}
 
-	// aiCtx、cancel 是模型调用的上下文及其取消函数：随买家新消息到达而取消，另受 30 秒总时长约束。
-	aiCtx, cancel := context.WithTimeout(m.Turn.Context(ctx), 30*time.Second)
+	// aiCtx、cancel 是模型调用的上下文及其取消函数：随买家新消息到达而取消，另受总时长约束。
+	aiCtx, cancel := context.WithTimeout(m.Turn.Context(ctx), aiEndpointTimeout)
 	defer cancel()
 	// temperature 传递账号配置的角色灵活度；全能 AI 默认采用 0.3 提高准确度，用户显式调过则沿用其设置。
 	var temperature *float64
@@ -259,10 +288,19 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		}
 		temperature = &t
 	}
-	// completion、err 保存模型结果与调用错误；端点拒绝图片时 llmclient 已自动降级为纯文字重试一次。
-	completion, err := llmclient.Complete(aiCtx, llmclient.Endpoint{
-		Protocol: aiCfg.Protocol, BaseURL: aiCfg.BaseURL, APIKey: aiCfg.APIKey, Model: aiCfg.Model, HTTPClient: httpClient,
-	}, llmclient.Request{System: systemPrompt, History: turns, UserText: userText, ImageURLs: images, Temperature: temperature})
+	request := llmclient.Request{
+		System: systemPrompt, History: turns, UserText: userText,
+		ImageURLs: images, Temperature: temperature,
+	}
+	var completion llmclient.Result
+	if a.onDelta != nil && a.preview && !aiCfg.VisionEnabled {
+		// 设置页试问启用流式输出，逐段回传已生成文本。
+		request.OnDelta = a.onDelta
+		completion, err = a.completeWithFallback(aiCtx, endpoints, request)
+	} else {
+		// 真实回复启用只读工具调用与备用模型故障转移。
+		completion, err = a.completeWithTools(aiCtx, endpoints, request, m, cfg)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("AI 调用失败: %w", err)
 	}
@@ -284,6 +322,14 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		if fallback != "" {
 			reply = fallback
 			markerOK = false
+		}
+	}
+	// 全能 AI 交易承诺护栏：不限制百科/闲聊，只拦截低于底价的成交报价与确定性退款赔偿承诺。
+	if omni {
+		guarded := guardOmniTradeCommitment(reply, isBargainMessage, itemPrice, cfg)
+		if guarded != reply {
+			a.logger.WarnContext(ctx, "全能 AI 触发交易承诺护栏，已替换为安全回复")
+			reply, markerOK = guarded, false
 		}
 	}
 	// quote 是仅在商家开启真实改价且模型结构化报价通过校验时返回的执行提案。
@@ -346,7 +392,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 func defaultAIReplySettings(cookieID string) *db.AIReplySettings {
 	return &db.AIReplySettings{
 		CookieID: cookieID, AIEnabled: true, MaxDiscountPercent: 10, MaxDiscountAmount: 100,
-		MaxBargainRounds: 3, AIMode: "bargain_only",
+		MaxBargainRounds: 3, AIMode: "bargain_only", AIToolsEnabled: true,
 	}
 }
 

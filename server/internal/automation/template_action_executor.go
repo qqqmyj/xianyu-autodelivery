@@ -105,6 +105,7 @@ func (e *automationActionExecutor) sendTemplate(ctx context.Context, task Task, 
 			CardName:      state.cardName,
 			CardValues:    state.values,
 			CustomValues:  action.CustomVariables,
+			OrderAmount:   task.Amount,
 		})
 		if strings.TrimSpace(text) == "" {
 			// restoreErr 保存空消息导致的库存恢复错误。

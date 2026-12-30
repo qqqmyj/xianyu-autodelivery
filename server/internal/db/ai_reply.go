@@ -44,6 +44,14 @@ type AIReplySettings struct {
 	ChatContextLimit int `json:"chat_context_limit"`
 	// AIOmniEnabled 表示启用全能 AI：所有买家消息优先直连用户大模型，不受关键词、店铺模板或商品资料限制。
 	AIOmniEnabled bool `json:"ai_omni_enabled"`
+	// AIToolsEnabled 表示允许 AI 通过只读工具查询订单、库存、发货与价格事实。
+	AIToolsEnabled bool `json:"ai_tools_enabled"`
+	// AIDailyBudget 是账号单日允许的 AI 调用次数上限，0 表示不限制。
+	AIDailyBudget int `json:"ai_daily_budget"`
+	// AIStreamEnabled 表示启用流式输出以降低买家等待感。
+	AIStreamEnabled bool `json:"ai_stream_enabled"`
+	// AIProtocol 是账号级模型协议覆盖（openai 或 anthropic），空表示沿用全局设置。
+	AIProtocol string `json:"ai_protocol"`
 }
 
 // NormalizeAITemperature 将非法温度收敛到默认值 0.7。
@@ -123,10 +131,12 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 	var orderContextEnabled int
 	// omniEnabled 是全能 AI 开关的数据库整数值，非零表示开启。
 	var omniEnabled int
+	// toolsEnabled、streamEnabled 是只读工具调用与流式输出的数据库整数值。
+	var toolsEnabled, streamEnabled int
 	// apiKey、customPrompts 用于本次流程后续判断的apiKey、customPrompts
 	var apiKey, customPrompts sql.NullString
 	// personaCustom、shopKnowledge 是自定义角色卡与商家知识库的数据库可空文本。
-	var personaID, personaCustom, shopKnowledge sql.NullString
+	var personaID, personaCustom, shopKnowledge, aiProtocol sql.NullString
 	// err 用于本次流程后续判断的err
 	err := a.DB.QueryRowContext(ctx,
 		`SELECT cookie_id, ai_enabled, auto_adjust_price_enabled, COALESCE(model_name, ''), COALESCE(api_key, ''), COALESCE(base_url, ''),
@@ -134,11 +144,13 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 		        COALESCE(order_context_enabled, 0), COALESCE(persona_id, 'warm_seller'),
 		        COALESCE(persona_custom, ''), COALESCE(shop_knowledge, ''),
 		        COALESCE(ai_temperature, 0.7), COALESCE(chat_context_limit, 16),
-		        COALESCE(ai_omni_enabled, 0)
+		        COALESCE(ai_omni_enabled, 0), COALESCE(ai_tools_enabled, 1), COALESCE(ai_daily_budget, 0),
+		        COALESCE(ai_stream_enabled, 0), COALESCE(ai_protocol, '')
 		 FROM ai_reply_settings WHERE cookie_id=?`, cookieID).Scan(
 		&s.CookieID, &enabled, &autoAdjustEnabled, &s.ModelName, &apiKey, &s.BaseURL,
 		&s.MaxDiscountPercent, &s.MaxDiscountAmount, &s.MaxBargainRounds, &customPrompts, &s.AIMode, &orderContextEnabled,
-		&personaID, &personaCustom, &shopKnowledge, &s.AITemperature, &s.ChatContextLimit, &omniEnabled)
+		&personaID, &personaCustom, &shopKnowledge, &s.AITemperature, &s.ChatContextLimit, &omniEnabled,
+		&toolsEnabled, &s.AIDailyBudget, &streamEnabled, &aiProtocol)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -149,6 +161,9 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 	s.AutoAdjustPriceEnabled = autoAdjustEnabled != 0
 	s.OrderContextEnabled = orderContextEnabled != 0
 	s.AIOmniEnabled = omniEnabled != 0
+	s.AIToolsEnabled = toolsEnabled != 0
+	s.AIStreamEnabled = streamEnabled != 0
+	s.AIProtocol = aiProtocol.String
 	s.APIKey, err = a.codec.decrypt("ai-api-key", cookieID, apiKey.String)
 	if err != nil {
 		return nil, err
@@ -183,7 +198,8 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 		       COALESCE(a.order_context_enabled, 0), COALESCE(a.persona_id, 'warm_seller'),
 		       COALESCE(a.persona_custom, ''), COALESCE(a.shop_knowledge, ''),
 		       COALESCE(a.ai_temperature, 0.7), COALESCE(a.chat_context_limit, 16),
-		       COALESCE(a.ai_omni_enabled, 0)
+		       COALESCE(a.ai_omni_enabled, 0), COALESCE(a.ai_tools_enabled, 1), COALESCE(a.ai_daily_budget, 0),
+		       COALESCE(a.ai_stream_enabled, 0), COALESCE(a.ai_protocol, '')
 		  FROM ai_reply_settings a JOIN cookies c ON c.id=a.cookie_id WHERE c.user_id=?`, userID)
 	if err != nil {
 		return nil, err
@@ -195,16 +211,21 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 		// item 用于本次流程后续判断的商品
 		var item AIReplySettings
 		// enabled、autoAdjustEnabled、orderContextEnabled、omniEnabled 是 AI 回复、真实改价、订单阶段注入和全能 AI 四个开关的数据库整数值。
-		var enabled, autoAdjustEnabled, orderContextEnabled, omniEnabled int
+		var enabled, autoAdjustEnabled, orderContextEnabled, omniEnabled, toolsEnabled, streamEnabled int
+		var aiProtocol sql.NullString
 		if // err 用于本次流程后续判断的err
 		err := rows.Scan(&item.CookieID, &enabled, &autoAdjustEnabled, &item.MaxDiscountPercent, &item.MaxDiscountAmount, &item.MaxBargainRounds, &item.CustomPrompts, &item.AIMode, &orderContextEnabled,
-			&item.PersonaID, &item.PersonaCustom, &item.ShopKnowledge, &item.AITemperature, &item.ChatContextLimit, &omniEnabled); err != nil {
+			&item.PersonaID, &item.PersonaCustom, &item.ShopKnowledge, &item.AITemperature, &item.ChatContextLimit, &omniEnabled,
+			&toolsEnabled, &item.AIDailyBudget, &streamEnabled, &aiProtocol); err != nil {
 			return nil, err
 		}
 		item.AIEnabled = enabled != 0
 		item.AutoAdjustPriceEnabled = autoAdjustEnabled != 0
 		item.OrderContextEnabled = orderContextEnabled != 0
 		item.AIOmniEnabled = omniEnabled != 0
+		item.AIToolsEnabled = toolsEnabled != 0
+		item.AIStreamEnabled = streamEnabled != 0
+		item.AIProtocol = aiProtocol.String
 		item.AITemperature = NormalizeAITemperature(item.AITemperature)
 		item.ChatContextLimit = NormalizeChatContextLimit(item.ChatContextLimit)
 		if item.PersonaID == "" {
@@ -222,8 +243,9 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 		`INSERT INTO ai_reply_settings
 		 (cookie_id, ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount,
 		  max_bargain_rounds, custom_prompts, ai_mode, order_context_enabled, persona_id, persona_custom,
-		  shop_knowledge, ai_temperature, chat_context_limit, ai_omni_enabled, updated_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
+		  shop_knowledge, ai_temperature, chat_context_limit, ai_omni_enabled, ai_tools_enabled,
+		  ai_daily_budget, ai_stream_enabled, ai_protocol, updated_at)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
 			"ai_enabled":                "EXCLUDED.ai_enabled",
 			"auto_adjust_price_enabled": "EXCLUDED.auto_adjust_price_enabled",
 			"max_discount_percent":      "EXCLUDED.max_discount_percent",
@@ -238,13 +260,78 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 			"ai_temperature":            "EXCLUDED.ai_temperature",
 			"chat_context_limit":        "EXCLUDED.chat_context_limit",
 			"ai_omni_enabled":           "EXCLUDED.ai_omni_enabled",
+			"ai_tools_enabled":          "EXCLUDED.ai_tools_enabled",
+			"ai_daily_budget":           "EXCLUDED.ai_daily_budget",
+			"ai_stream_enabled":         "EXCLUDED.ai_stream_enabled",
+			"ai_protocol":               "EXCLUDED.ai_protocol",
 			"updated_at":                "CURRENT_TIMESTAMP",
 		}), cookieID, boolToInt(settings.AIEnabled), boolToInt(settings.AutoAdjustPriceEnabled), settings.MaxDiscountPercent,
 		settings.MaxDiscountAmount, settings.MaxBargainRounds, nullableAIString(settings.CustomPrompts), settings.AIMode,
 		boolToInt(settings.OrderContextEnabled), settings.PersonaID, settings.PersonaCustom,
 		settings.ShopKnowledge, NormalizeAITemperature(settings.AITemperature),
-		NormalizeChatContextLimit(settings.ChatContextLimit), boolToInt(settings.AIOmniEnabled))
+		NormalizeChatContextLimit(settings.ChatContextLimit), boolToInt(settings.AIOmniEnabled),
+		boolToInt(settings.AIToolsEnabled), settings.AIDailyBudget,
+		boolToInt(settings.AIStreamEnabled), settings.AIProtocol)
 	return err
+}
+
+// SaveAccountModelOverride 保存单个账号的模型覆盖（模型名、端点、协议与加密密钥）。
+// 空字符串表示清除对应覆盖并回退到全局模型配置；clearKey 为 true 时清空密钥。
+func (a *AIReply) SaveAccountModelOverride(ctx context.Context, cookieID, modelName, baseURL, protocol, apiKey string, clearKey bool) error {
+	encryptedKey := ""
+	if apiKey != "" {
+		var err error
+		encryptedKey, err = a.codec.encrypt("ai-api-key", cookieID, apiKey)
+		if err != nil {
+			return err
+		}
+	}
+	keyAssignment := "EXCLUDED.api_key"
+	if clearKey {
+		keyAssignment = "''"
+	}
+	_, err := a.DB.ExecContext(ctx,
+		`INSERT INTO ai_reply_settings (cookie_id, model_name, base_url, ai_protocol, api_key, updated_at)
+		 VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
+			"model_name":  "EXCLUDED.model_name",
+			"base_url":    "EXCLUDED.base_url",
+			"ai_protocol": "EXCLUDED.ai_protocol",
+			"api_key":     keyAssignment,
+			"updated_at":  "CURRENT_TIMESTAMP",
+		}), cookieID, modelName, baseURL, protocol, encryptedKey)
+	return err
+}
+
+// RecentImageURLs 返回同一会话最近 limit 张买家图片的公网地址，按时间从旧到新排列。
+// 仅读取已落库的图片消息正文，不触碰任何凭证字段。
+func (a *AIReply) RecentImageURLs(ctx context.Context, cookieID, chatID string, limit int) ([]string, error) {
+	if limit <= 0 || limit > 6 {
+		limit = 2
+	}
+	rows, err := a.DB.QueryContext(ctx,
+		`SELECT content FROM chat_messages
+		 WHERE cookie_id=? AND chat_id=? AND direction='incoming' AND message_type='image' AND TRIM(COALESCE(content,''))<>''
+		 ORDER BY sent_at DESC,id DESC LIMIT ?`, cookieID, chatID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var reversed []string
+	for rows.Next() {
+		var url string
+		if err := rows.Scan(&url); err != nil {
+			return nil, err
+		}
+		reversed = append(reversed, url)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]string, len(reversed))
+	for i := range reversed {
+		out[len(reversed)-1-i] = reversed[i]
+	}
+	return out, nil
 }
 
 // ReplacePendingQuote 使同一买家和商品的旧报价失效，并保存最新的可执行报价。

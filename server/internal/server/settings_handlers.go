@@ -57,6 +57,11 @@ type aiReplySettingsUpdateRequest struct {
 	ChatContextLimit *int     `json:"chat_context_limit"`
 	// AIOmniEnabled 省略时保留已保存值，兼容尚未携带该字段的旧客户端。
 	AIOmniEnabled *bool `json:"ai_omni_enabled"`
+	// 以下四个增强字段省略时保留已保存值，兼容旧客户端局部更新。
+	AIToolsEnabled  *bool   `json:"ai_tools_enabled"`
+	AIDailyBudget   *int    `json:"ai_daily_budget"`
+	AIStreamEnabled *bool   `json:"ai_stream_enabled"`
+	AIProtocol      *string `json:"ai_protocol"`
 }
 
 // aiReplyPreviewRequest 是设置页 AI 试问的请求 DTO。
@@ -404,7 +409,7 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrConfigNotFound) {
 			// 未保存配置使用与旧接口一致的默认值。
-			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16, AIOmniEnabled: false})
+			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16, AIOmniEnabled: false, AIToolsEnabled: true})
 			return
 		}
 		if writeSettingsAccountError(w, err) {
@@ -421,7 +426,8 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	// 该响应仅静态化 JSON 结构，不改变存储或校验逻辑。
 	// 旧客户端可以继续直接读取这些字段。
 	writeJSON(w, http.StatusOK, aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled,
-		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit, AIOmniEnabled: cfg.AIOmniEnabled})
+		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit, AIOmniEnabled: cfg.AIOmniEnabled,
+		AIToolsEnabled: cfg.AIToolsEnabled, AIDailyBudget: cfg.AIDailyBudget, AIStreamEnabled: cfg.AIStreamEnabled, AIProtocol: cfg.AIProtocol})
 }
 
 // setAIReply 封装setAI回复业务协调。
@@ -531,6 +537,30 @@ func (s *Server) setAIReply(w http.ResponseWriter, r *http.Request) {
 		// 全能 AI 需要全场景直连，自动提升模式以保证模型接管全部买家消息。
 		req.AIMode = "full_service"
 	}
+	toolsEnabled := existing.AIToolsEnabled
+	if req.AIToolsEnabled != nil {
+		toolsEnabled = *req.AIToolsEnabled
+	}
+	dailyBudget := existing.AIDailyBudget
+	if req.AIDailyBudget != nil {
+		dailyBudget = *req.AIDailyBudget
+	}
+	if dailyBudget < 0 || dailyBudget > 100000 {
+		writeErr(w, http.StatusBadRequest, "每日 AI 调用预算必须在 0 到 100000 之间")
+		return
+	}
+	streamEnabled := existing.AIStreamEnabled
+	if req.AIStreamEnabled != nil {
+		streamEnabled = *req.AIStreamEnabled
+	}
+	aiProtocol := existing.AIProtocol
+	if req.AIProtocol != nil {
+		aiProtocol = strings.TrimSpace(*req.AIProtocol)
+		if aiProtocol != "" && aiProtocol != "openai" && aiProtocol != "anthropic" {
+			writeErr(w, http.StatusBadRequest, "账号模型协议仅支持 openai 或 anthropic")
+			return
+		}
+	}
 	// err 是 AI 回复配置写入错误。
 	err := s.settingsApplication().UpsertAIReply(r.Context(), sess.UserID, cid, settingsapp.AIReplySettings{
 		CookieID: cid, AIEnabled: req.AIEnabled, AutoAdjustPriceEnabled: req.AutoAdjustPriceEnabled, MaxDiscountPercent: req.MaxDiscountPercent,
@@ -538,6 +568,7 @@ func (s *Server) setAIReply(w http.ResponseWriter, r *http.Request) {
 		CustomPrompts: req.CustomPrompts, AIMode: req.AIMode, OrderContextEnabled: orderContextEnabled,
 		PersonaID: personaID, PersonaCustom: personaCustom, ShopKnowledge: shopKnowledge,
 		AITemperature: aiTemperature, ChatContextLimit: chatContextLimit, AIOmniEnabled: omniEnabled,
+		AIToolsEnabled: toolsEnabled, AIDailyBudget: dailyBudget, AIStreamEnabled: streamEnabled, AIProtocol: aiProtocol,
 	})
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrPricingModeConflict) {

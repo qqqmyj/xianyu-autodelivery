@@ -2598,6 +2598,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai-reply-preview-stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 流式 AI 试问，逐行返回 NDJSON（delta / reply / error） */
+        post: operations["postApiV1AiReplyPreviewStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-account-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取账号级模型覆盖摘要 */
+        get: operations["getApiV1AiAccountModel"];
+        /** 保存或清除账号级模型覆盖 */
+        put: operations["putApiV1AiAccountModel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询账号最近 N 天 AI 调用用量 */
+        get: operations["getApiV1AiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-item-knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 列出结构化商品知识 */
+        get: operations["getApiV1AiItemKnowledge"];
+        put?: never;
+        /** 新增或更新结构化商品知识 */
+        post: operations["postApiV1AiItemKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-item-knowledge/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除一条结构化商品知识 */
+        delete: operations["deleteApiV1AiItemKnowledge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 查询发货异常与兜底记录 */
+        get: operations["getApiV1DeliveryExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-alerts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 立即执行一次低库存预警检查 */
+        post: operations["postApiV1StockAlertsCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops-reminders/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 立即执行一次运营提醒检查（超时未付款/未确认收货） */
+        post: operations["postApiV1OpsRemindersCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出订单对账 CSV（UTF-8 BOM） */
+        get: operations["getApiV1OrdersExportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3049,6 +3204,14 @@ export interface components {
             chat_context_limit: number;
             /** @description 是否开启全能 AI，所有买家消息优先直连用户大模型。 */
             ai_omni_enabled: boolean;
+            /** @description 是否允许 AI 调用只读事实工具（订单阶段、库存、商品价格）。 */
+            ai_tools_enabled?: boolean;
+            /** @description 单账号每日 AI 调用上限，0 表示不限。 */
+            ai_daily_budget?: number;
+            /** @description 设置页试问是否启用流式输出。 */
+            ai_stream_enabled?: boolean;
+            /** @description 账号级模型协议覆盖；为空时沿用全局模型。 */
+            ai_protocol?: string;
         };
         AIReplySettingsUpdateRequest: {
             ai_enabled: boolean;
@@ -3071,6 +3234,14 @@ export interface components {
             chat_context_limit?: number;
             /** @description 是否开启全能 AI；省略时保留已保存的值。 */
             ai_omni_enabled?: boolean;
+            /** @description 是否允许只读事实工具调用；省略时保留已保存的值。 */
+            ai_tools_enabled?: boolean;
+            /** @description 单账号每日 AI 调用上限，0 不限；省略时保留已保存的值。 */
+            ai_daily_budget?: number;
+            /** @description 试问是否流式输出；省略时保留已保存的值。 */
+            ai_stream_enabled?: boolean;
+            /** @description 账号级模型协议覆盖（openai / anthropic）；省略时保留已保存的值。 */
+            ai_protocol?: string;
         };
         AIReplyPreviewRequest: {
             cookie_id: string;
@@ -18051,6 +18222,262 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthDegradedResponse"];
+                };
+            };
+        };
+    };
+    postApiV1AiReplyPreviewStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIReplyPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description NDJSON 流式试问结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApiV1AiAccountModel: {
+        parameters: {
+            query: {
+                cookie_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 账号级模型覆盖摘要 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putApiV1AiAccountModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cookie_id?: string;
+                    model?: string;
+                    base_url?: string;
+                    protocol?: string;
+                    api_key?: string;
+                    clear_key?: boolean;
+                    clear_override?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 保存成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApiV1AiUsage: {
+        parameters: {
+            query: {
+                cookie_id: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 按天统计的用量记录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApiV1AiItemKnowledge: {
+        parameters: {
+            query?: {
+                cookie_id?: string;
+                item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 知识条目列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postApiV1AiItemKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id?: number;
+                    cookie_id: string;
+                    item_id?: string;
+                    title: string;
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 保存成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteApiV1AiItemKnowledge: {
+        parameters: {
+            query?: {
+                cookie_id?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 删除成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApiV1DeliveryExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 发货异常列表 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postApiV1StockAlertsCheck: {
+        parameters: {
+            query?: {
+                threshold?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已发出的预警条数 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postApiV1OpsRemindersCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已发出的提醒条数 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApiV1OrdersExportCsv: {
+        parameters: {
+            query?: {
+                cookie_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV 文件 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

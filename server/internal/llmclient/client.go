@@ -62,14 +62,18 @@ type Endpoint struct {
 	Model string
 	// HTTPClient 是已通过出站策略校验的客户端；为空时按 BaseURL 构造 netguard 受限客户端，测试可注入本地客户端。
 	HTTPClient *http.Client
+	// MaxRetries 是瞬时错误（429/5xx/网络抖动）下的额外重试次数；0 表示不重试，避免放大对用户端点的请求。
+	MaxRetries int
 }
 
 // Turn 是一条历史对话；Role 取 "user" 或 "assistant"，其他值按 user 处理。
 type Turn struct {
 	// Role 是说话方。
 	Role string
-	// Text 是纯文字内容；历史对话不携带图片。
+	// Text 是文字内容。
 	Text string
+	// Images 是该轮历史消息携带的图片公网地址，仅在启用图片识别且端点支持时使用。
+	Images []string
 }
 
 // Request 是一次对话请求。
@@ -88,6 +92,10 @@ type Request struct {
 	Temperature *float64
 	// User 是不含个人信息的不透明会话标识，用于上游关联同一会话；为空则不发送。
 	User string
+	// Tools 是只读工具定义；仅 OpenAI 兼容协议支持 function calling，Anthropic 协议下忽略。
+	Tools []ToolSpec
+	// OnDelta 非空时启用流式输出并逐段回调文本；与 Tools 同时存在时优先使用非流式工具调用。
+	OnDelta func(string)
 }
 
 // Result 是一次对话的结果。
@@ -100,6 +108,12 @@ type Result struct {
 	ImageDropped bool
 	// Status 在 ImageDropped 为 true 时是端点对带图片请求返回的 HTTP 状态码，供调用方记录日志。
 	Status int
+	// ToolCalls 是模型请求执行的只读工具调用列表。
+	ToolCalls []ToolCall
+	// Usage 是上游返回的 token 用量；端点未返回时为零值。
+	Usage Usage
+	// Streamed 表示本次回复来自流式输出。
+	Streamed bool
 }
 
 // NormalizeProtocol 把空值归一为 OpenAI；不是受支持取值时返回 ErrUnknownProtocol。
@@ -138,6 +152,19 @@ func Complete(ctx context.Context, endpoint Endpoint, request Request) (Result, 
 	}
 	// result、callErr 保存第一次调用的结果与错误。
 	result, callErr := dispatch(ctx, endpoint, request)
+	// 瞬时错误（429/5xx/网络抖动）在启用 MaxRetries 且非流式时做有限退避重试；
+	// 流式已输出内容不会重复播放，因此不重试。
+	if callErr != nil && endpoint.MaxRetries > 0 && request.OnDelta == nil && retryableError(callErr) {
+		for attempt := 0; attempt < endpoint.MaxRetries; attempt++ {
+			if waitBeforeRetry(ctx, attempt) != nil {
+				break
+			}
+			result, callErr = dispatch(ctx, endpoint, request)
+			if callErr == nil || !retryableError(callErr) {
+				break
+			}
+		}
+	}
 	if callErr == nil || len(request.ImageURLs) == 0 {
 		return result, callErr
 	}
@@ -203,6 +230,17 @@ func completeOpenAI(ctx context.Context, endpoint Endpoint, request Request) (Re
 		if turn.Role == "assistant" {
 			role = openai.ChatMessageRoleAssistant
 		}
+		if len(turn.Images) > 0 && role == openai.ChatMessageRoleUser {
+			parts := []openai.ChatMessagePart{{Type: openai.ChatMessagePartTypeText, Text: turn.Text}}
+			for _, imageURL := range turn.Images {
+				parts = append(parts, openai.ChatMessagePart{
+					Type:     openai.ChatMessagePartTypeImageURL,
+					ImageURL: &openai.ChatMessageImageURL{URL: imageURL, Detail: openai.ImageURLDetailAuto},
+				})
+			}
+			messages = append(messages, openai.ChatCompletionMessage{Role: role, MultiContent: parts})
+			continue
+		}
 		messages = append(messages, openai.ChatCompletionMessage{Role: role, Content: turn.Text})
 	}
 	// current 是本轮买家输入；图片作为独立 image_url 片段，文字部分不含占位符。
@@ -222,18 +260,31 @@ func completeOpenAI(ctx context.Context, endpoint Endpoint, request Request) (Re
 	if request.Temperature != nil {
 		temperature = float32(*request.Temperature)
 	}
+	tools := openAITools(request.Tools)
+	// 流式输出（试问场景）优先走 SSE，逐段回调以降低等待感；工具调用时保持非流式。
+	if request.OnDelta != nil && len(tools) == 0 && len(request.ImageURLs) == 0 {
+		return completeOpenAIStream(ctx, endpoint, request, cfg, messages, temperature)
+	}
 	// response、err 保存模型响应及调用错误。
 	response, err := openai.NewClientWithConfig(cfg).CreateChatCompletion(ctx, openai.ChatCompletionRequest{
 		Model: endpoint.Model, Messages: messages, Temperature: temperature,
-		MaxTokens: request.MaxTokens, User: request.User,
+		MaxTokens: request.MaxTokens, User: request.User, Tools: tools,
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("AI 调用失败: %w", err)
 	}
+	var usage Usage
+	usage.PromptTokens = response.Usage.PromptTokens
+	usage.CompletionTokens = response.Usage.CompletionTokens
 	if len(response.Choices) == 0 {
-		return Result{}, nil
+		return Result{Usage: usage}, nil
 	}
-	return Result{Text: strings.TrimSpace(response.Choices[0].Message.Content)}, nil
+	choice := response.Choices[0]
+	return Result{
+		Text:      strings.TrimSpace(choice.Message.Content),
+		ToolCalls: openAIToolCalls(choice.Message.ToolCalls),
+		Usage:     usage,
+	}, nil
 }
 
 // anthropicBaseURL 去掉末尾的 /v1：SDK 会自己拼接 /v1/messages，用户常把 OpenAI 风格的地址原样填进来。
@@ -330,7 +381,10 @@ func completeAnthropic(ctx context.Context, endpoint Endpoint, request Request) 
 			text.WriteString(textBlock.Text)
 		}
 	}
-	return Result{Text: strings.TrimSpace(text.String())}, nil
+	var usage Usage
+	usage.PromptTokens = int(response.Usage.InputTokens)
+	usage.CompletionTokens = int(response.Usage.OutputTokens)
+	return Result{Text: strings.TrimSpace(text.String()), Usage: usage}, nil
 }
 
 // anthropicMessages 把历史与本轮输入转换为 Anthropic 消息：第一条必须是 user，空文字块会被拒绝，因此丢弃开头的 assistant 与空内容。
@@ -346,6 +400,15 @@ func anthropicMessages(request Request) []anthropic.MessageParam {
 			if len(messages) > 0 {
 				messages = append(messages, anthropic.NewAssistantMessage(anthropic.NewTextBlock(turn.Text)))
 			}
+			continue
+		}
+		if len(turn.Images) > 0 {
+			blocks := make([]anthropic.ContentBlockParamUnion, 0, len(turn.Images)+1)
+			for _, imageURL := range turn.Images {
+				blocks = append(blocks, anthropic.NewImageBlock(anthropic.URLImageSourceParam{URL: imageURL}))
+			}
+			blocks = append(blocks, anthropic.NewTextBlock(turn.Text))
+			messages = append(messages, anthropic.NewUserMessage(blocks...))
 			continue
 		}
 		messages = append(messages, anthropic.NewUserMessage(anthropic.NewTextBlock(turn.Text)))

@@ -103,7 +103,7 @@ func TestOmniPromptAccuracyAndOptionalContext(t *testing.T) {
 	cfg := &db.AIReplySettings{
 		PersonaID: "warm_seller", CustomPrompts: "补充说明", ShopKnowledge: "Q: 发货时间？\nA: 当天发货",
 	}
-	prompt := buildOmniSystemPrompt(cfg, "测试商品", 99, "测试描述", "", now)
+	prompt := buildOmniSystemPrompt(cfg, "测试商品", 99, "测试描述", "", "今天几号", now)
 	for _, want := range []string{"当前时间", "全能 AI 助手", "准确性第一", "绝不编造", "可选店铺背景", "补充说明"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("全能提示词缺少 %q: %s", want, prompt)

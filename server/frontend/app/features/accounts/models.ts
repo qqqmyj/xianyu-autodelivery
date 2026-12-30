@@ -73,6 +73,14 @@ export interface AccountDetail {
   ai_mode?: 'bargain_only' | 'full_service';
   /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
   ai_omni_enabled?: boolean;
+  /** 是否允许只读事实工具调用（订单/库存/价格）。 */
+  ai_tools_enabled?: boolean;
+  /** 每日 AI 调用次数上限，0 表示不限。 */
+  ai_daily_budget?: number;
+  /** 是否启用流式输出。 */
+  ai_stream_enabled?: boolean;
+  /** 账号级模型协议覆盖（openai / anthropic）。 */
+  ai_protocol?: string;
   /** 是否把 AI 有效报价自动应用到待付款订单。 */
   auto_adjust_price_enabled?: boolean;
   /** 允许的最大折扣比例。 */
@@ -174,6 +182,14 @@ export interface AIReplySettings {
   ai_mode: 'bargain_only' | 'full_service';
   /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
   ai_omni_enabled?: boolean;
+  /** 是否允许只读事实工具调用（订单/库存/价格）。 */
+  ai_tools_enabled?: boolean;
+  /** 每日 AI 调用次数上限，0 表示不限。 */
+  ai_daily_budget?: number;
+  /** 是否启用流式输出。 */
+  ai_stream_enabled?: boolean;
+  /** 账号级模型协议覆盖（openai / anthropic）。 */
+  ai_protocol?: string;
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
   /** 角色卡标识（内置预设或 custom）。 */
@@ -382,6 +398,14 @@ export interface AIReplySettingsResponse {
   ai_mode: 'bargain_only' | 'full_service';
   /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
   ai_omni_enabled?: boolean;
+  /** 是否允许只读事实工具调用（订单/库存/价格）。 */
+  ai_tools_enabled?: boolean;
+  /** 每日 AI 调用次数上限，0 表示不限。 */
+  ai_daily_budget?: number;
+  /** 是否启用流式输出。 */
+  ai_stream_enabled?: boolean;
+  /** 账号级模型协议覆盖（openai / anthropic）。 */
+  ai_protocol?: string;
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
   /** 角色卡标识（内置预设或 custom）。 */

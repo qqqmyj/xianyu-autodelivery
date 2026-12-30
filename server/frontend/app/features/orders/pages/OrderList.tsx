@@ -5,6 +5,7 @@ import { formatLocalDateTime } from '../../../../dateTime';
 import type { OrderStatus } from '../api';
 import { DeliveredCardsSection } from '../components/DeliveredCardsSection';
 import { OrderFilterBar } from '../components/OrderFilterBar';
+import { OpsCenterPanel } from '../components/OpsCenterPanel';
 import { useOrderQuery } from '../hooks';
 import { useOrderActions } from '../orderActions';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
@@ -125,6 +126,8 @@ const OrderList: React.FC = () => {
             </button>
         </div>
       </PageHeader>
+
+      <OpsCenterPanel accountFilter={accountFilter} />
 
       <div className="ios-card rounded-xl overflow-hidden shadow-lg border-0 bg-white">
         <OrderFilterBar

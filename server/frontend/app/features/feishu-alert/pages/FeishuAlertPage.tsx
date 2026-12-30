@@ -87,6 +87,10 @@ const FeishuAlertPage: React.FC = () => {
   const [notifyRefund, setNotifyRefund] = useState(true);
   const [notifyDelivery, setNotifyDelivery] = useState(true);
   const [accountCount, setAccountCount] = useState(0);
+  const [minLevel, setMinLevel] = useState<'info' | 'warn' | 'error'>('info');
+  const [quietEnabled, setQuietEnabled] = useState(false);
+  const [quietStart, setQuietStart] = useState('23:00');
+  const [quietEnd, setQuietEnd] = useState('08:00');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -141,6 +145,24 @@ const FeishuAlertPage: React.FC = () => {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/settings/system', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() as Promise<Record<string, unknown>> : Promise.resolve({} as Record<string, unknown>)))
+      .then((raw) => {
+        if (!active || !raw) return;
+        const str = (key: string): string => (typeof raw[key] === 'string' ? raw[key] as string : '');
+        const level = str('notify_min_level').toLowerCase();
+        if (level === 'warn' || level === 'warning') setMinLevel('warn');
+        else if (level === 'error' || level === 'critical') setMinLevel('error');
+        setQuietEnabled(str('notify_quiet_enabled') === 'true');
+        if (str('notify_quiet_start')) setQuietStart(str('notify_quiet_start'));
+        if (str('notify_quiet_end')) setQuietEnd(str('notify_quiet_end'));
+      })
+      .catch(() => {});
+    return () => { active = false; };
   }, []);
 
   /** setField 更新指定渠道的单个凭据字段。 */
@@ -267,6 +289,24 @@ const FeishuAlertPage: React.FC = () => {
         }
       }
       setChannelIds(nextIds);
+
+      const gateRes = await fetch('/api/v1/settings/system', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          values: {
+            notify_min_level: minLevel,
+            notify_quiet_enabled: quietEnabled ? 'true' : 'false',
+            notify_quiet_start: quietStart,
+            notify_quiet_end: quietEnd,
+          },
+        }),
+      });
+      if (!gateRes.ok) {
+        const gateErr = await gateRes.json().catch(() => ({}));
+        throw new Error(`通知分级设置保存失败：${gateErr?.message || '未知错误'}`);
+      }
 
       const accRes = await fetch('/api/v1/accounts/details', { credentials: 'include' });
       if (accRes.ok) {
@@ -548,6 +588,39 @@ const FeishuAlertPage: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* 通知分级与免打扰：紧急事件始终放行 */}
+            <div className="border-t border-line pt-3.5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-ink">通知分级与免打扰</span>
+                <span className="text-[11px] text-muted">紧急事件（人工介入 / 掉线 / 风控）始终放行</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="rounded-[9px] border border-line bg-canvas/60 px-3 py-2.5">
+                  <label className="block text-[12px] font-semibold text-ink">最低推送级别</label>
+                  <select value={minLevel} onChange={(e) => setMinLevel(e.target.value as 'info' | 'warn' | 'error')} className={`${inputCls} mt-1.5`}>
+                    <option value="info">全部通知（info）</option>
+                    <option value="warn">仅警告与错误（warn）</option>
+                    <option value="error">仅严重错误（error）</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-[9px] border border-line bg-canvas/60 px-3 py-2.5 sm:col-span-2">
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-semibold text-ink">免打扰时段（北京时间）</div>
+                    <div className="mt-0.5 text-[11px] text-muted">时段内静默普通通知，紧急事件照常推送；支持跨零点</div>
+                  </div>
+                  <ToggleSwitch checked={quietEnabled} onChange={setQuietEnabled} ariaLabel="启用免打扰时段" />
+                </div>
+              </div>
+              {quietEnabled && (
+                <div className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+                  <span>从</span>
+                  <input type="time" value={quietStart} onChange={(e) => setQuietStart(e.target.value)} className={`${inputCls} w-28`} />
+                  <span>到</span>
+                  <input type="time" value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} className={`${inputCls} w-28`} />
+                </div>
+              )}
             </div>
 
             {feedback && (

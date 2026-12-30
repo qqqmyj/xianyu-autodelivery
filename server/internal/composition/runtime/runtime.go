@@ -113,6 +113,13 @@ func BuildRuntime(options RuntimeOptions, infrastructure RuntimeInfrastructure) 
 		{Name: "account-manager", Component: lifecycle.FuncComponent{StartFunc: runtimeBundle.Manager.StartAll, CloseFunc: runtimeBundle.Manager.StopAllContext}},
 		{Name: "automation-scheduler", Component: lifecycle.FuncComponent{StartFunc: func(ctx context.Context) error { go automationScheduler.Run(ctx); return nil }, CloseFunc: automationScheduler.WaitContext}},
 		{Name: "renewal-scheduler", Component: lifecycle.FuncComponent{StartFunc: func(ctx context.Context) error { go renewalScheduler.Run(ctx); return nil }, CloseFunc: renewalScheduler.StopContext}},
+		{Name: "ops-reminder-scheduler", Component: lifecycle.FuncComponent{
+			StartFunc: func(ctx context.Context) error {
+				go (&opsReminderScheduler{store: infrastructure.Store, ops: adapter.NewAIOps(infrastructure.Store, infrastructure.Logger), logger: infrastructure.Logger}).Run(ctx)
+				return nil
+			},
+			CloseFunc: func(context.Context) error { return nil },
+		}},
 	} {
 		// addErr 是当前后台组件登记失败原因。
 		if addErr := lifecycleCoordinator.Add(component); addErr != nil {
@@ -227,6 +234,7 @@ func BuildRuntime(options RuntimeOptions, infrastructure RuntimeInfrastructure) 
 		Logger: infrastructure.Logger, DatabaseHealth: databaseHealth,
 		ProxyPool: server.NewStoreProxyPoolService(infrastructure.Store),
 		AIPreview: adapter.NewAIPreview(infrastructure.Store, infrastructure.Logger),
+		AIOps:     adapter.NewAIOps(infrastructure.Store, infrastructure.Logger),
 	}, sessionRecovery)
 	if dependenciesErr != nil {
 		return Runtime{}, dependenciesErr
