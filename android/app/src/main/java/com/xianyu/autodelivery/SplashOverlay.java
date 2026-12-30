@@ -160,21 +160,27 @@ public class SplashOverlay {
                 Color.WHITE, Color.WHITE, false);
     }
 
-    /** buildMinimalView 极简黑开屏：纯黑背景，居中只显示「爱哭小鬼出品」。 */
+    /** buildMinimalView 极简黑开屏：纯黑背景，居中显示圆形小鬼 logo 与「爱哭小鬼出品」。 */
     private View buildMinimalView() {
         LinearLayout layer = new LinearLayout(activity);
         layer.setOrientation(LinearLayout.VERTICAL);
         layer.setGravity(Gravity.CENTER);
         layer.setBackgroundColor(Color.BLACK);
 
+        ImageView logo = new ImageView(activity);
+        logo.setImageBitmap(circularLogo());
+        layer.addView(logo, new LinearLayout.LayoutParams(dp(124), dp(124)));
+
         TextView brand = new TextView(activity);
         brand.setText("爱哭小鬼出品");
         brand.setTextColor(Color.WHITE);
-        brand.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26);
+        brand.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22);
         brand.setTypeface(null, android.graphics.Typeface.BOLD);
         brand.setGravity(Gravity.CENTER);
-        layer.addView(brand, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        brandLp.topMargin = dp(22);
+        layer.addView(brand, brandLp);
 
         layer.setAlpha(0f);
         layer.setOnClickListener(v -> dismiss(true));
@@ -186,9 +192,7 @@ public class SplashOverlay {
         if (currentStyle(activity) == Style.CLASSIC) {
             return buildMinimalView();
         }
-        LinearLayout layer = new LinearLayout(activity);
-        layer.setOrientation(LinearLayout.VERTICAL);
-        layer.setGravity(Gravity.CENTER);
+        FrameLayout layer = new FrameLayout(activity);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{palette.bgTop, palette.bgBottom});
         layer.setBackground(bg);
@@ -202,7 +206,7 @@ public class SplashOverlay {
 
         LinearLayout center = new LinearLayout(activity);
         center.setOrientation(LinearLayout.VERTICAL);
-        center.setGravity(Gravity.CENTER_HORIZONTAL);
+        center.setGravity(Gravity.CENTER);
 
         FrameLayout badgeWrap = new FrameLayout(activity);
         badgeWrap.setElevation(dp(10));
@@ -287,10 +291,11 @@ public class SplashOverlay {
         center.addView(slogan, sloganLp);
 
         glowHost.addView(center, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-        layer.addView(glowHost, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        layer.addView(glowHost, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+        // 底部加载提示独立一行，不参与上方品牌组居中
         LinearLayout footer = new LinearLayout(activity);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER);
@@ -309,8 +314,8 @@ public class SplashOverlay {
         skip.setTypeface(null, android.graphics.Typeface.BOLD);
         footer.addView(skip);
 
-        layer.addView(footer, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        layer.addView(footer, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         layer.setAlpha(0f);
         layer.setOnClickListener(v -> dismiss(true));

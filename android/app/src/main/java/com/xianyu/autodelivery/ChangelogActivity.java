@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.81", "versionCode 87 · 2026-12-30",
+                    "· 修复开屏居中：霓虹光效与暖阳简约的徽章和文字改为整组屏幕正中，底部加载提示独立贴底\n"
+                    + "· 极简黑开屏补回圆形小鬼 logo，位于「爱哭小鬼出品」上方并整体居中\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
             {"v1.1.80", "versionCode 86 · 2026-12-30",
                     "· 默认开屏改为极简黑：纯黑背景，居中只显示「爱哭小鬼出品」，启动窗口同步纯黑无闪烁\n"
                     + "· 霓虹光效与暖阳简约两种风格仍保留，可在「工具 → 更多设置与工具 → 开屏样式」中切换\n"
