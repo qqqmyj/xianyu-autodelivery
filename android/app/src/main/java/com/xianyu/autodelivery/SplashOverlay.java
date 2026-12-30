@@ -35,7 +35,7 @@ public class SplashOverlay {
 
     /** 开屏风格枚举。 */
     public enum Style {
-        CLASSIC("经典深蓝", "深蓝渐变 · 青绿徽章"),
+        CLASSIC("极简黑", "纯黑背景 · 居中出品标识"),
         NEON("霓虹光效", "紫青双色 · 赛博光晕"),
         WARM("暖阳简约", "奶油浅底 · 暖橙点缀");
 
@@ -151,17 +151,41 @@ public class SplashOverlay {
                     Color.parseColor("#EA580C"), Color.parseColor("#38BDF8"), true);
         }
         return new Palette(
-                Color.parseColor("#0B1220"), Color.parseColor("#16243A"),
-                Color.parseColor("#14384A"), Color.parseColor("#1D4ED8"), 38,
-                Color.parseColor("#5EEAD4"), Color.WHITE,
-                Color.parseColor("#0D9488"), Color.parseColor("#0D9488"),
-                Color.parseColor("#5EEAD4"), Color.WHITE,
-                Color.parseColor("#94A3B8"), Color.parseColor("#94A3B8"),
-                Color.parseColor("#5EEAD4"), Color.parseColor("#38BDF8"), false);
+                Color.BLACK, Color.BLACK,
+                Color.BLACK, Color.BLACK, 0,
+                Color.BLACK, Color.WHITE,
+                Color.BLACK, Color.BLACK,
+                Color.BLACK, Color.WHITE,
+                Color.WHITE, Color.WHITE,
+                Color.WHITE, Color.WHITE, false);
+    }
+
+    /** buildMinimalView 极简黑开屏：纯黑背景，居中只显示「爱哭小鬼出品」。 */
+    private View buildMinimalView() {
+        LinearLayout layer = new LinearLayout(activity);
+        layer.setOrientation(LinearLayout.VERTICAL);
+        layer.setGravity(Gravity.CENTER);
+        layer.setBackgroundColor(Color.BLACK);
+
+        TextView brand = new TextView(activity);
+        brand.setText("爱哭小鬼出品");
+        brand.setTextColor(Color.WHITE);
+        brand.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26);
+        brand.setTypeface(null, android.graphics.Typeface.BOLD);
+        brand.setGravity(Gravity.CENTER);
+        layer.addView(brand, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        layer.setAlpha(0f);
+        layer.setOnClickListener(v -> dismiss(true));
+        return layer;
     }
 
     /** buildView 构建居中品牌徽章、标题、出品标识与底部加载提示。 */
     private View buildView() {
+        if (currentStyle(activity) == Style.CLASSIC) {
+            return buildMinimalView();
+        }
         LinearLayout layer = new LinearLayout(activity);
         layer.setOrientation(LinearLayout.VERTICAL);
         layer.setGravity(Gravity.CENTER);
@@ -313,7 +337,8 @@ public class SplashOverlay {
             activity.getWindow().setStatusBarColor(palette.bgTop);
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() | flag);
         } else {
-            activity.getWindow().setStatusBarColor(Color.parseColor("#0F172A"));
+            activity.getWindow().setStatusBarColor(
+                    currentStyle(activity) == Style.CLASSIC ? Color.BLACK : Color.parseColor("#0F172A"));
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~flag);
         }
     }
