@@ -672,7 +672,17 @@ public class MainActivity extends Activity {
         return "流量";
     }
 
-    /** currentNetworkJson 基于系统默认网络返回真实制式：WiFi / 流量（含 4G、5G）/ 有线 / 离线。 */
+    /** cellularConnected 用 TelephonyManager 兜底判断移动数据是否已连接。 */
+    private boolean cellularConnected() {
+        try {
+            TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+            return tm != null && tm.getDataState() == TelephonyManager.DATA_CONNECTED;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** currentNetworkJson 基于系统网络能力返回真实制式：WiFi / 流量（含 4G、5G）/ 有线 / 离线。 */
     private String currentNetworkJson() {
         String kind = "unknown";
         String label = "网络";
@@ -680,7 +690,21 @@ public class MainActivity extends Activity {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             Network active = cm != null ? cm.getActiveNetwork() : null;
             NetworkCapabilities caps = active != null && cm != null ? cm.getNetworkCapabilities(active) : null;
-            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+            // 默认网络未具备 INTERNET 能力时（例如 WiFi 已连接但无外网、流量仍在承载上网），
+            // 遍历全部网络找出真正在上网的那一条，避免用流量却判成「网络」或 WiFi。
+            if (cm != null && (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) {
+                Network[] all = cm.getAllNetworks();
+                if (all != null) {
+                    for (Network n : all) {
+                        NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                        if (nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                            caps = nc;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (caps != null) {
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                     kind = "wifi";
                     label = "WiFi";
@@ -690,13 +714,14 @@ public class MainActivity extends Activity {
                 } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
                     kind = "ethernet";
                     label = "有线";
-                } else {
+                } else if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                     kind = "unknown";
                     label = "已联网";
                 }
-            } else {
-                kind = "offline";
-                label = "离线";
+            }
+            if ("unknown".equals(kind) && cellularConnected()) {
+                kind = "cellular";
+                label = cellularLabel();
             }
         } catch (Exception ignored) {
         }

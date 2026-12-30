@@ -1,6 +1,6 @@
 import {
 AlertCircle,Check,CheckCheck,ChevronLeft,Cable,ExternalLink,ImagePlus,Images,Loader2,MessageCircleMore,PackageSearch,PanelRightClose,PanelRightOpen,
-RefreshCw,Search,Send,Signal,Smile,UserRound,Wifi,WifiOff,X,ZoomIn,
+Radio,RefreshCw,Search,Send,Signal,Smile,UserRound,Wifi,WifiOff,X,ZoomIn,
 } from 'lucide-react';
 import React from 'react';
 import Lightbox from 'yet-another-react-lightbox';
@@ -140,7 +140,8 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
             {network.kind === 'wifi' ? <Wifi className="h-3.5 w-3.5" />
               : network.kind === 'cellular' ? <Signal className="h-3.5 w-3.5" />
                 : network.kind === 'ethernet' ? <Cable className="h-3.5 w-3.5" />
-                  : <WifiOff className="h-3.5 w-3.5" />}
+                  : network.kind === 'offline' ? <WifiOff className="h-3.5 w-3.5" />
+                    : <Radio className="h-3.5 w-3.5" />}
             <span>{network.label}</span>
           </div>
         </div>
