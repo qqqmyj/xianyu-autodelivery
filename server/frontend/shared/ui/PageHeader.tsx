@@ -11,7 +11,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, chil
   <header className="flex flex-col justify-between gap-3 border-b border-line/70 pb-3.5 lg:flex-row lg:items-end">
     <div className="min-w-0">
       <h1 className="text-[19px] font-bold tracking-[-0.02em] text-ink sm:text-[24px]">{title}</h1>
-      {description && <p className="mt-0.5 text-[12px] leading-snug text-muted sm:mt-1 sm:text-[13.5px] sm:leading-relaxed">{description}</p>}
+      {description && <p className="mt-0.5 text-[12px] leading-snug text-ink/75 sm:mt-1 sm:text-[13.5px] sm:leading-relaxed">{description}</p>}
     </div>
     {children}
   </header>

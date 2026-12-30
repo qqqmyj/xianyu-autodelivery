@@ -61,7 +61,7 @@ const accountFixture = { id: 'account-1', enabled: true, value: 'old-cookie', re
 // editFormFixture 是账号编辑弹窗的初始表单。
 const editFormFixture: AccountEditForm = { remark: '新备注', cookie: 'new-cookie', auto_confirm: true, auto_consign: false, auto_bargain: true, auto_relist: false, consign_proof_mode: 'delivery', consign_proof_text: '', manual_takeover_minutes: 0, manual_takeover_scope: 'ai', reply_merge_seconds: 3, pause_duration: 60, username: 'user@example.com', login_password: 'new-password', show_browser: true, showLoginPassword: false, clear_password: false };
 // aiFixture 是账号 AI 设置的服务端配置。
-const aiFixture: AIReplySettings = { ai_enabled: true, auto_adjust_price_enabled: true, max_discount_percent: 20, max_discount_amount: 50, max_bargain_rounds: 2, custom_prompts: '请礼貌回复', ai_mode: 'full_service', ai_omni_enabled: false, order_context_enabled: true };
+const aiFixture: AIReplySettings = { ai_enabled: true, auto_adjust_price_enabled: true, max_discount_percent: 20, max_discount_amount: 50, max_bargain_rounds: 2, custom_prompts: '请礼貌回复', ai_mode: 'full_service', ai_omni_enabled: false, order_context_enabled: true, ai_tools_enabled: true, ai_daily_budget: 0, ai_stream_enabled: false, ai_protocol: '' };
 
 describe('useAccountSubmodules', /* 当前回调处理账号编辑、AI、通知绑定和密码登录。 */ () => {
   beforeEach(/* 当前回调重置账号子模块 API 替身。 */ () => {
@@ -556,5 +556,24 @@ describe('useAccountSubmodules', /* 当前回调处理账号编辑、AI、通知
     // overflowForm 是越界分钟数的非法草稿，保存必须被拦截。
     expect(await renderWith({ ...unchangedForm, manual_takeover_minutes: 1441 })).toBeUndefined();
     expect(updateAccountMock).not.toHaveBeenCalled();
+  });
+
+  test('保留并回传流式试问等 AI 增强字段，避免打开弹窗或保存后开关丢失', async () => {
+    const streamFixture: AIReplySettings = { ...aiFixture, ai_stream_enabled: true, ai_tools_enabled: false, ai_daily_budget: 120, ai_protocol: 'anthropic' };
+    accountAIMock.mockResolvedValue(streamFixture as never);
+    const { result } = renderHook(
+      // aiEnhancementHookFactory 创建 AI 增强设置往返场景的子模块 Hook。
+      () => useAccountSubmodules({ editingAccount: accountFixture, setEditingAccount: vi.fn(), setActiveModal: vi.fn(), editForm: editFormFixture, setEditForm: vi.fn(), loadAccounts: vi.fn().mockResolvedValue(undefined) }),
+    );
+    await act(
+      // openAIAction 打开 AI 设置弹窗读取服务端配置。
+      async () => result.current.openAIModal(accountFixture),
+    );
+    expect(result.current.aiSettings).toMatchObject({ ai_stream_enabled: true, ai_tools_enabled: false, ai_daily_budget: 120, ai_protocol: 'anthropic' });
+    await act(
+      // saveAIAction 保存 AI 设置草稿。
+      async () => result.current.handleSaveAISettings(),
+    );
+    expect(updateAIMock).toHaveBeenCalledWith('account-1', expect.objectContaining({ ai_stream_enabled: true, ai_tools_enabled: false, ai_daily_budget: 120, ai_protocol: 'anthropic' }));
   });
 });

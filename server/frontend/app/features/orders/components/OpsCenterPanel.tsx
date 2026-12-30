@@ -55,55 +55,55 @@ export const OpsCenterPanel: React.FC<OpsCenterPanelProps> = ({ accountFilter })
   };
 
   return (
-    <div className="ios-card rounded-xl px-4 py-3">
+    <div className="ios-card wp-readable rounded-xl px-3.5 py-3">
       <button type="button" onClick={toggle} className="flex w-full items-center justify-between gap-2 text-left">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />运营中心
-          <span className="text-[11px] font-normal text-muted">发货异常兜底 · 库存预警 · 运营提醒 · 对账导出</span>
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 whitespace-nowrap text-[13px] font-extrabold text-ink"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600" />运营中心</span>
+          <span className="mt-0.5 block truncate text-[11px] text-ink/70">发货异常兜底 · 库存预警 · 运营提醒 · 对账导出</span>
         </span>
-        {expanded ? <ChevronDown className="w-4 h-4 text-muted" /> : <ChevronRight className="w-4 h-4 text-muted" />}
+        {expanded ? <ChevronDown className="w-4 h-4 shrink-0 text-muted" /> : <ChevronRight className="w-4 h-4 shrink-0 text-muted" />}
       </button>
       {expanded && (
         <div className="mt-3 space-y-3 border-t border-line pt-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <button type="button" disabled={!!busy} onClick={() => void runCheck('stock')}
-              className="ios-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-50">
+              className="ios-btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold disabled:opacity-50">
               {busy === 'stock' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PackageCheck className="w-3.5 h-3.5" />}检查低库存
             </button>
             <button type="button" disabled={!!busy} onClick={() => void runCheck('ops')}
-              className="ios-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-50">
+              className="ios-btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold disabled:opacity-50">
               {busy === 'ops' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}检查运营提醒
             </button>
             <a href={ordersExportCSVUrl(accountFilter)} download
-              className="ios-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold">
-              <Download className="w-3.5 h-3.5" />导出对账 CSV{accountFilter ? `（当前账号）` : '（全部账号）'}
+              className="ios-btn-secondary inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold">
+              <Download className="w-3.5 h-3.5" />导出对账 CSV
             </a>
           </div>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-ink"><AlertTriangle className="w-3.5 h-3.5 text-amber-500" />发货异常与兜底记录</span>
-              <button type="button" disabled={!!busy} onClick={() => void loadExceptions()} className="text-[11px] font-bold text-emerald-600 hover:underline">刷新</button>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-ink"><AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-500" />发货异常与兜底记录</span>
+              <button type="button" disabled={!!busy} onClick={() => void loadExceptions()} className="shrink-0 text-[11px] font-bold text-emerald-600 hover:underline">刷新</button>
             </div>
             {rows.length === 0 ? (
-              <div className="rounded-lg border border-line bg-canvas/60 px-3 py-4 text-center text-xs text-muted">暂无发货异常，订单流转正常</div>
+              <div className="rounded-lg border border-line bg-canvas/60 px-3 py-4 text-center text-xs text-ink/70">暂无发货异常，订单流转正常</div>
             ) : (
               <div className="max-h-60 space-y-1.5 overflow-y-auto">
                 {rows.map(row => (
-                  <div key={row.id} className="rounded-lg border border-line bg-canvas/60 px-3 py-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-ink truncate">{row.summary || row.event_type || '发货异常'}</span>
-                      <span className="shrink-0 text-[11px] text-muted">{formatTime(row.created_at)}</span>
+                  <div key={row.id} className="rounded-lg border border-line bg-surface-subtle px-3 py-2 text-xs">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="min-w-0 flex-1 truncate font-semibold text-ink">{row.summary || row.event_type || '发货异常'}</span>
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-ink/65">{formatTime(row.created_at)}</span>
                     </div>
                     {(row.reason || row.order_id) && (
-                      <div className="mt-0.5 text-[11px] text-muted truncate">{row.reason || `订单 ${row.order_id}`}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-ink/65">{row.reason || `订单 ${row.order_id}`}</div>
                     )}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          {message && <div className="text-[11px] text-emerald-600">{message}</div>}
+          {message && <div className="text-[11px] font-semibold text-emerald-700">{message}</div>}
         </div>
       )}
     </div>

@@ -120,7 +120,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <button onClick={onClose} className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-ink" aria-label="关闭 AI 设置"><X className="w-5 h-5" /></button>
         </div>
 
-        <div className="modal-body space-y-3">
+        <div className="modal-body space-y-3 pb-6">
           <div className="ios-card flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-bold text-ink"><Bot className="w-4 h-4 shrink-0 text-emerald-500" />启用 AI 自动回复</div>
@@ -135,7 +135,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
             <button type="button" onClick={onOpenAIModel} className="ios-card flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left">
               <span className="min-w-0">
                 <span className="block text-sm font-bold text-ink">大模型接入与 API Key</span>
-                <span className="block text-xs text-muted mt-0.5">选择服务商、填写密钥并测试连接，开启自由对话客服</span>
+                <span className="block text-xs text-ink/70 mt-0.5">选择服务商、填写密钥并测试连接，开启自由对话客服</span>
               </span>
               <Settings className="w-4 h-4 shrink-0 text-muted" />
             </button>
@@ -148,7 +148,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
               <button type="button" onClick={() => handleModeChange('full_service')} className={`min-h-9 rounded-md px-1.5 py-1.5 text-xs font-bold transition-colors ${!omniEnabled && settings.ai_mode === 'full_service' ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>全场景客服</button>
               <button type="button" onClick={() => handleModeChange('omni')} className={`min-h-9 rounded-md px-1.5 py-1.5 text-xs font-bold transition-colors ${omniEnabled ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>全能 AI</button>
             </div>
-            <p className="mt-2 text-xs leading-4 text-muted">{omniEnabled ? '任何问题都优先直连你的大模型，不限商品与店铺，AI 优先于关键词与默认回复；准确优先、不编造，默认低灵活度与 24 条上下文。' : settings.ai_mode === 'full_service' ? '直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。' : '仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。'}</p>
+            <p className="mt-2 text-xs leading-4 text-ink/75">{omniEnabled ? '任何问题都优先直连你的大模型，不限商品与店铺，AI 优先于关键词与默认回复；准确优先、不编造，默认低灵活度与 24 条上下文。' : settings.ai_mode === 'full_service' ? '直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。' : '仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。'}</p>
           </div>
 
           <div className="ios-card px-3.5 py-3">
@@ -162,11 +162,11 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
                 const selected = personaId === option.id;
                 return (
                   <button key={option.id} type="button" onClick={() => updateSettings({ persona_id: option.id })}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${selected ? 'border-emerald-500 bg-emerald-50 text-ink' : 'border-line/70 bg-surface-subtle text-muted hover:text-ink'}`}>
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${selected ? 'bg-emerald-500 text-white' : 'bg-surface-muted text-ink'}`}>{option.badge}</span>
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${selected ? 'border-emerald-500 bg-emerald-50 text-ink' : 'border-line bg-surface text-ink hover:border-emerald-300 hover:bg-emerald-50/40'}`}>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${selected ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-700'}`}>{option.badge}</span>
                     <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold">{option.name}</span>
-                      <span className="block truncate text-[10px] opacity-80">{option.tagline}</span>
+                      <span className="block truncate text-xs font-bold text-ink">{option.name}</span>
+                      <span className="block truncate text-[10px] text-ink/65">{option.tagline}</span>
                     </span>
                   </button>
                 );

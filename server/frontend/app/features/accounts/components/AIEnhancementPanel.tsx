@@ -114,27 +114,37 @@ export const AIEnhancementPanel: React.FC<AIEnhancementPanelProps> = ({ accountI
     } finally { setBusy(false); }
   };
 
+  const enabledCount = (settings.ai_tools_enabled !== false ? 1 : 0) + (settings.ai_stream_enabled === true ? 1 : 0) + ((settings.ai_daily_budget ?? 0) > 0 ? 1 : 0);
+  const entryClass = (active: boolean) =>
+    `flex min-h-10 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-bold transition-colors ${active ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-line/70 bg-surface-subtle text-ink hover:bg-surface-muted'}`;
+
   return (
-    <div className="ios-card px-3.5 py-3">
+    <div className="ios-card rounded-xl px-3.5 py-3">
       <button type="button" onClick={() => setExpanded(!expanded)} className="flex w-full items-center justify-between gap-2 text-left">
-        <span className="flex items-center gap-2 text-xs font-bold text-ink"><Cpu className="w-4 h-4 text-emerald-600" />AI 增强中心<span className="text-[10px] font-normal text-muted">工具 · 预算 · 账号模型 · 知识 · 用量</span></span>
-        {expanded ? <ChevronDown className="w-4 h-4 text-muted" /> : <ChevronRight className="w-4 h-4 text-muted" />}
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-sm font-extrabold text-ink"><Cpu className="w-4 h-4 shrink-0 text-emerald-600" />AI 增强中心</span>
+          <span className="mt-1 block text-[11px] text-muted">只读工具 · 预算 · 一店一模型 · 知识库 · 用量</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {expanded && enabledCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{enabledCount} 项启用</span>}
+          {expanded ? <ChevronDown className="w-4 h-4 text-muted" /> : <ChevronRight className="w-4 h-4 text-muted" />}
+        </span>
       </button>
       {expanded && (
-        <div className="mt-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-subtle px-3 py-2">
+        <div className="mt-3 space-y-2.5 border-t border-line/70 pt-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface-subtle px-3 py-2.5">
             <div className="min-w-0">
-              <div className="text-xs font-bold text-ink">只读事实工具调用</div>
-              <div className="mt-0.5 text-[11px] leading-4 text-muted">让 AI 实时查询订单阶段、卡密库存与商品价格，不再靠猜</div>
+              <div className="text-[13px] font-bold text-ink">只读事实工具调用</div>
+              <div className="mt-0.5 text-[11px] leading-4 text-muted">实时查询订单阶段、卡密库存与商品价格，不再靠猜</div>
             </div>
             <button type="button" aria-label="切换只读事实工具" className={switchClass(settings.ai_tools_enabled !== false)}
               onClick={() => onChange({ ...settings, ai_tools_enabled: settings.ai_tools_enabled === false })}>
               <span className={knobClass(settings.ai_tools_enabled !== false)} />
             </button>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-subtle px-3 py-2">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface-subtle px-3 py-2.5">
             <div className="min-w-0">
-              <div className="text-xs font-bold text-ink">流式试问输出</div>
+              <div className="text-[13px] font-bold text-ink">流式试问输出</div>
               <div className="mt-0.5 text-[11px] leading-4 text-muted">设置页试问逐字显示，减少等待感</div>
             </div>
             <button type="button" aria-label="切换流式输出" className={switchClass(settings.ai_stream_enabled === true)}
@@ -142,16 +152,22 @@ export const AIEnhancementPanel: React.FC<AIEnhancementPanelProps> = ({ accountI
               <span className={knobClass(settings.ai_stream_enabled === true)} />
             </button>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-subtle px-3 py-2">
-            <span className="text-xs font-bold text-ink">每日调用上限（0 不限）</span>
-            <input type="number" min="0" max="100000" value={settings.ai_daily_budget ?? 0}
-              onChange={event => onChange({ ...settings, ai_daily_budget: Math.max(0, parseInt(event.target.value, 10) || 0) })}
-              className="w-24 ios-input px-2 py-1 text-xs text-right" />
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface-subtle px-3 py-2">
+            <div className="min-w-0">
+              <span className="text-[13px] font-bold text-ink">每日调用上限</span>
+              <span className="ml-1.5 text-[11px] text-muted">0 为不限</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <input type="number" min="0" max="100000" aria-label="每日 AI 调用上限" value={settings.ai_daily_budget ?? 0}
+                onChange={event => onChange({ ...settings, ai_daily_budget: Math.max(0, parseInt(event.target.value, 10) || 0) })}
+                className="w-20 ios-input px-2 py-1 text-xs text-right" />
+              <span className="text-[11px] text-muted">次</span>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button type="button" onClick={() => toggleSection('model')} className="rounded-lg border border-line/70 bg-surface-subtle px-2 py-2 text-[11px] font-bold text-ink">账号级模型</button>
-            <button type="button" onClick={() => toggleSection('knowledge')} className="flex items-center justify-center gap-1 rounded-lg border border-line/70 bg-surface-subtle px-2 py-2 text-[11px] font-bold text-ink"><BookOpen className="w-3 h-3" />知识库</button>
-            <button type="button" onClick={() => toggleSection('usage')} className="flex items-center justify-center gap-1 rounded-lg border border-line/70 bg-surface-subtle px-2 py-2 text-[11px] font-bold text-ink"><BarChart3 className="w-3 h-3" />用量</button>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => toggleSection('model')} className={entryClass(section === 'model')}><Cpu className="w-4 h-4 text-emerald-600" />账号级模型</button>
+            <button type="button" onClick={() => toggleSection('knowledge')} className={entryClass(section === 'knowledge')}><BookOpen className="w-4 h-4 text-emerald-600" />知识库</button>
+            <button type="button" onClick={() => toggleSection('usage')} className={entryClass(section === 'usage')}><BarChart3 className="w-4 h-4 text-emerald-600" />用量</button>
           </div>
 
           {section === 'model' && (

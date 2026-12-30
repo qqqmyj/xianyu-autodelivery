@@ -117,11 +117,11 @@ const OrderList: React.FC = () => {
                 /* 订单刷新完成后提示结果。 */ () => showToast('订单已更新', 'success'),
                 /* 订单刷新失败后提示重试。 */ () => showToast('刷新订单失败，请重试', 'error'),
               );
-            }} aria-label="刷新本地订单列表" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:bg-canvas hover:text-ink   transition-colors shadow-xs" title="刷新本地订单列表">
+            }} aria-label="刷新本地订单列表" className="wp-readable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink/75 hover:text-ink transition-colors shadow-xs" title="刷新本地订单列表">
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button onClick={handleSync} title="拉取历史旧订单（需闲鱼号已开通鱼小铺；新订单会自动实时入库无需手动点此同步）" className="xhy-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold">
-                <Truck className="w-4 h-4 text-amber-300" />
+                <Truck className="w-4 h-4 text-current" />
                 同步历史订单
             </button>
         </div>
@@ -129,7 +129,7 @@ const OrderList: React.FC = () => {
 
       <OpsCenterPanel accountFilter={accountFilter} />
 
-      <div className="ios-card rounded-xl overflow-hidden shadow-lg border-0 bg-white">
+      <div className="ios-card wp-readable rounded-xl overflow-hidden shadow-lg border-0 bg-white">
         <OrderFilterBar
           filter={filter}
           onFilterChange={handleFilterChange}

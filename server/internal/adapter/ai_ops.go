@@ -54,6 +54,10 @@ func (a *AIOps) GetAccountModel(ctx context.Context, userID int64, cookieID stri
 	if err != nil {
 		return nil, err
 	}
+	// 历史 base_url 列带有默认地址，只有 ai_protocol 非空才代表显式保存过账号级覆盖。
+	if strings.TrimSpace(cfg.AIProtocol) == "" {
+		return &server.AccountModelSummary{}, nil
+	}
 	return &server.AccountModelSummary{
 		Model:            cfg.ModelName,
 		BaseURL:          cfg.BaseURL,

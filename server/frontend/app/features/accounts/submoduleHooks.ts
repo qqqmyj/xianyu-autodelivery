@@ -46,7 +46,7 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
   // bindingsLoadError 保存通知绑定加载错误。
   const [bindingsLoadError, setBindingsLoadError] = useState('');
   // aiSettings 保存账号 AI 编辑草稿。
-  const [aiSettings, setAiSettings] = useState<AIReplySettings>({ ai_enabled: false, auto_adjust_price_enabled: false, max_discount_percent: 10, max_discount_amount: 100, max_bargain_rounds: 3, custom_prompts: '', ai_mode: 'bargain_only', order_context_enabled: false, persona_id: 'warm_seller', persona_custom: '', shop_knowledge: '', ai_temperature: 0.7, chat_context_limit: 16, ai_omni_enabled: false });
+  const [aiSettings, setAiSettings] = useState<AIReplySettings>({ ai_enabled: false, auto_adjust_price_enabled: false, max_discount_percent: 10, max_discount_amount: 100, max_bargain_rounds: 3, custom_prompts: '', ai_mode: 'bargain_only', order_context_enabled: false, persona_id: 'warm_seller', persona_custom: '', shop_knowledge: '', ai_temperature: 0.7, chat_context_limit: 16, ai_omni_enabled: false, ai_tools_enabled: true, ai_daily_budget: 0, ai_stream_enabled: false, ai_protocol: '' });
   // saving 表示编辑、AI 或暂停动作是否正在保存。
   const [saving, setSaving] = useState(false);
   // passwordLoginView 保存密码登录刷新授权状态。
@@ -185,6 +185,10 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
         ...(settings.ai_temperature === undefined ? {} : { ai_temperature: settings.ai_temperature }),
         ...(settings.chat_context_limit === undefined ? {} : { chat_context_limit: settings.chat_context_limit }),
         ai_omni_enabled: settings.ai_omni_enabled ?? false,
+        ai_tools_enabled: settings.ai_tools_enabled ?? true,
+        ai_daily_budget: settings.ai_daily_budget ?? 0,
+        ai_stream_enabled: settings.ai_stream_enabled ?? false,
+        ai_protocol: settings.ai_protocol ?? '',
       });
     } catch (/* error 保存 AI 设置读取请求的失败原因，过期请求不会更新当前界面。 */ error) {
       // error 保存 AI 设置读取失败原因。

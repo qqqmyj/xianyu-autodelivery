@@ -160,7 +160,7 @@ func (s *Server) putAccountModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.ClearOverride {
-		req.Model, req.BaseURL, req.APIKey, req.ClearKey = "", "", "", true
+		req.Model, req.BaseURL, req.Protocol, req.APIKey, req.ClearKey = "", "", "", "", true
 	}
 	if err := ops.SaveAccountModel(r.Context(), sess.UserID, cookieID, req.Model, req.BaseURL, req.Protocol, req.APIKey, req.ClearKey); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())

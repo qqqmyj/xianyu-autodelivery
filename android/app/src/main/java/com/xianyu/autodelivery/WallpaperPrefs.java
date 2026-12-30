@@ -359,9 +359,12 @@ public final class WallpaperPrefs {
         double soft = Math.max(0.12, card - 0.06);
         // 弹窗承载表单和长段文字，保持更高不透明度避免透出背后页面造成叠影。
         double modal = Math.min(0.97, Math.max(0.92, card + 0.24));
+        // 承载说明文字与表单的卡片保留最低可读性，避免壁纸过透时文字无法辨认。
+        double readable = Math.max(0.84, card);
         String cardS = String.format(java.util.Locale.ROOT, "%.3f", card);
         String softS = String.format(java.util.Locale.ROOT, "%.3f", soft);
         String modalS = String.format(java.util.Locale.ROOT, "%.3f", modal);
+        String readableS = String.format(java.util.Locale.ROOT, "%.3f", readable);
         String dimS = String.format(java.util.Locale.ROOT, "%.3f", c.dim / 100.0);
         String opS = String.format(java.util.Locale.ROOT, "%.3f", c.opacity / 100.0);
 
@@ -414,6 +417,7 @@ public final class WallpaperPrefs {
                 + "html[data-wallpaper=\"on\"] .wp-solid"
                 + "{background-color:rgb(var(--color-white) / ").append(modalS).append(")!important;"
                 + "--tw-bg-opacity:").append(modalS).append("!important;}")
+          .append("html[data-wallpaper=\"on\"] .wp-readable{background-color:rgb(var(--color-surface) / ").append(readableS).append(")!important;--tw-bg-opacity:").append(readableS).append("!important;backdrop-filter:blur(6px);}")
           .append("html[data-wallpaper=\"on\"] .ios-btn-secondary:hover{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}");
@@ -422,7 +426,7 @@ public final class WallpaperPrefs {
             String off = "html[data-wallpaper=\"on\"][data-theme=\"dark\"] ";
             sb.append(off).append("body::before,").append(off).append("body::after,").append(off).append("#xy-wp-video{display:none!important;}")
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
-              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
+              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary,.wp-readable"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
               .append(off).append(".modal-overlay-centered .modal-container,")
               .append(off).append(".modal-overlay-centered .modal-header,")
@@ -433,7 +437,7 @@ public final class WallpaperPrefs {
             String off = "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) ";
             sb.append(off).append("body::before,").append(off).append("body::after,").append(off).append("#xy-wp-video{display:none!important;}")
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
-              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
+              .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary,.wp-readable"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
               .append(off).append(".modal-overlay-centered .modal-container,")
               .append(off).append(".modal-overlay-centered .modal-header,")

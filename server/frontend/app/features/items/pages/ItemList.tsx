@@ -407,7 +407,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             <button
                 onClick={handleSync}
                 disabled={loading || !selectedAccount}
-                className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-canvas transition disabled:opacity-45"
+                className="wp-readable inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-canvas transition disabled:opacity-45"
             >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 同步商品
@@ -429,10 +429,10 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             role="tab"
             aria-selected={accountFilter === ''}
             onClick={() => { setAccountFilter(''); setListPage(1); }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${accountFilter === '' ? 'bg-brand text-on-contrast shadow-xs' : 'bg-surface text-muted hover:text-ink border border-line/70'}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${accountFilter === '' ? 'bg-brand text-on-contrast shadow-xs' : 'wp-readable bg-surface text-ink border border-line/70'}`}
           >
             <span>全部账号</span>
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${accountFilter === '' ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-muted'}`}>{items.length}</span>
+            <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${accountFilter === '' ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{items.length}</span>
           </button>
           {accounts.map(account => {
             const active = accountFilter === account.id;
@@ -446,39 +446,39 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 aria-selected={active}
                 title={account.remark || account.nickname || account.id}
                 onClick={() => { setAccountFilter(account.id); setSelectedAccount(account.id); setListPage(1); }}
-                className={`inline-flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${active ? 'bg-brand text-on-contrast shadow-xs' : 'bg-surface text-muted hover:text-ink border border-line/70'}`}
+                className={`inline-flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${active ? 'bg-brand text-on-contrast shadow-xs' : 'wp-readable bg-surface text-ink border border-line/70'}`}
               >
                 <span className="truncate">{label}</span>
-                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-muted'}`}>{count}</span>
+                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{count}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line/70 bg-surface p-2">
-            <div className="relative min-w-[130px] flex-1">
-              <ArrowUpDown className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+      <div className="wp-readable flex flex-wrap items-center gap-2 rounded-xl border border-line/70 bg-surface p-2">
+            <div className="relative min-w-[150px] flex-1">
+              <ArrowUpDown className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink/60 pointer-events-none" />
               <select
                 id="item-sort-mode"
                 aria-label="按发布时间或价格排序商品列表"
-                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs"
+                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs font-semibold text-ink"
                 value={sortMode}
                 onChange={event => changeSortMode(event.target.value as ItemSortMode)}
               >
-                <option value="newest">最新发布优先</option>
-                <option value="oldest">最早发布优先</option>
-                <option value="updated_desc">最近更新优先</option>
+                <option value="newest">最新发布</option>
+                <option value="oldest">最早发布</option>
+                <option value="updated_desc">最近更新</option>
                 <option value="price_desc">价格从高到低</option>
                 <option value="price_asc">价格从低到高</option>
               </select>
             </div>
-            <div className="relative min-w-[140px] flex-1">
-              <Filter className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+            <div className="relative min-w-[150px] flex-1">
+              <Filter className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-ink/60 pointer-events-none" />
               <select
                 id="item-rule-filter"
                 aria-label="按交易自动化规则筛选商品列表"
-                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs"
+                className="ios-input w-full pl-8 pr-7 py-1.5 rounded-lg text-xs font-semibold text-ink"
                 value={ruleFilter}
                 onChange={/* event 是规则筛选下拉框的选择事件；切换后回到列表第一页。 */ event => { setRuleFilter(event.target.value as RuleCoverageFilter); setListPage(1); }}
               >
@@ -492,7 +492,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             <div role="group" aria-label="商品展示方式" className="flex shrink-0 rounded-lg bg-surface-subtle p-0.5">
               {(['card', 'list'] as const).map(/* mode 是一种展示模式按钮。 */ mode => (
                 <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={/* 点击切换到该展示模式。 */ () => changeViewMode(mode)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-bold ${viewMode === mode ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted'}`}>
+                  className={`rounded-md px-3 py-1.5 text-xs font-bold ${viewMode === mode ? 'bg-brand text-on-contrast shadow-xs' : 'text-ink/70'}`}>
                   {mode === 'card' ? '卡片' : '列表'}
                 </button>
               ))}
