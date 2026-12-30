@@ -1,4 +1,4 @@
-import { Bell,Check,Clock,Globe,Key,Loader2,X } from 'lucide-react';
+import { Bell, Check, Clock, Globe, Key, Loader2, PackageCheck, ShieldCheck, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import type { NotificationChannel } from '../api';
@@ -10,6 +10,42 @@ import { notificationChannelTypeLabel,type ConsignProofMode,type ManualTakeoverS
 import { ConsignProofSettings } from './ConsignProofSettings';
 import { ManualTakeoverSettings } from './ManualTakeoverSettings';
 import { ReplyMergeSettings } from './ReplyMergeSettings';
+
+/** Group 是编辑账号弹窗内的统一分组卡片。 */
+const Group: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({ title, icon, children }) => (
+  <section className="ios-card p-3 space-y-2.5">
+    <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted">
+      {icon}
+      {title}
+    </div>
+    {children}
+  </section>
+);
+
+/** ToggleRow 是标题、说明与高对比开关合为一行的基础设置项。 */
+const ToggleRow: React.FC<{
+  title: string;
+  description: string;
+  checked: boolean;
+  onToggle: () => void;
+}> = ({ title, description, checked, onToggle }) => (
+  <div className="flex items-start justify-between gap-3 p-3 bg-surface-subtle rounded-xl">
+    <div className="min-w-0">
+      <div className="font-bold text-ink text-sm flex items-center gap-1.5"><Check className="w-4 h-4 shrink-0 text-muted" />{title}</div>
+      <div className="mt-1 text-[11px] leading-[1.45] text-muted">{description}</div>
+    </div>
+    <button
+      type="button"
+      onClick={onToggle}
+      role="switch"
+      aria-label={title}
+      aria-checked={checked}
+      className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${checked ? 'bg-brand' : 'bg-neutral-300'}`}
+    >
+      <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${checked ? 'translate-x-6' : 'translate-x-0'}`} />
+    </button>
+  </div>
+);
 
 // AccountEditModal 负责账号备注、暂停、登录信息和通知绑定的编辑界面。
 export const AccountEditModal: React.FC<AccountEditModalProps> = ({
@@ -93,18 +129,18 @@ export const AccountEditModal: React.FC<AccountEditModalProps> = ({
     // handleChannelButtonClick 把渠道 ID 绑定到当前选项的点击事件。
     const handleChannelButtonClick = () => handleChannelClick(Number(channel.id));
     return (
-      <label key={channel.id} className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors">
+      <label key={channel.id} className="flex items-center gap-3 p-2.5 rounded-xl border border-line bg-surface-subtle cursor-pointer transition-colors">
         <button
           type="button"
           onClick={handleChannelButtonClick}
           disabled={!bindingsLoaded}
-          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0 ${checked ? 'bg-brand border-brand' : 'bg-white border-gray-300'}`}
+          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0 ${checked ? 'bg-brand border-brand' : 'bg-surface border-line'}`}
         >
-          {checked && <Check className="w-3.5 h-3.5 text-white" />}
+          {checked && <Check className="w-3.5 h-3.5 text-on-contrast" />}
         </button>
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-gray-900 text-sm">{channel.name}</div>
-          <div className="text-xs text-gray-500">{notificationChannelTypeLabel(channel.type)}{channel.enabled ? '' : ' · 已停用'}</div>
+          <div className="font-bold text-ink text-xs">{channel.name}</div>
+          <div className="text-[11px] text-muted">{notificationChannelTypeLabel(channel.type)}{channel.enabled ? '' : ' · 已停用'}</div>
         </div>
       </label>
     );
@@ -113,220 +149,195 @@ export const AccountEditModal: React.FC<AccountEditModalProps> = ({
   return createPortal(
     <div className="modal-overlay-centered">
       <div className="modal-container" style={{ maxWidth: '600px' }}>
-        <div className="modal-header flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-xl font-semibold tracking-tight text-ink">编辑账号</h3>
-            <p className="text-xs text-muted mt-1 truncate">{account.nickname || account.remark || account.id}</p>
+        <div className="modal-header flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold tracking-tight text-ink">编辑账号</h3>
+            <p className="text-[11px] text-muted mt-0.5 truncate">{account.nickname || account.remark || account.id}</p>
           </div>
-          <button type="button" aria-label="关闭" onClick={handleClose} className="p-2 rounded-[9px] hover:bg-surface-subtle transition-colors flex-shrink-0">
-            <X className="w-4 h-4 text-slate-500" />
+          <button type="button" aria-label="关闭" onClick={handleClose} className="p-2 rounded-lg hover:bg-surface-subtle transition-colors flex-shrink-0">
+            <X className="w-4 h-4 text-muted" />
           </button>
         </div>
 
-        <div className="modal-body space-y-6">
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">账号ID</label>
-            <input type="text" value={account.id} disabled className="w-full ios-input px-4 py-3 rounded-xl bg-gray-50 text-gray-500" />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">备注</label>
-            <input
-              type="text"
-              value={editForm.remark}
-              onChange={handleRemarkChange}
-              placeholder="为账号添加备注"
-              className="w-full ios-input px-4 py-3 rounded-xl"
-            />
-          </div>
-
-          {proxyNodes.length > 0 && (
-            <div className="rounded-xl border border-line bg-canvas p-4 space-y-2">
-              <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Globe className="w-4 h-4 text-muted" />
-                出口代理节点
-              </label>
-              <select
-                value={editForm.proxy_id || ''}
-                onChange={e => updateField('proxy_id', e.target.value)}
-                className="w-full ios-input px-3.5 py-2.5 rounded-xl bg-surface text-sm font-medium text-ink"
-              >
-                <option value="">本机直连网络</option>
-                {proxyNodes.map(node => (
-                  <option key={node.id} value={node.id}>
-                    {node.name}
-                    {node.last_exit_ip ? ` · ${node.last_exit_ip}` : ` · ${node.host}:${node.port}`}
-                    {node.city ? ` (${node.city})` : ''}
-                    {!node.enabled ? ' [已停用]' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Cookie</label>
-            <textarea
-              value={editForm.cookie}
-              onChange={handleCookieChange}
-              placeholder="更新账号Cookie"
-              className="w-full ios-input px-4 py-3 rounded-xl h-32 resize-none font-mono text-xs"
-            />
-            <p className="text-xs text-gray-500 mt-1">账号触发风控时重新扫码无效：请在网页版闲鱼消息页人工通过验证，再到浏览器网络面板搜索 token，复制该请求的 Cookie 粘贴到这里。</p>
-            <p className="text-xs text-gray-500 mt-1">当前Cookie长度: {editForm.cookie.length} 字符</p>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 p-4 bg-gray-50 rounded-xl">
-            <div className="min-w-0">
-              <div className="font-bold text-gray-900 flex items-center gap-2"><Check className="w-4 h-4 text-green-500" />自动发货</div>
-              <div className="text-xs text-gray-500">买家付款后自动发送卡密/模板消息（自动化总开关）；只负责发货内容，不会改变闲鱼订单状态</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleAutoConfirmToggle}
-              role="switch"
-              aria-checked={editForm.auto_confirm}
-              className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_confirm ? 'bg-brand' : 'bg-gray-300'}`}
-            >
-              <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_confirm ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 p-4 bg-gray-50 rounded-xl">
-            <div className="min-w-0">
-              <div className="font-bold text-gray-900 flex items-center gap-2"><Check className="w-4 h-4 text-green-500" />自动确认发货</div>
-              <div className="text-xs text-gray-500">发完卡密后自动调闲鱼"已发货"接口，订单才会变为已发货（需同时开启上方「自动发货」）；慢充业务建议关闭，避免触发买家自动收货倒计时</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleAutoConsignToggle}
-              role="switch"
-              aria-checked={editForm.auto_consign}
-              className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_consign ? 'bg-brand' : 'bg-gray-300'}`}
-            >
-              <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_consign ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
-
-          <ConsignProofSettings
-            mode={editForm.consign_proof_mode}
-            text={editForm.consign_proof_text}
-            error={consignProofError}
-            onModeChange={handleConsignProofModeChange}
-            onTextChange={handleConsignProofTextChange}
-          />
-
-          <div className="flex items-center justify-between gap-4 p-4 bg-gray-50 rounded-xl">
-            <div className="min-w-0">
-              <div className="font-bold text-gray-900 flex items-center gap-2"><Check className="w-4 h-4 text-green-500" />自动免拼</div>
-              <div className="text-xs text-gray-500">仅在收到“我已小刀，待刀成”系统消息时调用免拼；成功小刀待发货后才会发卡</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleAutoBargainToggle}
-              role="switch"
-              aria-checked={editForm.auto_bargain}
-              className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_bargain ? 'bg-brand' : 'bg-gray-300'}`}
-            >
-              <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_bargain ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
-          </div>
-
-          <div className="p-4 bg-gray-50 rounded-xl">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <div className="font-bold text-gray-900 flex items-center gap-2"><Check className="w-4 h-4 text-green-500" />售出后自动上架</div>
-                <div className="text-xs text-gray-500">商品售出后，通过网页端编辑接口把商品改回在售；库存为 0 时补回最小库存（单规格为 1）</div>
+        <div className="modal-body space-y-3">
+          <Group title="账号资料" icon={<UserRound className="w-3.5 h-3.5" />}>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-bold text-muted mb-1">账号ID</label>
+                <input type="text" value={account.id} disabled className="w-full ios-input px-3 py-2 rounded-xl bg-surface-subtle text-sm text-muted" />
               </div>
-              <button
-                type="button"
-                onClick={handleAutoRelistToggle}
-                role="switch"
-                aria-label="售出后自动上架"
-                aria-checked={editForm.auto_relist}
-                className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_relist ? 'bg-brand' : 'bg-gray-300'}`}
-              >
-                <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_relist ? 'translate-x-6' : 'translate-x-0'}`} />
-              </button>
+              <div>
+                <label className="block text-[11px] font-bold text-muted mb-1">备注</label>
+                <input
+                  type="text"
+                  value={editForm.remark}
+                  onChange={handleRemarkChange}
+                  placeholder="为账号添加备注"
+                  className="w-full ios-input px-3 py-2 rounded-xl text-sm"
+                />
+              </div>
             </div>
-            <p className="mt-3 text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2 leading-relaxed">
-              注意：仅个人闲鱼账号适用，且只支持网页端可编辑的类目；不支持的类目不会上架，只会在日志中说明原因。该功能会以全量覆盖方式提交商品，请先确认商品能在商品管理中正常调整库存。鱼小铺用户请勿开启，直接使用商品管理中的库存功能。
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2"><Clock className="w-4 h-4 text-blue-500" />暂停处理时长（分钟）</label>
-            <input
-              type="number"
-              value={editForm.pause_duration}
-              onChange={handlePauseDurationChange}
-              placeholder="0"
-              min="0"
-              max="1440"
-              className="w-full ios-input px-4 py-3 rounded-xl"
-            />
-            <p className="text-xs text-gray-500 mt-1">设置后会暂停处理该账号的订单，到时间后自动恢复</p>
-            {editForm.pause_duration > 0 && !account.paused && editForm.pause_duration === (account.pause_duration || 0) && (
-              <button type="button" disabled={saving} onClick={handleRestartPause} className="mt-3 px-4 py-2 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100 text-sm font-bold disabled:opacity-50">
-                立即按当前时长重新暂停
-              </button>
+            {proxyNodes.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-muted">
+                  <Globe className="w-3.5 h-3.5" />
+                  出口代理节点
+                </label>
+                <select
+                  value={editForm.proxy_id || ''}
+                  onChange={e => updateField('proxy_id', e.target.value)}
+                  className="w-full ios-input px-3 py-2 rounded-xl text-sm font-medium text-ink"
+                >
+                  <option value="">本机直连网络</option>
+                  {proxyNodes.map(node => (
+                    <option key={node.id} value={node.id}>
+                      {node.name}
+                      {node.last_exit_ip ? ` · ${node.last_exit_ip}` : ` · ${node.host}:${node.port}`}
+                      {node.city ? ` (${node.city})` : ''}
+                      {!node.enabled ? ' [已停用]' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
-          </div>
+          </Group>
 
-          <ManualTakeoverSettings
-            minutes={editForm.manual_takeover_minutes}
-            scope={editForm.manual_takeover_scope}
-            error={manualTakeoverError}
-            onMinutesChange={handleManualTakeoverMinutesChange}
-            onScopeChange={handleManualTakeoverScopeChange}
-          />
+          <Group title="登录凭证" icon={<Key className="w-3.5 h-3.5" />}>
+            <div>
+              <label className="block text-[11px] font-bold text-muted mb-1">Cookie</label>
+              <textarea
+                value={editForm.cookie}
+                onChange={handleCookieChange}
+                placeholder="更新账号Cookie"
+                className="w-full ios-input px-3 py-2 rounded-xl h-24 resize-none font-mono text-xs"
+              />
+              <div className="mt-1 flex items-start justify-between gap-3 text-[11px] leading-4 text-muted">
+                <span>账号触发风控时重新扫码无效：请在网页版闲鱼消息页人工通过验证，再到浏览器网络面板搜索 token，复制该请求的 Cookie 粘贴到这里。</span>
+                <span className="shrink-0">当前Cookie长度: {editForm.cookie.length} 字符</span>
+              </div>
+            </div>
+          </Group>
 
-          <ReplyMergeSettings seconds={editForm.reply_merge_seconds} error={replyMergeError} onSecondsChange={handleReplyMergeSecondsChange} />
-
-          <div className="border-t border-gray-200 pt-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><Key className="w-5 h-5 text-blue-500" />登录信息</h3>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-blue-50 p-4">
-                <div>
-                  <div className="font-bold text-gray-900">保存登录信息</div>
-                  <div className="mt-1 text-xs text-gray-500">状态直接读取并修改闲鱼官方长登录设置</div>
-                  {longLogin.error && <div className="mt-1 text-xs text-red-600">{longLogin.error}</div>}
+          <Group title="发货自动化" icon={<PackageCheck className="w-3.5 h-3.5" />}>
+            <ToggleRow
+              checked={editForm.auto_confirm}
+              description="买家付款后自动发送卡密/模板消息（自动化总开关）；只负责发货内容，不会改变闲鱼订单状态"
+              onToggle={handleAutoConfirmToggle}
+              title="自动发货"
+            />
+            <ToggleRow
+              checked={editForm.auto_consign}
+              description="发完卡密后自动调闲鱼「已发货」接口，订单才会变为已发货（需同时开启上方「自动发货」）；慢充业务建议关闭，避免触发买家自动收货倒计时"
+              onToggle={handleAutoConsignToggle}
+              title="自动确认发货"
+            />
+            <ConsignProofSettings
+              mode={editForm.consign_proof_mode}
+              text={editForm.consign_proof_text}
+              error={consignProofError}
+              onModeChange={handleConsignProofModeChange}
+              onTextChange={handleConsignProofTextChange}
+            />
+            <ToggleRow
+              checked={editForm.auto_bargain}
+              description="仅在收到“我已小刀，待刀成”系统消息时调用免拼；成功小刀待发货后才会发卡"
+              onToggle={handleAutoBargainToggle}
+              title="自动免拼"
+            />
+            <div className="p-3 bg-surface-subtle rounded-xl space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-bold text-ink text-sm flex items-center gap-1.5"><Check className="w-4 h-4 shrink-0 text-muted" />售出后自动上架</div>
+                  <div className="mt-1 text-[11px] leading-[1.45] text-muted">商品售出后，通过网页端编辑接口把商品改回在售；库存为 0 时补回最小库存（单规格为 1）</div>
                 </div>
                 <button
                   type="button"
-                  aria-label="保存登录信息"
-                  disabled={longLogin.loading || longLogin.saving || !longLogin.canOpen}
-                  onClick={handleLongLoginToggle}
-                  className={`relative h-8 w-14 flex-shrink-0 rounded-full transition-colors ${longLogin.enabled ? 'bg-brand' : 'bg-gray-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+                  onClick={handleAutoRelistToggle}
+                  role="switch"
+                  aria-label="售出后自动上架"
+                  aria-checked={editForm.auto_relist}
+                  className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_relist ? 'bg-brand' : 'bg-neutral-300'}`}
                 >
-                  <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-on-accent shadow-md transition-transform ${longLogin.enabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                  <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_relist ? 'translate-x-6' : 'translate-x-0'}`} />
                 </button>
               </div>
+              <p className="text-[11px] leading-4 text-muted border border-line rounded-lg px-2.5 py-2">
+                注意：仅个人闲鱼账号适用，且只支持网页端可编辑的类目；不支持的类目不会上架，只会在日志中说明原因。该功能会以全量覆盖方式提交商品，请先确认商品能在商品管理中正常调整库存。鱼小铺用户请勿开启，直接使用商品管理中的库存功能。
+              </p>
             </div>
-          </div>
+          </Group>
+
+          <Group title="暂停与回复节奏" icon={<SlidersHorizontal className="w-3.5 h-3.5" />}>
+            <div className="p-3 bg-surface-subtle rounded-xl">
+              <label className="flex items-center gap-1.5 text-sm font-bold text-ink"><Clock className="w-4 h-4 text-muted" />暂停处理时长（分钟）</label>
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="number"
+                  value={editForm.pause_duration}
+                  onChange={handlePauseDurationChange}
+                  placeholder="0"
+                  min="0"
+                  max="1440"
+                  className="w-24 ios-input px-3 py-2 rounded-xl text-sm"
+                />
+                <span className="text-[11px] text-muted">设置后暂停该账号订单处理，到时间自动恢复</span>
+              </div>
+              {editForm.pause_duration > 0 && !account.paused && editForm.pause_duration === (account.pause_duration || 0) && (
+                <button type="button" disabled={saving} onClick={handleRestartPause} className="mt-2 px-3 py-1.5 rounded-lg bg-surface-subtle border border-line text-ink hover:opacity-80 text-xs font-bold disabled:opacity-50">
+                  立即按当前时长重新暂停
+                </button>
+              )}
+            </div>
+            <ManualTakeoverSettings
+              minutes={editForm.manual_takeover_minutes}
+              scope={editForm.manual_takeover_scope}
+              error={manualTakeoverError}
+              onMinutesChange={handleManualTakeoverMinutesChange}
+              onScopeChange={handleManualTakeoverScopeChange}
+            />
+            <ReplyMergeSettings seconds={editForm.reply_merge_seconds} error={replyMergeError} onSecondsChange={handleReplyMergeSecondsChange} />
+          </Group>
+
+          <Group title="登录信息" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+            <div className="flex items-center justify-between gap-3 p-3 bg-surface-subtle rounded-xl">
+              <div>
+                <div className="font-bold text-ink text-sm">保存登录信息</div>
+                <div className="mt-0.5 text-[11px] text-muted">状态直接读取并修改闲鱼官方长登录设置</div>
+                {longLogin.error && <div className="mt-1 text-[11px] text-red-500">{longLogin.error}</div>}
+              </div>
+              <button
+                type="button"
+                aria-label="保存登录信息"
+                disabled={longLogin.loading || longLogin.saving || !longLogin.canOpen}
+                onClick={handleLongLoginToggle}
+                className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors relative ${longLogin.enabled ? 'bg-brand' : 'bg-neutral-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-on-accent shadow-md transition-transform ${longLogin.enabled ? 'translate-x-6' : 'translate-x-0'}`} />
+              </button>
+            </div>
+          </Group>
 
           {(notifChannels.length > 0 || bindingsLoading || bindingsLoadError) && (
-            <div className="border-t border-gray-200 pt-6">
-              <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2"><Bell className="w-5 h-5 text-blue-500" />通知渠道绑定</h3>
-              <p className="text-xs text-gray-500 mb-4">勾选后，该账号的 token 失效、自动恢复失败、风控验证等事件会推送到这些渠道</p>
-              {bindingsLoading && <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" />正在加载通知绑定</div>}
+            <Group title="通知渠道绑定" icon={<Bell className="w-3.5 h-3.5" />}>
+              <p className="text-[11px] text-muted">勾选后，该账号的 token 失效、自动恢复失败、风控验证等事件会推送到这些渠道</p>
+              {bindingsLoading && <div className="flex items-center gap-2 text-xs text-muted"><Loader2 className="w-4 h-4 animate-spin" />正在加载通知绑定</div>}
               {bindingsLoadError && !bindingsLoading && (
-                <div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 flex items-center justify-between gap-3">
+                <div className="rounded-xl bg-surface-subtle border border-line p-2.5 text-xs text-ink flex items-center justify-between gap-3">
                   <span>{bindingsLoadError}</span>
                   <button type="button" className="font-bold whitespace-nowrap" onClick={handleRetryBindings}>重试</button>
                 </div>
               )}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {notifChannels.map(renderNotificationChannel)}
               </div>
-            </div>
+            </Group>
           )}
         </div>
 
         <div className="modal-footer">
-          <div className="flex gap-3 w-full">
-            <button onClick={handleClose} className="flex-1 px-6 py-3 rounded-xl font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors" disabled={saving}>取消</button>
-            <button onClick={handleSave} className="flex-1 ios-btn-primary px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2" disabled={saving || consignProofError !== '' || manualTakeoverError !== '' || replyMergeError !== ''}>
+          <div className="flex gap-2.5 w-full">
+            <button onClick={handleClose} className="flex-1 py-2.5 rounded-xl font-bold ios-btn-secondary" disabled={saving}>取消</button>
+            <button onClick={handleSave} className="flex-1 ios-btn-primary py-2.5 rounded-xl font-bold flex items-center justify-center gap-2" disabled={saving || consignProofError !== '' || manualTakeoverError !== '' || replyMergeError !== ''}>
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               {saving ? '保存中...' : '保存'}
             </button>

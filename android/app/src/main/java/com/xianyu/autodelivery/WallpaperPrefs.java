@@ -28,8 +28,12 @@ public final class WallpaperPrefs {
     private static final String IMG_JPG = "image.jpg";
     private static final String IMG_PNG = "image.png";
     private static final String IMG_WEBP = "image.webp";
+    private static final String VID_MP4 = "video.mp4";
+    private static final String VID_WEBM = "video.webm";
     private static final int MAX_RAW_BYTES = 4 * 1024 * 1024;
     private static final int MAX_EDGE = 1920;
+    private static final int MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+    private static final int MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
     private WallpaperPrefs() {
     }
@@ -43,6 +47,7 @@ public final class WallpaperPrefs {
         public int cardAlpha = 68;    // 卡片不透明度 15~100 %
         public String fit = "cover";  // cover / contain / tile
         public String scope = "both"; // both / light / dark
+        public String media = "image";// image / video
         public int version = 1;       // 换图递增，避免 WebView 缓存旧图
 
         public String toJsonString(Context ctx) {
@@ -55,8 +60,10 @@ public final class WallpaperPrefs {
                 o.put("cardAlpha", cardAlpha);
                 o.put("fit", fit);
                 o.put("scope", scope);
+                o.put("media", media);
                 o.put("version", version);
                 o.put("hasImage", imageFile(ctx) != null);
+                o.put("hasVideo", videoFile(ctx) != null);
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -86,6 +93,10 @@ public final class WallpaperPrefs {
                 if (o.has("scope")) {
                     String v = o.optString("scope", "both");
                     if ("light".equals(v) || "dark".equals(v) || "both".equals(v)) c.scope = v;
+                }
+                if (o.has("media")) {
+                    String v = o.optString("media", "image");
+                    if ("video".equals(v) || "image".equals(v)) c.media = v;
                 }
                 if (o.has("version")) c.version = Math.max(1, o.optInt("version", 1));
             } catch (Exception ignored) {
@@ -125,10 +136,37 @@ public final class WallpaperPrefs {
         return null;
     }
 
+    /** 返回当前动态壁纸视频文件，不存在时返回 null。 */
+    public static File videoFile(Context ctx) {
+        File d = new File(ctx.getFilesDir(), DIR);
+        for (String name : new String[]{VID_MP4, VID_WEBM}) {
+            File f = new File(d, name);
+            if (f.isFile() && f.length() > 0) return f;
+        }
+        return null;
+    }
+
+    /** 返回按 media 设定选中的壁纸媒体文件；目标类型缺失时回退到另一种已上传媒体。 */
+    private static File activeMediaFile(Context ctx, Config c) {
+        File preferred = "video".equals(c.media) ? videoFile(ctx) : imageFile(ctx);
+        return preferred != null ? preferred : ("video".equals(c.media) ? imageFile(ctx) : videoFile(ctx));
+    }
+
+    /** 判断当前实际生效的媒体类型（image / video / none）。 */
+    private static String activeMedia(Context ctx, Config c) {
+        if (!c.enabled) return "none";
+        if ("video".equals(c.media) && videoFile(ctx) != null) return "video";
+        if (imageFile(ctx) != null) return "image";
+        if (videoFile(ctx) != null) return "video";
+        return "none";
+    }
+
     public static String mimeOf(File f) {
         String n = f.getName().toLowerCase(java.util.Locale.ROOT);
         if (n.endsWith(".png")) return "image/png";
         if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".webm")) return "video/webm";
+        if (n.endsWith(".mp4")) return "video/mp4";
         return "image/jpeg";
     }
 
@@ -164,7 +202,7 @@ public final class WallpaperPrefs {
         if (uri == null) return false;
         File d = dir(ctx);
         try {
-            byte[] raw = readAll(ctx.getContentResolver().openInputStream(uri), 30 * 1024 * 1024);
+            byte[] raw = readAll(ctx.getContentResolver().openInputStream(uri), MAX_IMAGE_BYTES + 1);
             if (raw == null || raw.length == 0) return false;
             String ext = IMG_JPG;
             byte[] out = raw;
@@ -211,6 +249,7 @@ public final class WallpaperPrefs {
             if (!tmp.renameTo(dst)) return false;
             Config c = load(ctx);
             c.enabled = true;
+            c.media = "image";
             c.version++;
             save(ctx, c);
             return true;
@@ -218,6 +257,52 @@ public final class WallpaperPrefs {
             android.util.Log.w("XianyuWallpaper", "save wallpaper failed", e);
             return false;
         }
+    }
+
+    /** 从相册选中的视频原样保存为动态壁纸（限 20MB，支持 mp4 / webm）。 */
+    public static boolean saveVideo(Context ctx, Uri uri) {
+        if (uri == null) return false;
+        File d = dir(ctx);
+        try {
+            String mime = ctx.getContentResolver().getType(uri);
+            String ext = VID_MP4;
+            if (mime != null && mime.toLowerCase(java.util.Locale.ROOT).contains("webm")) ext = VID_WEBM;
+            else if (mime != null && !mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) return false;
+            byte[] raw = readAll(ctx.getContentResolver().openInputStream(uri), MAX_VIDEO_BYTES + 1);
+            if (raw == null || raw.length == 0 || raw.length > MAX_VIDEO_BYTES) return false;
+            for (String name : new String[]{VID_MP4, VID_WEBM}) {
+                File old = new File(d, name);
+                if (!name.equals(ext) && old.exists()) old.delete();
+            }
+            File tmp = new File(d, ext + ".tmp");
+            File dst = new File(d, ext);
+            try (OutputStream fos = new FileOutputStream(tmp)) {
+                fos.write(raw);
+            }
+            if (dst.exists()) dst.delete();
+            if (!tmp.renameTo(dst)) return false;
+            Config c = load(ctx);
+            c.enabled = true;
+            c.media = "video";
+            c.version++;
+            save(ctx, c);
+            return true;
+        } catch (Exception e) {
+            android.util.Log.w("XianyuWallpaper", "save video wallpaper failed", e);
+            return false;
+        }
+    }
+
+    /** 在已上传的图片 / 视频之间切换，不重新上传时返回 false。 */
+    public static boolean switchMedia(Context ctx, String media) {
+        File target = "video".equals(media) ? videoFile(ctx) : imageFile(ctx);
+        if (target == null) return false;
+        Config c = load(ctx);
+        c.media = "video".equals(media) ? "video" : "image";
+        c.enabled = true;
+        c.version++;
+        save(ctx, c);
+        return true;
     }
 
     private static byte[] readAll(InputStream in, int limit) throws Exception {
@@ -234,10 +319,10 @@ public final class WallpaperPrefs {
         }
     }
 
-    /** 移除壁纸图片并关闭壁纸（保留滑块参数，方便下次换图继续用）。 */
+    /** 移除壁纸图片与视频并关闭壁纸（保留滑块参数，方便下次换图继续用）。 */
     public static void clear(Context ctx) {
         File d = dir(ctx);
-        for (String name : new String[]{IMG_JPG, IMG_PNG, IMG_WEBP}) {
+        for (String name : new String[]{IMG_JPG, IMG_PNG, IMG_WEBP, VID_MP4, VID_WEBM}) {
             File f = new File(d, name);
             if (f.exists()) f.delete();
         }
@@ -247,9 +332,15 @@ public final class WallpaperPrefs {
         save(ctx, c);
     }
 
-    /** 构造注入网页的 CSS：壁纸底层 + 半透明卡片表面，浅/深色可分别控制。 */
+    /** 当前生效的动态壁纸视频地址；非视频模式返回空串。 */
+    private static String videoUrl(Context ctx, Config c) {
+        return "video".equals(activeMedia(ctx, c)) ? "http://127.0.0.1:59188/wallpaper_video?v=" + c.version : "";
+    }
+
+    /** 构造注入网页的 CSS：图片或动态视频底层 + 半透明卡片表面，浅/深色可分别控制。 */
     public static String buildCss(Context ctx, Config c) {
-        if (!c.enabled || imageFile(ctx) == null) return "html[data-wallpaper]{--xy-wp:none}";
+        String kind = activeMedia(ctx, c);
+        if ("none".equals(kind)) return "html[data-wallpaper]{--xy-wp:none}";
         String url = "http://127.0.0.1:59188/wallpaper?v=" + c.version;
         String size;
         String repeat;
@@ -265,19 +356,32 @@ public final class WallpaperPrefs {
         }
         double card = c.cardAlpha / 100.0;
         double soft = Math.max(0.12, card - 0.06);
+        // 弹窗承载表单和长段文字，保持更高不透明度避免透出背后页面造成叠影。
+        double modal = Math.min(0.97, Math.max(0.92, card + 0.24));
         String cardS = String.format(java.util.Locale.ROOT, "%.3f", card);
         String softS = String.format(java.util.Locale.ROOT, "%.3f", soft);
+        String modalS = String.format(java.util.Locale.ROOT, "%.3f", modal);
         String dimS = String.format(java.util.Locale.ROOT, "%.3f", c.dim / 100.0);
         String opS = String.format(java.util.Locale.ROOT, "%.3f", c.opacity / 100.0);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("html[data-wallpaper=\"on\"] body{position:relative;z-index:0;background-color:transparent!important;}")
-          .append("html[data-wallpaper=\"on\"] body::before{content:\"\";position:fixed;inset:-28px;z-index:-2;")
-          .append("pointer-events:none;background-image:url(\"").append(url).append("\");")
-          .append("background-size:").append(size).append(";background-repeat:").append(repeat)
-          .append(";background-position:center;filter:blur(").append(c.blur).append("px);")
-          .append("opacity:").append(opS).append(";transform:scale(1.02);}")
-          .append("html[data-wallpaper=\"on\"] body::after{content:\"\";position:fixed;inset:0;z-index:-1;")
+        sb.append("html[data-wallpaper=\"on\"] body{position:relative;z-index:0;background-color:transparent!important;}");
+        if ("video".equals(kind)) {
+            String fit = "contain".equals(c.fit) ? "contain" : "cover";
+            sb.append("html[data-wallpaper=\"on\"] body::before{content:none!important;display:none!important;}")
+              .append("html[data-wallpaper=\"on\"] #xy-wp-video{position:fixed;inset:-28px;z-index:-2;")
+              .append("width:calc(100% + 56px);height:calc(100% + 56px);pointer-events:none;object-fit:").append(fit)
+              .append(";filter:blur(").append(c.blur).append("px);opacity:").append(opS)
+              .append(";transform:scale(1.02);}");
+        } else {
+            sb.append("html[data-wallpaper=\"on\"] #xy-wp-video{display:none!important;}")
+              .append("html[data-wallpaper=\"on\"] body::before{content:\"\";position:fixed;inset:-28px;z-index:-2;")
+              .append("pointer-events:none;background-image:url(\"").append(url).append("\");")
+              .append("background-size:").append(size).append(";background-repeat:").append(repeat)
+              .append(";background-position:center;filter:blur(").append(c.blur).append("px);")
+              .append("opacity:").append(opS).append(";transform:scale(1.02);}");
+        }
+        sb.append("html[data-wallpaper=\"on\"] body::after{content:\"\";position:fixed;inset:0;z-index:-1;")
           .append("pointer-events:none;background:rgba(0,0,0,").append(dimS).append(");}");
 
         // Tailwind 的背景类通过 --tw-bg-opacity 读取透明度；统一覆盖常见表面类即可透出壁纸，
@@ -308,31 +412,35 @@ public final class WallpaperPrefs {
           .append("{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-container,"
                 + "html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-header,"
-                + "html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-footer"
-                + "{background-color:rgb(var(--color-white) / ").append(cardS).append(")!important;}")
+                + "html[data-wallpaper=\"on\"] .modal-overlay-centered .modal-footer,"
+                + "html[data-wallpaper=\"on\"] .wp-solid"
+                + "{background-color:rgb(var(--color-white) / ").append(modalS).append(")!important;"
+                + "--tw-bg-opacity:").append(modalS).append("!important;}")
           .append("html[data-wallpaper=\"on\"] .ios-btn-secondary:hover{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface) / ").append(cardS).append(")!important;}")
           .append("html[data-wallpaper=\"on\"][data-theme=\"dark\"] :where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle) / ").append(softS).append(")!important;}");
 
         if ("light".equals(c.scope)) {
             String off = "html[data-wallpaper=\"on\"][data-theme=\"dark\"] ";
-            sb.append(off).append("body::before,").append(off).append("body::after{display:none;}")
+            sb.append(off).append("body::before,").append(off).append("body::after,").append(off).append("#xy-wp-video{display:none!important;}")
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
               .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
               .append(off).append(".modal-overlay-centered .modal-container,")
               .append(off).append(".modal-overlay-centered .modal-header,")
-              .append(off).append(".modal-overlay-centered .modal-footer{background-color:rgb(var(--color-white))!important;}")
+              .append(off).append(".modal-overlay-centered .modal-footer,")
+              .append(off).append(".wp-solid{background-color:rgb(var(--color-white))!important;--tw-bg-opacity:1!important;}")
               .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface-subtle))!important;}");
         } else if ("dark".equals(c.scope)) {
             String off = "html[data-wallpaper=\"on\"]:not([data-theme=\"dark\"]) ";
-            sb.append(off).append("body::before,").append(off).append("body::after{display:none;}")
+            sb.append(off).append("body::before,").append(off).append("body::after,").append(off).append("#xy-wp-video{display:none!important;}")
               .append(off).append("body{background-color:rgb(var(--color-canvas))!important;}")
               .append(withPrefix(off, ".bg-white,.bg-surface,.bg-surface-subtle,.bg-canvas,.ios-card,.ios-input,.ios-btn-secondary"))
               .append("{--tw-bg-opacity:1!important;background-color:rgb(var(--color-surface))!important;}")
               .append(off).append(".modal-overlay-centered .modal-container,")
               .append(off).append(".modal-overlay-centered .modal-header,")
-              .append(off).append(".modal-overlay-centered .modal-footer{background-color:rgb(var(--color-white))!important;}")
+              .append(off).append(".modal-overlay-centered .modal-footer,")
+              .append(off).append(".wp-solid{background-color:rgb(var(--color-white))!important;--tw-bg-opacity:1!important;}")
               .append(off).append(":where(input, textarea, select):focus{background-color:rgb(var(--color-surface))!important;}");
         }
         return sb.toString();
@@ -342,14 +450,25 @@ public final class WallpaperPrefs {
     public static void inject(Context ctx, WebView view) {
         if (view == null) return;
         Config c = load(ctx);
-        boolean active = c.enabled && imageFile(ctx) != null;
+        String kind = activeMedia(ctx, c);
+        boolean active = !"none".equals(kind);
         String css = buildCss(ctx, c);
         String b64 = Base64.encodeToString(css.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        String video = videoUrl(ctx, c);
+        // 动态视频壁纸由静音循环 video 元素承载，切换媒体或配置时幂等更新。
+        String videoJs = video.isEmpty()
+                ? "(function(){var v=document.getElementById('xy-wp-video');if(v)v.remove();})();"
+                : "(function(){var v=document.getElementById('xy-wp-video');if(!v){"
+                  + "v=document.createElement('video');v.id='xy-wp-video';v.muted=true;v.loop=true;"
+                  + "v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.setAttribute('playsinline','');"
+                  + "v.preload='auto';document.body.appendChild(v);}"
+                  + "if(v.getAttribute('src')!=='"+ video +"'){v.setAttribute('src','"+ video +"');v.load();}"
+                  + "try{v.muted=true;v.play().catch(function(){});}catch(e){}})();";
         String js = "(function(){var s=document.getElementById('xy-wp-style');"
                 + "if(!s){s=document.createElement('style');s.id='xy-wp-style';document.head.appendChild(s);}"
                 + "s.textContent=atob('" + b64 + "');"
                 + "document.documentElement.setAttribute('data-wallpaper','" + (active ? "on" : "off") + "');"
-                + "})();";
+                + "})();" + videoJs;
         try {
             view.evaluateJavascript(js, null);
         } catch (Exception ignored) {

@@ -25,10 +25,10 @@ export const ManualTakeoverSettings: React.FC<ManualTakeoverSettingsProps> = ({ 
   const handleMinutesChange = (event: React.ChangeEvent<HTMLInputElement>) => onMinutesChange(event.target.value === '' ? 0 : Number(event.target.value));
 
   return (
-    <div className="p-4 bg-gray-50 rounded-xl space-y-3">
+    <div className="p-3 bg-surface-subtle rounded-xl space-y-2.5">
       <div>
-        <div className="font-bold text-gray-900 flex items-center gap-2"><Hand className="w-4 h-4 text-orange-500" />人工介入暂停</div>
-        <div className="text-xs text-gray-500">你在闲鱼 App、网页版或本系统聊天页回复买家后，该会话暂停自动回复的分钟数；0 表示关闭。服务重启后暂停状态清空</div>
+        <div className="text-sm font-bold text-ink flex items-center gap-1.5"><Hand className="w-4 h-4 text-muted" />人工介入暂停</div>
+        <div className="mt-0.5 text-[11px] leading-4 text-muted">你在闲鱼 App、网页版或本系统聊天页回复买家后，该会话暂停自动回复的分钟数；0 表示关闭。服务重启后暂停状态清空</div>
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -40,12 +40,12 @@ export const ManualTakeoverSettings: React.FC<ManualTakeoverSettingsProps> = ({ 
           onChange={handleMinutesChange}
           aria-label="人工介入暂停分钟数"
           aria-invalid={error !== ''}
-          className="w-28 ios-input px-4 py-2 rounded-xl"
+          className="w-24 ios-input px-3 py-2 rounded-xl text-sm"
         />
-        <span className="text-sm text-gray-600">分钟</span>
+        <span className="text-xs text-muted">分钟</span>
       </div>
-      {error && <p className="text-xs text-red-500">{error}</p>}
-      <div role="radiogroup" aria-label="人工介入暂停范围" className="grid grid-cols-2 gap-2">
+      {error && <p className="text-[11px] text-red-500">{error}</p>}
+      <div role="radiogroup" aria-label="人工介入暂停范围" className="grid grid-cols-2 gap-1.5">
         {MANUAL_TAKEOVER_SCOPES.map(/* option 是一个可选的暂停范围。 */ option => (
           <button
             key={option.value}
@@ -53,13 +53,13 @@ export const ManualTakeoverSettings: React.FC<ManualTakeoverSettingsProps> = ({ 
             role="radio"
             aria-checked={scope === option.value}
             onClick={/* 选择该范围。 */ () => onScopeChange(option.value)}
-            className={`px-2 py-2 rounded-lg text-sm font-bold border transition-colors ${scope === option.value ? 'bg-brand text-white border-brand' : 'bg-white text-gray-700 border-gray-200 hover:border-brand'}`}
+            className={`px-2 py-2 rounded-lg text-xs font-bold border transition-colors ${scope === option.value ? 'bg-brand text-on-contrast border-brand' : 'bg-surface text-muted border-line hover:border-brand'}`}
           >
             {option.label}
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-500">{activeHint}</p>
+      <p className="text-[11px] leading-4 text-muted">{activeHint}</p>
     </div>
   );
 };

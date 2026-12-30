@@ -40,6 +40,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 public class MainActivity extends Activity {
@@ -50,6 +52,7 @@ public class MainActivity extends Activity {
     private static final int REQ_OPEN_BACKUP = 2002;
     private static final int REQ_WRITE_STORAGE = 2003;
     private static final int REQ_PICK_WALLPAPER = 2004;
+    private static final int REQ_PICK_VIDEO_WALLPAPER = 2005;
     private static final int MAX_POLL_ATTEMPTS = 180;
 
     private WebView webView;
@@ -210,6 +213,7 @@ public class MainActivity extends Activity {
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(false);
@@ -219,7 +223,7 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setTextZoom(100);
-        webView.setBackgroundColor(WallpaperPrefs.load(this).enabled ? Color.TRANSPARENT : ThemeUtil.bg(this));
+        webView.setBackgroundColor(WallpaperPrefs.load(this).enabled && (WallpaperPrefs.imageFile(this) != null || WallpaperPrefs.videoFile(this) != null) ? Color.TRANSPARENT : ThemeUtil.bg(this));
         webView.addJavascriptInterface(new StatusBridge(), "XianyuStatus");
         webView.addJavascriptInterface(new WallpaperBridge(), "XianyuWallpaper");
         webView.setWebChromeClient(new WebChromeClient());
@@ -345,7 +349,7 @@ public class MainActivity extends Activity {
             loading.setBackgroundColor(ThemeUtil.bg(this));
         }
         if (webView != null) {
-            boolean wp = WallpaperPrefs.load(this).enabled && WallpaperPrefs.imageFile(this) != null;
+            boolean wp = WallpaperPrefs.load(this).enabled && (WallpaperPrefs.imageFile(this) != null || WallpaperPrefs.videoFile(this) != null);
             webView.setBackgroundColor(wp ? Color.TRANSPARENT : ThemeUtil.bg(this));
         }
     }
@@ -508,16 +512,63 @@ public class MainActivity extends Activity {
                     + ".catch(function(){})},10000);})();";
 
     /** 拦截首页 HTML，在 <head> 内注入 Web Notification 兼容脚本。 */
-    /** 拦截本地 /wallpaper 请求，直接从 App 私有目录返回用户上传的壁纸，无需经过 Go 服务。 */
+    /** 拦截本地 /wallpaper 与 /wallpaper_video 请求，直接从 App 私有目录返回图片或动态视频（支持 Range）。 */
     private WebResourceResponse serveWallpaper(WebResourceRequest request) {
         if (request == null || request.getUrl() == null) return null;
         Uri u = request.getUrl();
         if (!"http".equalsIgnoreCase(u.getScheme()) || !"127.0.0.1".equals(u.getHost())) return null;
-        if (!"/wallpaper".equals(u.getPath())) return null;
-        File img = WallpaperPrefs.imageFile(this);
-        if (img == null) return new WebResourceResponse("image/png", null, WallpaperPrefs.placeholder());
+        String path = u.getPath();
+        boolean video = "/wallpaper_video".equals(path);
+        if (!"/wallpaper".equals(path) && !video) return null;
+        File file = video ? WallpaperPrefs.videoFile(this) : WallpaperPrefs.imageFile(this);
+        if (file == null) return new WebResourceResponse("image/png", null, WallpaperPrefs.placeholder());
+        String mime = WallpaperPrefs.mimeOf(file);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Accept-Ranges", "bytes");
+        headers.put("Cache-Control", "no-store");
+        long total = file.length();
+        long start = 0;
+        long end = total - 1;
+        int status = 200;
+        String range = request.getRequestHeaders() != null ? request.getRequestHeaders().get("Range") : null;
+        if (range != null && range.startsWith("bytes=")) {
+            try {
+                String spec = range.substring(6).split(",")[0].trim();
+                if (spec.startsWith("-")) {
+                    start = Math.max(0, total - Long.parseLong(spec.substring(1)));
+                } else {
+                    int dash = spec.indexOf('-');
+                    start = Long.parseLong(dash < 0 ? spec : spec.substring(0, dash));
+                    if (dash >= 0 && !spec.substring(dash + 1).trim().isEmpty()) {
+                        end = Math.min(end, Long.parseLong(spec.substring(dash + 1).trim()));
+                    }
+                }
+                if (start >= 0 && start <= end && start < total) {
+                    status = 206;
+                    headers.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                } else {
+                    status = 416;
+                }
+            } catch (Exception ignored) {
+                status = 200;
+            }
+        }
+        if (status == 416) {
+            headers.put("Content-Range", "bytes */" + total);
+            return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", headers, WallpaperPrefs.placeholder());
+        }
         try {
-            return new WebResourceResponse(WallpaperPrefs.mimeOf(img), null, new FileInputStream(img));
+            FileInputStream in = new FileInputStream(file);
+            if (start > 0) {
+                long skipped = 0;
+                while (skipped < start) {
+                    long n = in.skip(start - skipped);
+                    if (n <= 0) break;
+                    skipped += n;
+                }
+            }
+            headers.put("Content-Length", String.valueOf(end - start + 1));
+            return new WebResourceResponse(mime, null, status, status == 206 ? "Partial Content" : "OK", headers, in);
         } catch (Exception e) {
             return null;
         }
@@ -663,6 +714,29 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "无法打开相册，请检查是否安装了文件选择器", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        /** pickVideo 调起系统文件选择器挑选动态壁纸视频（mp4 / webm，限 20MB）。 */
+        @JavascriptInterface
+        public void pickVideo() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.setType("video/*");
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(Intent.createChooser(intent, "选择动态壁纸视频"), REQ_PICK_VIDEO_WALLPAPER);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "无法打开视频选择器，请检查是否安装了文件选择器", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        /** switchMedia 在已上传的图片与视频之间切换，无需重新上传。 */
+        @JavascriptInterface
+        public boolean switchMedia(final String media) {
+            boolean ok = WallpaperPrefs.switchMedia(MainActivity.this, media);
+            if (ok) runOnUiThread(() -> applyWallpaper());
+            return ok;
         }
 
         @JavascriptInterface
@@ -966,14 +1040,15 @@ public class MainActivity extends Activity {
         if (LockManager.handleCredentialResult(requestCode, resultCode)) {
             return;
         }
-        if (requestCode == REQ_PICK_WALLPAPER) {
+        if (requestCode == REQ_PICK_WALLPAPER || requestCode == REQ_PICK_VIDEO_WALLPAPER) {
+            boolean video = requestCode == REQ_PICK_VIDEO_WALLPAPER;
             boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
-                    && WallpaperPrefs.saveImage(this, data.getData());
+                    && (video ? WallpaperPrefs.saveVideo(this, data.getData()) : WallpaperPrefs.saveImage(this, data.getData()));
             if (ok) {
                 applyWallpaper();
-                Toast.makeText(this, "壁纸已应用", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, video ? "动态壁纸已应用" : "壁纸已应用", Toast.LENGTH_SHORT).show();
             } else if (resultCode == RESULT_OK) {
-                Toast.makeText(this, "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, video ? "读取视频失败，请使用 20MB 以内的 mp4 / webm" : "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show();
             }
             return;
         }

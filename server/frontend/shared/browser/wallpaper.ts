@@ -16,10 +16,14 @@ export interface WallpaperConfig {
   fit: 'cover' | 'contain' | 'tile';
   /** scope 控制壁纸在哪种外观下生效：both / light / dark。 */
   scope: 'both' | 'light' | 'dark';
-  /** version 在更换图片时递增，用于刷新 WebView 图片缓存。 */
+  /** media 选择当前生效的壁纸类型：image 静态图片 / video 动态视频。 */
+  media: 'image' | 'video';
+  /** version 在更换图片或视频时递增，用于刷新 WebView 缓存。 */
   version: number;
   /** hasImage 表示本机是否已经上传过壁纸图片。 */
   hasImage: boolean;
+  /** hasVideo 表示本机是否已经上传过动态壁纸视频。 */
+  hasVideo: boolean;
 }
 
 /** NativeWallpaperBridge 描述独立安卓 App 注入的原生桥接方法。 */
@@ -28,9 +32,13 @@ interface NativeWallpaperBridge {
   getConfig?: () => string;
   /** pick 打开系统相册选择图片。 */
   pick?: () => void;
+  /** pickVideo 打开系统文件选择器选择动态壁纸视频。 */
+  pickVideo?: () => void;
+  /** switchMedia 在已上传的图片与视频之间切换。 */
+  switchMedia?: (media: 'image' | 'video') => boolean;
   /** setConfig 保存并立即应用新的壁纸配置。 */
   setConfig?: (json: string) => void;
-  /** clear 移除壁纸图片并关闭壁纸。 */
+  /** clear 移除壁纸图片与视频并关闭壁纸。 */
   clear?: () => void;
 }
 
@@ -43,8 +51,10 @@ export const DEFAULT_WALLPAPER_CONFIG: WallpaperConfig = {
   cardAlpha: 68,
   fit: 'cover',
   scope: 'both',
+  media: 'image',
   version: 1,
   hasImage: false,
+  hasVideo: false,
 };
 
 /** nativeWallpaper 安全读取原生壁纸桥，非独立 App 环境返回 null。 */
@@ -61,11 +71,13 @@ export const readWallpaperConfig = (): WallpaperConfig | null => {
   try {
     const parsed: unknown = JSON.parse(bridge.getConfig?.() || '{}');
     if (!parsed || typeof parsed !== 'object') return null;
-    const merged = { ...DEFAULT_WALLPAPER_CONFIG, ...(parsed as Partial<WallpaperConfig>) };
+    const data = parsed as Partial<WallpaperConfig>;
+    const merged = { ...DEFAULT_WALLPAPER_CONFIG, ...data };
     // 兼容旧版默认参数：旧默认几乎不透出壁纸，首次读取时自动放宽到通透默认值。
     if (merged.opacity === 70 && merged.dim === 20 && merged.cardAlpha === 88) {
       return { ...merged, opacity: DEFAULT_WALLPAPER_CONFIG.opacity, dim: DEFAULT_WALLPAPER_CONFIG.dim, cardAlpha: DEFAULT_WALLPAPER_CONFIG.cardAlpha };
     }
+    if (!data.media && merged.hasVideo && !merged.hasImage) return { ...merged, media: 'video' };
     return merged;
   } catch {
     return null;
@@ -85,7 +97,19 @@ export const pickWallpaperImage = (): boolean => {
   return true;
 };
 
-/** clearWallpaperImage 删除壁纸图片并关闭壁纸。 */
+/** pickWallpaperVideo 调起系统视频选择器，选好后由原生回调刷新面板。 */
+export const pickWallpaperVideo = (): boolean => {
+  const bridge = nativeWallpaper();
+  if (!bridge?.pickVideo) return false;
+  bridge.pickVideo();
+  return true;
+};
+
+/** switchWallpaperMedia 在已上传的图片与视频之间切换。 */
+export const switchWallpaperMedia = (media: 'image' | 'video'): boolean =>
+  nativeWallpaper()?.switchMedia?.(media) ?? false;
+
+/** clearWallpaperImage 删除壁纸图片与视频并关闭壁纸。 */
 export const clearWallpaperImage = (): void => {
   nativeWallpaper()?.clear?.();
 };

@@ -18,10 +18,10 @@ export const ReplyMergeSettings: React.FC<ReplyMergeSettingsProps> = ({ seconds,
   const handleSecondsChange = (event: React.ChangeEvent<HTMLInputElement>) => onSecondsChange(event.target.value === '' ? Number.NaN : Number(event.target.value));
 
   return (
-    <div className="p-4 bg-gray-50 rounded-xl space-y-3">
+    <div className="p-3 bg-surface-subtle rounded-xl space-y-2.5">
       <div>
-        <div className="font-bold text-gray-900 flex items-center gap-2"><MessageSquareMore className="w-4 h-4 text-brand" />买家消息合并等待</div>
-        <div className="text-xs text-gray-500">买家常把一句话拆成几条发送。最后一条消息之后安静这么久，才开始生成 AI / Agent 回复；期间收到的消息会合并成一次请求，生成中又收到新消息会中断并合并重来</div>
+        <div className="text-sm font-bold text-ink flex items-center gap-1.5"><MessageSquareMore className="w-4 h-4 text-muted" />买家消息合并等待</div>
+        <div className="mt-0.5 text-[11px] leading-4 text-muted">买家常把一句话拆成几条发送。最后一条消息之后安静这么久，才开始生成 AI / Agent 回复；期间收到的消息会合并成一次请求，生成中又收到新消息会中断并合并重来</div>
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -33,11 +33,11 @@ export const ReplyMergeSettings: React.FC<ReplyMergeSettingsProps> = ({ seconds,
           onChange={handleSecondsChange}
           aria-label="买家消息合并等待秒数"
           aria-invalid={error !== ''}
-          className="w-28 ios-input px-4 py-2 rounded-xl"
+          className="w-24 ios-input px-3 py-2 rounded-xl text-sm"
         />
-        <span className="text-sm text-gray-600">秒（{REPLY_MERGE_MIN_SECONDS}–{REPLY_MERGE_MAX_SECONDS}，默认 3）</span>
+        <span className="text-xs text-muted">秒（{REPLY_MERGE_MIN_SECONDS}–{REPLY_MERGE_MAX_SECONDS}，默认 3）</span>
       </div>
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-red-500">{error}</p>}
     </div>
   );
 };

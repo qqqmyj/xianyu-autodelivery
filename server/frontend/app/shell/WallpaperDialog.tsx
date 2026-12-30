@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ImagePlus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Film, ImagePlus, RotateCcw, Trash2, X } from 'lucide-react';
 import {
   DEFAULT_WALLPAPER_CONFIG, clearWallpaperImage, onWallpaperPicked,
-  pickWallpaperImage, readWallpaperConfig, saveWallpaperConfig,
+  pickWallpaperImage, pickWallpaperVideo, readWallpaperConfig,
+  saveWallpaperConfig, switchWallpaperMedia,
 } from '../../shared/browser/wallpaper';
 import type { WallpaperConfig } from '../../shared/browser/wallpaper';
 
@@ -43,12 +44,12 @@ const WallpaperSlider: React.FC<WallpaperSliderProps> = ({
   label, value, min, max, unit, hint, disabled, onChange,
 }) => (
   <label className={`block ${disabled ? 'opacity-50' : ''}`}>
-    <span className="flex items-center justify-between text-xs font-medium text-ink">
+    <span className="flex items-center justify-between text-xs font-bold text-ink">
       <span>{label}</span>
-      <span className="font-mono text-[11px] text-muted">{value}{unit}</span>
+      <span className="font-mono text-[11px] font-medium text-muted">{value}{unit}</span>
     </span>
     <input
-      className="mt-1.5 h-2 w-full cursor-pointer"
+      className="mt-1 h-1.5 w-full cursor-pointer"
       disabled={disabled}
       max={max}
       min={min}
@@ -57,17 +58,17 @@ const WallpaperSlider: React.FC<WallpaperSliderProps> = ({
       type="range"
       value={value}
     />
-    <span className="mt-0.5 block text-[10px] text-muted">{hint}</span>
+    <span className="mt-1 block text-[10px] leading-4 text-muted">{hint}</span>
   </label>
 );
 
-/** WallpaperDialog 提供上传壁纸、透明度/模糊/暗化/卡片通透度等实时调节。 */
+/** WallpaperDialog 提供图片或动态视频壁纸上传与透明度/模糊/暗化等实时调节。 */
 const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
   /** config 保存当前壁纸参数，初始值来自原生持久化配置。 */
   const [config, setConfig] = useState<WallpaperConfig>(() => readWallpaperConfig() || DEFAULT_WALLPAPER_CONFIG);
   /** notice 保存选图失败或移除成功等轻量提示。 */
   const [notice, setNotice] = useState('');
-  /** previewBroken 在图片尚未生成或加载失败时隐藏缩略图。 */
+  /** previewBroken 在媒体尚未生成或加载失败时隐藏预览。 */
   const [previewBroken, setPreviewBroken] = useState(false);
 
   useEffect(/* effect 监听原生选图完成回调并同步最新配置。 */ () => {
@@ -93,13 +94,30 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
     saveWallpaperConfig(next);
   };
 
-  /** handlePick 调起系统相册；原生不可用时给出提示。 */
-  const handlePick = (): void => {
+  /** handlePickImage 调起系统相册选择静态壁纸。 */
+  const handlePickImage = (): void => {
     setNotice('');
     if (!pickWallpaperImage()) setNotice('当前环境不支持上传壁纸，请在独立 App 内使用');
   };
 
-  /** handleClear 移除壁纸图片并关闭开关。 */
+  /** handlePickVideo 调起系统文件选择器选择动态壁纸视频。 */
+  const handlePickVideo = (): void => {
+    setNotice('');
+    if (!pickWallpaperVideo()) setNotice('当前环境不支持上传动态壁纸，请在独立 App 内使用');
+  };
+
+  /** handleSwitchMedia 在已上传的图片与视频之间切换。 */
+  const handleSwitchMedia = (media: 'image' | 'video'): void => {
+    setNotice('');
+    if (switchWallpaperMedia(media)) {
+      setConfig(readWallpaperConfig() || DEFAULT_WALLPAPER_CONFIG);
+      setPreviewBroken(false);
+    } else {
+      setNotice('该类型的壁纸尚未上传，请先选择对应文件');
+    }
+  };
+
+  /** handleClear 移除全部壁纸媒体并关闭开关。 */
   const handleClear = (): void => {
     clearWallpaperImage();
     setConfig(readWallpaperConfig() || DEFAULT_WALLPAPER_CONFIG);
@@ -107,31 +125,38 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
     setNotice('已移除壁纸，参数已保留，下次上传可继续沿用');
   };
 
-  /** handleReset 只恢复默认调节参数，不删除已上传的图片。 */
+  /** handleReset 只恢复默认调节参数，不删除已上传的图片或视频。 */
   const handleReset = (): void => {
-    const next = { ...DEFAULT_WALLPAPER_CONFIG, hasImage: config.hasImage, version: config.version };
+    const next = {
+      ...DEFAULT_WALLPAPER_CONFIG,
+      hasImage: config.hasImage,
+      hasVideo: config.hasVideo,
+      media: config.media,
+      enabled: config.enabled,
+      version: config.version,
+    };
     setConfig(next);
     saveWallpaperConfig(next);
     setNotice('参数已恢复默认');
   };
 
-  const usable = config.hasImage;
+  const isVideo = config.media === 'video' && config.hasVideo;
+  const usable = isVideo ? config.hasVideo : config.hasImage;
   const showPreview = usable && !previewBroken;
+  const bothMedia = config.hasImage && config.hasVideo;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-5 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="wallpaper-dialog-title">
-      <div className="absolute inset-0 bg-black/45" aria-hidden="true" onClick={onClose} />
-      <div className="relative max-h-[86vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="wallpaper-dialog-title">
+      <div className="absolute inset-0 bg-black/50" aria-hidden="true" onClick={onClose} />
+      <div className="wp-solid relative flex max-h-[90dvh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/60 px-4 py-3.5">
+          <div className="min-w-0">
             <h3 id="wallpaper-dialog-title" className="text-base font-bold text-ink">自定义壁纸</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              上传相册图片作为后台壁纸，可实时调节透明度、模糊与卡片通透度；图片随一键备份一起保存。
-            </p>
+            <p className="mt-0.5 text-[11px] text-muted">支持图片或动态视频，随一键备份一起保存</p>
           </div>
           <button
             aria-label="关闭壁纸设置"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-surface-subtle hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-subtle hover:text-ink"
             onClick={onClose}
             type="button"
           >
@@ -139,135 +164,182 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-line bg-surface-subtle p-3">
-          <button
-            className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-canvas text-muted"
-            onClick={handlePick}
-            type="button"
-            title="点击更换图片"
-          >
-            {showPreview ? (
-              <img
-                alt="当前壁纸预览"
-                className="h-full w-full object-cover"
-                onError={/* previewError 图片加载失败时回退到占位图标。 */ () => setPreviewBroken(true)}
-                src={`/wallpaper?v=${config.version}`}
-              />
-            ) : (
-              <ImagePlus className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-ink">{usable ? '已上传壁纸' : '尚未上传图片'}</div>
-            <div className="mt-0.5 text-[10px] leading-relaxed text-muted">
-              {usable ? '点缩略图可从相册重新选择' : '图片仅保存在本机，不会上传网络'}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+          <section className="ios-card p-3">
+            <div className="flex items-center gap-3">
+              <button
+                className="flex h-[68px] w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-canvas text-muted"
+                onClick={isVideo ? handlePickVideo : handlePickImage}
+                type="button"
+                title="点击更换当前壁纸"
+              >
+                {showPreview ? (
+                  isVideo ? (
+                    <video
+                      key={`video-${config.version}`}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover"
+                      onError={/* previewError 视频加载失败时回退占位图标。 */ () => setPreviewBroken(true)}
+                      src={`/wallpaper_video?v=${config.version}`}
+                    />
+                  ) : (
+                    <img
+                      alt="当前壁纸预览"
+                      className="h-full w-full object-cover"
+                      onError={/* previewError 图片加载失败时回退占位图标。 */ () => setPreviewBroken(true)}
+                      src={`/wallpaper?v=${config.version}`}
+                    />
+                  )
+                ) : isVideo ? (
+                  <Film className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-ink">
+                  {usable ? (isVideo ? '已上传动态视频' : '已上传壁纸图片') : '尚未上传壁纸'}
+                </div>
+                <div className="mt-0.5 text-[10px] leading-4 text-muted">
+                  {usable ? '点缩略图可重新选择，壁纸仅存本机' : '上传图片或 20MB 内 mp4 / webm 视频'}
+                </div>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold ${!isVideo && usable ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
+                    onClick={handlePickImage}
+                    type="button"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {config.hasImage ? '更换图片' : '上传图片'}
+                  </button>
+                  <button
+                    className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold ${isVideo ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
+                    onClick={handlePickVideo}
+                    type="button"
+                  >
+                    <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {config.hasVideo ? '更换视频' : '上传视频'}
+                  </button>
+                </div>
+              </div>
             </div>
-            <button
-              className="mt-2 inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-brand px-3 text-xs font-bold text-white"
-              onClick={handlePick}
-              type="button"
-            >
-              <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-              {usable ? '更换图片' : '上传图片'}
-            </button>
-          </div>
-        </div>
+            {bothMedia && (
+              <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+                {(['image', 'video'] as const).map(media => (
+                  <button
+                    key={media}
+                    type="button"
+                    onClick={/* mediaClick 切换已上传的图片或视频壁纸。 */ () => handleSwitchMedia(media)}
+                    className={`min-h-[30px] rounded-lg text-[11px] font-bold ${config.media === media ? 'ios-btn-primary' : 'text-muted'}`}
+                  >
+                    {media === 'image' ? '静态图片' : '动态视频'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
 
-        <label className="mt-3 flex cursor-pointer items-center justify-between rounded-xl bg-surface-subtle px-3 py-2.5">
-          <span className="text-xs font-semibold text-ink">启用壁纸</span>
-          <input
-            checked={config.enabled && usable}
-            className="h-4 w-4"
-            disabled={!usable}
-            onChange={/* toggleEnabled 切换壁纸显示开关。 */ event => update({ enabled: event.target.checked })}
-            style={{ accentColor: 'rgb(var(--color-brand))' }}
-            type="checkbox"
-          />
-        </label>
-
-        <div className="mt-4 space-y-3">
-          <WallpaperSlider
-            disabled={!usable}
-            hint="壁纸图片本身的显示浓度，越高越明显"
-            label="壁纸浓度"
-            max={100}
-            min={0}
-            onChange={/* opacityChange 实时调整壁纸浓度。 */ value => update({ opacity: value })}
-            unit="%"
-            value={config.opacity}
-          />
-          <WallpaperSlider
-            disabled={!usable}
-            hint="适当模糊能让背景更柔和、文字更清晰"
-            label="背景模糊"
-            max={20}
-            min={0}
-            onChange={/* blurChange 实时调整背景模糊半径。 */ value => update({ blur: value })}
-            unit=" px"
-            value={config.blur}
-          />
-          <WallpaperSlider
-            disabled={!usable}
-            hint="给壁纸叠加暗色遮罩，浅色壁纸建议 20% 以上"
-            label="暗化遮罩"
-            max={70}
-            min={0}
-            onChange={/* dimChange 实时调整暗化强度。 */ value => update({ dim: value })}
-            unit="%"
-            value={config.dim}
-          />
-          <WallpaperSlider
-            disabled={!usable}
-            hint="数值越大，白色账号卡片、统计块和输入框透出的壁纸越多；文字看不清时调小"
-            label="卡片透明度"
-            max={85}
-            min={0}
-            onChange={/* cardTransparencyChange 实时调整卡片透明度（与原生 cardAlpha 反向映射）。 */ value => update({ cardAlpha: 100 - value })}
-            unit="%"
-            value={100 - config.cardAlpha}
-          />
-        </div>
-
-        <div className="mt-4">
-          <div className="text-xs font-medium text-ink">填充方式</div>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {fitOptions.map(option => (
-              <button
-                className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${config.fit === option.value ? 'bg-brand/10 text-brand' : 'bg-surface-subtle text-ink'}`}
+          <section className="ios-card space-y-3 p-3">
+            <label className="flex cursor-pointer items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink">启用壁纸</span>
+              <input
+                checked={config.enabled && usable}
+                className="h-4 w-4"
                 disabled={!usable}
-                key={option.value}
-                onClick={/* fitClick 切换图片填充方式。 */ () => update({ fit: option.value })}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <div className="text-xs font-medium text-ink">生效外观</div>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {scopeOptions.map(option => (
-              <button
-                className={`min-h-[36px] rounded-xl text-[11px] font-semibold transition-colors ${config.scope === option.value ? 'bg-brand/10 text-brand' : 'bg-surface-subtle text-ink'}`}
+                onChange={/* toggleEnabled 切换壁纸显示开关。 */ event => update({ enabled: event.target.checked })}
+                style={{ accentColor: 'rgb(var(--color-brand))' }}
+                type="checkbox"
+              />
+            </label>
+            <div className="space-y-2.5 border-t border-line/60 pt-2.5">
+              <WallpaperSlider
                 disabled={!usable}
-                key={option.value}
-                onClick={/* scopeClick 切换壁纸生效的深浅外观。 */ () => update({ scope: option.value })}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+                hint="壁纸本身的显示浓度，越高越明显"
+                label="壁纸浓度"
+                max={100}
+                min={0}
+                onChange={/* opacityChange 实时调整壁纸浓度。 */ value => update({ opacity: value })}
+                unit="%"
+                value={config.opacity}
+              />
+              <WallpaperSlider
+                disabled={!usable}
+                hint="适当模糊能让背景更柔和、文字更清晰"
+                label="背景模糊"
+                max={20}
+                min={0}
+                onChange={/* blurChange 实时调整背景模糊半径。 */ value => update({ blur: value })}
+                unit=" px"
+                value={config.blur}
+              />
+              <WallpaperSlider
+                disabled={!usable}
+                hint="叠加暗色遮罩，浅色壁纸建议 20% 以上"
+                label="暗化遮罩"
+                max={70}
+                min={0}
+                onChange={/* dimChange 实时调整暗化强度。 */ value => update({ dim: value })}
+                unit="%"
+                value={config.dim}
+              />
+              <WallpaperSlider
+                disabled={!usable}
+                hint="越大卡片越通透，文字看不清时调小"
+                label="卡片透明度"
+                max={85}
+                min={0}
+                onChange={/* cardTransparencyChange 实时调整卡片透明度（与原生 cardAlpha 反向映射）。 */ value => update({ cardAlpha: 100 - value })}
+                unit="%"
+                value={100 - config.cardAlpha}
+              />
+            </div>
+          </section>
+
+          <section className="ios-card space-y-3 p-3">
+            <div>
+              <div className="mb-1.5 text-xs font-bold text-ink">填充方式{isVideo ? '（视频）' : ''}</div>
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+                {fitOptions.map(option => (
+                  <button
+                    className={`min-h-[32px] rounded-lg text-[11px] font-bold ${config.fit === option.value ? 'ios-btn-primary' : 'text-muted'}`}
+                    disabled={!usable || (isVideo && option.value === 'tile')}
+                    key={option.value}
+                    onClick={/* fitClick 切换壁纸填充方式。 */ () => update({ fit: option.value })}
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1.5 text-xs font-bold text-ink">生效外观</div>
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+                {scopeOptions.map(option => (
+                  <button
+                    className={`min-h-[32px] rounded-lg text-[11px] font-bold ${config.scope === option.value ? 'ios-btn-primary' : 'text-muted'}`}
+                    disabled={!usable}
+                    key={option.value}
+                    onClick={/* scopeClick 切换壁纸生效的深浅外观。 */ () => update({ scope: option.value })}
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {notice ? <p className="px-1 text-[11px] text-muted" role="status">{notice}</p> : null}
         </div>
 
-        {notice ? <p className="mt-3 text-[11px] text-muted" role="status">{notice}</p> : null}
-
-        <div className="mt-5 flex items-center justify-between gap-2 border-t border-line/70 pt-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/60 px-4 py-3">
           <div className="flex items-center gap-1">
             <button
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2 text-[11px] font-medium text-muted hover:text-ink"
+              className="ios-btn-secondary inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold"
               disabled={!usable}
               onClick={handleReset}
               type="button"
@@ -276,7 +348,7 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
               默认参数
             </button>
             <button
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl px-2 text-[11px] font-medium text-danger-600 hover:opacity-80"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold text-danger-600 hover:opacity-80 disabled:opacity-40"
               disabled={!usable}
               onClick={handleClear}
               type="button"
@@ -286,7 +358,7 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
             </button>
           </div>
           <button
-            className="min-h-[38px] rounded-xl bg-brand px-5 text-sm font-bold text-white"
+            className="ios-btn-primary min-h-[34px] rounded-xl px-5 text-xs font-bold"
             onClick={onClose}
             type="button"
           >
