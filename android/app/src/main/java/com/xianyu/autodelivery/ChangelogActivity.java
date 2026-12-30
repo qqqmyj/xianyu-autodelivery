@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.68", "versionCode 74 · 2026-12-30",
+                    "· 修复「有的视频能用、有的不能用」：上传或播放失败时自动检测编码，HEVC / VP9 / AV1 / 10bit / 异常音频轨 / 超高清视频会自动转码为通用 H.264 静音 mp4 并循环播放\n"
+                    + "· 转码在后台进行并给出提示，完成后自动替换当前壁纸视频；确实无法解码时提示原因并安全回退，不再黑屏\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
             {"v1.1.67", "versionCode 73 · 2026-12-30",
                     "· 动态视频壁纸改为安卓原生播放器（TextureView + MediaPlayer）在页面下层静音无限循环播放，不再依赖 WebView 自动播放策略，彻底解决「巨大播放器 / 没有动画」\n"
                     + "· 网页内不再插入任何 video 元素，历史残留节点也会被清理；视频仍跟随壁纸浓度、模糊、暗化与卡片透明度，并按 cover 铺满不拉伸\n"

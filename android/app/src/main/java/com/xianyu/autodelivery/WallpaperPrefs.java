@@ -120,7 +120,7 @@ public final class WallpaperPrefs {
         return sb.toString();
     }
 
-    private static File dir(Context ctx) {
+    public static File dir(Context ctx) {
         File d = new File(ctx.getFilesDir(), DIR);
         if (!d.exists()) d.mkdirs();
         return d;
@@ -259,8 +259,8 @@ public final class WallpaperPrefs {
         }
     }
 
-    /** 从相册选中的视频原样保存为动态壁纸（限 20MB，支持 mp4 / webm）。 */
-    public static boolean saveVideo(Context ctx, Uri uri) {
+    /** 从相册选中的视频保存为动态壁纸（限 20MB，支持 mp4 / webm），并异步完成编码兼容处理。 */
+    public static boolean saveVideo(Context ctx, Uri uri, WallpaperVideoCompat.Callback onCompat) {
         if (uri == null) return false;
         File d = dir(ctx);
         try {
@@ -286,6 +286,7 @@ public final class WallpaperPrefs {
             c.media = "video";
             c.version++;
             save(ctx, c);
+            WallpaperVideoCompat.ensureCompatible(ctx, dst, onCompat);
             return true;
         } catch (Exception e) {
             android.util.Log.w("XianyuWallpaper", "save video wallpaper failed", e);

@@ -74,6 +74,8 @@ public class MainActivity extends Activity {
     private MediaPlayer wallpaperPlayer;
     /** playingVideoKey 记录已加载的视频路径与版本，避免配置变化时重复重启播放。 */
     private String playingVideoKey = null;
+    /** videoCompatTries 记录当前视频已尝试自动转码的次数，避免解码失败时无限循环。 */
+    private int videoCompatTries = 0;
     private TextView loading;
     private TextView statusLine;
     private TextView alertBar;
@@ -991,8 +993,9 @@ public class MainActivity extends Activity {
         stopWallpaperPlayer();
         SurfaceTexture st = videoBg != null ? videoBg.getSurfaceTexture() : null;
         if (st == null) return;
+        MediaPlayer mp = new MediaPlayer();
         try {
-            MediaPlayer mp = new MediaPlayer();
+            wallpaperPlayer = mp;
             mp.setDataSource(file.getAbsolutePath());
             mp.setSurface(new Surface(st));
             mp.setLooping(true);
@@ -1006,13 +1009,24 @@ public class MainActivity extends Activity {
                 }
             });
             mp.setOnErrorListener((media, what, extra) -> {
+                android.util.Log.w("XianyuWallpaper", "native playback error what=" + what + " extra=" + extra);
                 stopWallpaperPlayer();
+                if (videoCompatTries < 1) {
+                    videoCompatTries++;
+                    WallpaperVideoCompat.ensureCompatible(this, file, true,
+                            result -> handleVideoCompatResult(result, false));
+                }
                 return true;
             });
             mp.prepareAsync();
-            wallpaperPlayer = mp;
         } catch (Exception e) {
             android.util.Log.w("XianyuWallpaper", "start native video wallpaper failed", e);
+            stopWallpaperPlayer();
+            if (videoCompatTries < 1) {
+                videoCompatTries++;
+                WallpaperVideoCompat.ensureCompatible(this, file, true,
+                        result -> handleVideoCompatResult(result, false));
+            }
         }
     }
 
@@ -1026,6 +1040,7 @@ public class MainActivity extends Activity {
             videoBg.setVisibility(View.GONE);
             root.setBackgroundColor(ThemeUtil.bg(this));
             playingVideoKey = null;
+            videoCompatTries = 0;
             stopWallpaperPlayer();
             return;
         }
@@ -1044,7 +1059,32 @@ public class MainActivity extends Activity {
         String key = file.getAbsolutePath() + ":" + c.version;
         if (!key.equals(playingVideoKey) && videoBg.getSurfaceTexture() != null) {
             playingVideoKey = key;
+            videoCompatTries = 0;
             startWallpaperPlayer(file);
+        }
+    }
+
+    /** handleVideoCompatResult 统一处理视频兼容结果：转码成功自动重播，彻底不支持时回退静态壁纸。 */
+    private void handleVideoCompatResult(WallpaperVideoCompat.Result result, boolean fromPick) {
+        if (result == null) return;
+        if (!result.ok) {
+            Toast.makeText(this, result.message, Toast.LENGTH_LONG).show();
+            WallpaperPrefs.Config c = WallpaperPrefs.load(this);
+            if (WallpaperPrefs.imageFile(this) != null) c.media = "image";
+            else c.enabled = false;
+            c.version++;
+            WallpaperPrefs.save(this, c);
+            playingVideoKey = null;
+            applyWallpaper();
+            return;
+        }
+        playingVideoKey = null;
+        applyWallpaper();
+        if (fromPick) {
+            Toast.makeText(this, result.converted ? "动态壁纸已应用（" + result.message + "）" : "动态壁纸已应用",
+                    Toast.LENGTH_SHORT).show();
+        } else if (result.converted) {
+            Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1338,12 +1378,21 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQ_PICK_WALLPAPER || requestCode == REQ_PICK_VIDEO_WALLPAPER) {
             boolean video = requestCode == REQ_PICK_VIDEO_WALLPAPER;
+            WallpaperVideoCompat.Callback compat = new WallpaperVideoCompat.Callback() {
+                @Override public void onConverting() {
+                    Toast.makeText(MainActivity.this, "正在转换视频格式，请稍候…", Toast.LENGTH_SHORT).show();
+                }
+                @Override public void onResult(WallpaperVideoCompat.Result result) {
+                    handleVideoCompatResult(result, true);
+                }
+            };
             boolean ok = resultCode == RESULT_OK && data != null && data.getData() != null
-                    && (video ? WallpaperPrefs.saveVideo(this, data.getData()) : WallpaperPrefs.saveImage(this, data.getData()));
-            if (ok) {
+                    && (video ? WallpaperPrefs.saveVideo(this, data.getData(), compat)
+                    : WallpaperPrefs.saveImage(this, data.getData()));
+            if (ok && !video) {
                 applyWallpaper();
-                Toast.makeText(this, video ? "动态壁纸已应用" : "壁纸已应用", Toast.LENGTH_SHORT).show();
-            } else if (resultCode == RESULT_OK) {
+                Toast.makeText(this, "壁纸已应用", Toast.LENGTH_SHORT).show();
+            } else if (!ok && resultCode == RESULT_OK) {
                 Toast.makeText(this, video ? "读取视频失败，请使用 20MB 以内的 mp4 / webm" : "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show();
             }
             return;
