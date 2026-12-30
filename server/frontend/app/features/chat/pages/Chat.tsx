@@ -1,6 +1,6 @@
 import {
-AlertCircle,Check,CheckCheck,ChevronLeft,ExternalLink,ImagePlus,Images,Loader2,MessageCircleMore,PackageSearch,PanelRightClose,PanelRightOpen,
-RefreshCw,Search,Send,Smile,UserRound,Wifi,WifiOff,X,ZoomIn,
+AlertCircle,Check,CheckCheck,ChevronLeft,Cable,ExternalLink,ImagePlus,Images,Loader2,MessageCircleMore,PackageSearch,PanelRightClose,PanelRightOpen,
+RefreshCw,Search,Send,Signal,Smile,UserRound,Wifi,WifiOff,X,ZoomIn,
 } from 'lucide-react';
 import React from 'react';
 import Lightbox from 'yet-another-react-lightbox';
@@ -17,6 +17,8 @@ import { useChatMobilePane } from '../mobilePane';
 import type { ChatSession } from '../models';
 import type { ChatProps } from '../types';
 import { unreadBadgeClassName,unreadBadgeLabel } from '../state';
+import { onNetworkTypeChange,readNetworkType } from '../../../../shared/browser/network';
+import type { NetworkInfo } from '../../../../shared/browser/network';
 import { showToast } from '../../../../shared/browser/toast';
 
 // composerIconButtonClass 统一输入栏图标按钮的移动端紧凑尺寸；桌面端保持舒适触控与阻尼按压手感。
@@ -44,6 +46,9 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
   const [sessionsRefreshing, setSessionsRefreshing] = React.useState(false);
   // clearingUnread 控制「一键清红点」的加载状态，避免连续重复提交。
   const [clearingUnread, setClearingUnread] = React.useState(false);
+  // network 保存当前手机真实网络制式，随 WiFi / 流量切换实时更新，与消息同步状态分开显示。
+  const [network, setNetwork] = React.useState<NetworkInfo>(() => readNetworkType());
+  React.useEffect(() => onNetworkTypeChange(setNetwork), []);
 
   /** 当前副作用在深链目标真正成为当前会话时切入移动端消息面板一次；桌面端两栏始终可见，不受该面板状态影响。 */
   React.useEffect(/* deepLinkOpenEffect 只执行一次移动端自动导航，不重复改变用户后续返回操作。 */ () => {
@@ -125,11 +130,18 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
             );
           })}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <BrowserNotificationToggle />
-          <div className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium ${liveState === 'online' ? 'bg-emerald-50 text-emerald-700' : liveState === 'connecting' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>
-            {liveState === 'online' ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+          <div className="flex items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-medium text-muted" title={liveState === 'online' ? '消息实时同步正常' : liveState === 'connecting' ? '消息同步连接中' : '消息同步已断开'}>
+            <span className={`h-1.5 w-1.5 rounded-full ${liveState === 'online' ? 'bg-emerald-500' : liveState === 'connecting' ? 'bg-amber-500' : 'bg-red-500'}`} />
             <span className="hidden sm:inline">{liveState === 'online' ? '实时同步' : liveState === 'connecting' ? '连接中' : '已断开'}</span>
+          </div>
+          <div className="flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2 py-1 text-[11px] font-medium text-muted" title="当前手机网络（WiFi / 移动流量）">
+            {network.kind === 'wifi' ? <Wifi className="h-3.5 w-3.5" />
+              : network.kind === 'cellular' ? <Signal className="h-3.5 w-3.5" />
+                : network.kind === 'ethernet' ? <Cable className="h-3.5 w-3.5" />
+                  : <WifiOff className="h-3.5 w-3.5" />}
+            <span>{network.label}</span>
           </div>
         </div>
       </header>

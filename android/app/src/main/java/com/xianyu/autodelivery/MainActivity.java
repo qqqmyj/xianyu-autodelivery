@@ -10,6 +10,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +20,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.telephony.TelephonyManager;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -43,6 +47,7 @@ import java.net.URLConnection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String AUTHOR_XIANYU = "爱哭小鬼";
@@ -73,6 +78,10 @@ public class MainActivity extends Activity {
     private boolean lockDialogShowing = false;
     private String lastBackupName = null;
     private Boolean lastThemeDark = null;
+    /** networkCallback 监听默认网络在 WiFi 与移动流量之间的切换，实时同步到网页。 */
+    private ConnectivityManager.NetworkCallback networkCallback = null;
+    /** lastNetworkJson 保存最近一次推给网页的网络类型 JSON，页面加载完成后可立即补发。 */
+    private String lastNetworkJson = "{\"kind\":\"unknown\",\"label\":\"网络\"}";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,6 +96,7 @@ public class MainActivity extends Activity {
         startServer();
         pollUntilReady(0);
         startStatusTicker();
+        registerNetworkMonitor();
         maybeAskBatteryWhitelist();
     }
 
@@ -105,6 +115,7 @@ public class MainActivity extends Activity {
             }
         }
         updateStatusUi();
+        notifyNetworkType();
         XianyuWidget.refresh(this);
     }
 
@@ -242,6 +253,7 @@ public class MainActivity extends Activity {
                 hideLoading();
                 injectStats(view);
                 injectAppVersion(view);
+                injectNetworkType(view);
                 WallpaperPrefs.inject(MainActivity.this, view);
                 if (pendingReloadToast) {
                     pendingReloadToast = false;
@@ -641,7 +653,117 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** cellularLabel 尽量读取移动数据代际（5G / 4G / 3G），无权限或未知时统一显示「流量」。 */
+    private String cellularLabel() {
+        try {
+            TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+            int type = tm != null ? tm.getDataNetworkType() : TelephonyManager.NETWORK_TYPE_UNKNOWN;
+            if (type == TelephonyManager.NETWORK_TYPE_NR) return "5G";
+            if (type == TelephonyManager.NETWORK_TYPE_LTE || type == TelephonyManager.NETWORK_TYPE_IWLAN) return "4G";
+            if (type == TelephonyManager.NETWORK_TYPE_HSPAP || type == TelephonyManager.NETWORK_TYPE_HSDPA
+                    || type == TelephonyManager.NETWORK_TYPE_HSUPA || type == TelephonyManager.NETWORK_TYPE_UMTS
+                    || type == TelephonyManager.NETWORK_TYPE_EVDO_0 || type == TelephonyManager.NETWORK_TYPE_EVDO_A
+                    || type == TelephonyManager.NETWORK_TYPE_EVDO_B || type == TelephonyManager.NETWORK_TYPE_EHRPD
+                    || type == TelephonyManager.NETWORK_TYPE_CDMA || type == TelephonyManager.NETWORK_TYPE_1xRTT) return "3G";
+            if (type == TelephonyManager.NETWORK_TYPE_GPRS || type == TelephonyManager.NETWORK_TYPE_EDGE) return "2G";
+        } catch (Exception ignored) {
+        }
+        return "流量";
+    }
+
+    /** currentNetworkJson 基于系统默认网络返回真实制式：WiFi / 流量（含 4G、5G）/ 有线 / 离线。 */
+    private String currentNetworkJson() {
+        String kind = "unknown";
+        String label = "网络";
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network active = cm != null ? cm.getActiveNetwork() : null;
+            NetworkCapabilities caps = active != null && cm != null ? cm.getNetworkCapabilities(active) : null;
+            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    kind = "wifi";
+                    label = "WiFi";
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    kind = "cellular";
+                    label = cellularLabel();
+                } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                    kind = "ethernet";
+                    label = "有线";
+                } else {
+                    kind = "unknown";
+                    label = "已联网";
+                }
+            } else {
+                kind = "offline";
+                label = "离线";
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            return new JSONObject().put("kind", kind).put("label", label).toString();
+        } catch (Exception ignored) {
+            return "{\"kind\":\"unknown\",\"label\":\"网络\"}";
+        }
+    }
+
+    /** registerNetworkMonitor 监听默认网络变化，保证 WiFi 与流量切换时角标立即变化。 */
+    private void registerNetworkMonitor() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            lastNetworkJson = currentNetworkJson();
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network network) { notifyNetworkType(); }
+                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) { notifyNetworkType(); }
+                @Override public void onLost(Network network) { notifyNetworkType(); }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+            networkCallback = null;
+        }
+    }
+
+    /** unregisterNetworkMonitor 在页面销毁时注销网络监听，避免泄漏。 */
+    private void unregisterNetworkMonitor() {
+        if (networkCallback == null) return;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+        }
+        networkCallback = null;
+    }
+
+    /** notifyNetworkType 把最新网络制式推送给当前网页。 */
+    private void notifyNetworkType() {
+        lastNetworkJson = currentNetworkJson();
+        mainHandler.post(() -> {
+            if (webView == null) return;
+            try {
+                webView.evaluateJavascript(
+                        "try{window.XianyuNetworkCallback&&XianyuNetworkCallback(" + JSONObject.quote(lastNetworkJson) + ");}catch(e){}", null);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    /** injectNetworkType 在页面加载完成后补发最近一次网络状态，避免首屏显示占位文案。 */
+    private void injectNetworkType(WebView view) {
+        try {
+            lastNetworkJson = currentNetworkJson();
+            view.evaluateJavascript(
+                    "try{window.XianyuNetworkCallback&&XianyuNetworkCallback(" + JSONObject.quote(lastNetworkJson) + ");}catch(e){}", null);
+        } catch (Exception ignored) {
+        }
+    }
+
     public class StatusBridge {
+        @JavascriptInterface
+        public String networkType() {
+            lastNetworkJson = currentNetworkJson();
+            return lastNetworkJson;
+        }
+
         @JavascriptInterface
         public void onBrowserNotify(String title, String body) {
             AlertCenter.notifyMessage(MainActivity.this, title, body);
@@ -1223,6 +1345,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterNetworkMonitor();
         MenuSheet.release(this);
         if (statusTicker != null) mainHandler.removeCallbacks(statusTicker);
         if (webView != null) {

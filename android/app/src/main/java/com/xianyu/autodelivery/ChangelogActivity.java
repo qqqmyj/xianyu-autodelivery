@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.64", "versionCode 70 · 2026-12-30",
+                    "· 聊天页右上角不再把「实时同步」画成 WiFi 图标：现改为读取手机真实网络，连 WiFi 显示 WiFi、用流量显示 4G / 5G / 流量，切换网络实时变化\n"
+                    + "· 消息同步状态单独用小圆点表示（绿=实时同步、黄=连接中、红=已断开），与手机网络信号不再混淆\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
             {"v1.1.63", "versionCode 69 · 2026-12-30",
                     "· 自定义壁纸新增动态视频背景：支持从相册选择 20MB 内 mp4 / webm 视频，静音循环播放，可与静态图片自由切换并跟随一键备份\n"
                     + "· 统一美化「自定义壁纸」「编辑账号」「AI 大模型接入」弹窗：分组卡片、高对比控件、关闭按钮回到标题右侧，弹窗底更实不再与背后文字叠影\n"
