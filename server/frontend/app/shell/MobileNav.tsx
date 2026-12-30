@@ -62,7 +62,7 @@ const mobilePrimaryNavItems: MobileNavItem[] = [
 const mobileMoreNavItems: MobileNavItem[] = [
   { id: 'orders', label: '订单管理', icon: ShoppingBag },
   { id: 'items', label: '商品管理', icon: PackagePlus },
-  { id: 'feishu', label: '飞书提醒', icon: Bell },
+  { id: 'feishu', label: '消息提醒', icon: Bell },
 ];
 
 /** mobileAdminNavItems 开源版已物理移除管理员系统设置页，保持空数组避免死链。 */

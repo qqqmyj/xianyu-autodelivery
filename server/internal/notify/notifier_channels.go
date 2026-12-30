@@ -45,6 +45,8 @@ func (n *Notifier) send(ch db.NotificationChannel, message string) error {
 		return n.sendTelegram(cfg, message)
 	case "email":
 		return n.sendEmailWithUser(cfg, message, ch.UserID)
+	case "pushplus":
+		return n.sendPushPlus(cfg, message)
 	case "qq":
 		// QQ 渠道配置未标准化，跳过。
 		return fmt.Errorf("qq 渠道暂不支持")
@@ -365,6 +367,27 @@ func (n *Notifier) sendTelegram(cfg map[string]any, message string) error {
 		"chat_id": chatID,
 		"text":    message,
 	})
+}
+
+// ---- PushPlus ----
+// sendPushPlus 通过 PushPlus 推送，channel 支持多选逗号分隔（公众号 wechat、App app、邮箱 mail 等）。
+func (n *Notifier) sendPushPlus(cfg map[string]any, message string) error {
+	token := strOr(cfg, "token", "")
+	if token == "" {
+		return fmt.Errorf("pushplus token 为空")
+	}
+	channel := strOr(cfg, "channel", "wechat")
+	payload := map[string]any{
+		"token":    token,
+		"title":    messageHeadline(message, "闲鱼自动回复通知"),
+		"content":  message,
+		"template": "markdown",
+		"channel":  channel,
+	}
+	if topic := strOr(cfg, "topic", ""); topic != "" {
+		payload["topic"] = topic
+	}
+	return n.postJSON("https://www.pushplus.plus/send", payload)
 }
 
 // ---- 邮件 ----

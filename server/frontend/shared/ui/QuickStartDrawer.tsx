@@ -72,7 +72,7 @@ export const QuickStartDrawer: React.FC<QuickStartDrawerProps> = ({
         {/* 主体步骤 */}
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <p className="text-[12.5px] leading-relaxed text-muted">
-            按下面 <strong className="text-ink">4 个步骤</strong> 点一遍，3 分钟就能跑通「自动接待 + 拍下秒发网盘文案 + 手机飞书提醒」，零代码、无需配置 AI。
+            按下面 <strong className="text-ink">4 个步骤</strong> 点一遍，3 分钟就能跑通「自动接待 + 拍下秒发网盘文案 + 手机消息提醒」，零代码、无需配置 AI。
           </p>
 
           {/* STEP 1 */}
@@ -176,7 +176,7 @@ export const QuickStartDrawer: React.FC<QuickStartDrawerProps> = ({
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[11px] font-semibold text-on-accent">
                   4
                 </span>
-                <span className="text-[13.5px] font-semibold text-ink">10 秒绑好手机飞书提醒</span>
+                <span className="text-[13.5px] font-semibold text-ink">10 秒绑好手机消息提醒</span>
               </div>
               <button
                 type="button"
@@ -187,7 +187,7 @@ export const QuickStartDrawer: React.FC<QuickStartDrawerProps> = ({
               </button>
             </div>
             <p className="text-[12px] leading-relaxed text-muted">
-              在飞书群点「群设置 → 群机器人 → 添加自定义机器人」复制 Webhook 粘贴进「飞书提醒」，点一下 <strong className="text-ink">一键保存并绑定全部账号</strong>。以后买家咨询、退款申请或账号掉线，手机飞书都会第一时间弹彩色极简卡片。
+              在飞书群点「群设置 → 群机器人 → 添加自定义机器人」复制 Webhook 粘贴进「消息提醒」，点一下 <strong className="text-ink">一键保存并绑定全部账号</strong>。以后买家咨询、退款申请或账号掉线，手机都会第一时间弹出提醒卡片。
             </p>
           </div>
 

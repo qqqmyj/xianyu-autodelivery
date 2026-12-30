@@ -400,7 +400,7 @@ const ProFeatureDrawer: React.FC<ProFeatureDrawerProps> = ({ feature, onClose })
             <div className="rounded-xl border border-line bg-canvas p-4 text-[12px] leading-relaxed text-muted">
               <div className="font-semibold text-ink">一次升级，解锁全部 5 大 Pro 矩阵模块</div>
               <p className="mt-1">
-                当前开源免费版已永久免费提供「账号管理、在线聊天、自动回复与发货、发货库存、飞书提醒」；升级 Pro 后无缝继承你现有的全部闲鱼号与规则，同时解锁{' '}
+                当前开源免费版已永久免费提供「账号管理、在线聊天、自动回复与发货、发货库存、消息提醒」；升级 Pro 后无缝继承你现有的全部闲鱼号与规则，同时解锁{' '}
                 <strong className="text-ink">AI 销冠客服 + 多店防关联 + 爆款词卡位 + AI 批量发品 + 经营数据大盘</strong>。
               </p>
             </div>

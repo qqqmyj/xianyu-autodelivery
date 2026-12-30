@@ -337,7 +337,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
                     </div>
                     <div className="rounded-xl border border-line bg-canvas p-3.5">
                         <div className="text-[11px] font-semibold text-muted">STEP 03</div>
-                        <div className="mt-1 text-[13px] font-semibold text-ink">绑定飞书极简提醒</div>
+                        <div className="mt-1 text-[13px] font-semibold text-ink">绑定消息提醒</div>
                         <p className="mt-0.5 text-[11.5px] text-muted">新消息与退款首行直出，手机秒看</p>
                     </div>
                 </div>

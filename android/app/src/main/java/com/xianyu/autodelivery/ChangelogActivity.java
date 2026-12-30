@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.69", "versionCode 75 · 2026-12-30",
+                    "· 「飞书提醒」升级为「消息提醒」，支持多渠道可多选：飞书、钉钉、企业微信、Bark、PushPlus、Webhook、Telegram、邮箱，一次保存同时下发\n"
+                    + "· 新增 PushPlus 渠道，支持公众号 / App / 插件 / Webhook / ClawBot / QQ / 企微应用 / 邮箱多选同时推送，页面布局改为紧凑标签式\n"
+                    + "· 保留原有飞书 Webhook 配置与自动绑定全部店铺；签名不变，覆盖安装保留账号、订单、卡密、规则与壁纸\n"
+            },
             {"v1.1.68", "versionCode 74 · 2026-12-30",
                     "· 修复「有的视频能用、有的不能用」：上传或播放失败时自动检测编码，HEVC / VP9 / AV1 / 10bit / 异常音频轨 / 超高清视频会自动转码为通用 H.264 静音 mp4 并循环播放\n"
                     + "· 转码在后台进行并给出提示，完成后自动替换当前壁纸视频；确实无法解码时提示原因并安全回退，不再黑屏\n"

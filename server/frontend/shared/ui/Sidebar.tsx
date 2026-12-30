@@ -65,7 +65,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     { id: 'items', icon: PackagePlus, label: '商品管理' },
     { id: 'rules', icon: Zap, label: '回复与发货' },
     { id: 'cards', icon: CreditCard, label: '发货库存' },
-    { id: 'feishu', icon: BellRing, label: '飞书提醒' },
+    { id: 'feishu', icon: BellRing, label: '消息提醒' },
   ];
 
   // Pro 效率扩展 5 大商业钩子（开源版物理不含 Pro 源码，点击滑出高定可视化说明抽屉）
