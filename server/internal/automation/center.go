@@ -255,6 +255,10 @@ func (c *Center) RunAccountTask(ctx context.Context, accountID, taskType string)
 	if c == nil || c.taskRunner.repository == nil {
 		return AccountTaskSummary{TaskType: taskType}, errors.New("账号任务协调器未初始化")
 	}
+	// 手动批量收花是用户明确发起的重试，清掉升级前「订单未赠送小红花」遗留的永久失败记录。
+	if taskType == TaskReceiveFlower {
+		clearFailedReceiveFlowerRuns(ctx, c, accountID)
+	}
 	// summary、err 保存账号任务执行结果及其错误，供日志和兼容调用方共同使用。
 	summary, err := c.taskRunner.runAccountTask(ctx, accountID, taskType)
 	if c.logger == nil {
@@ -762,7 +766,7 @@ func buildTriggerKey(task Task) string {
 // handleFlowerReceived 在收到买家赠送小红花的系统消息后自动收下。
 // 收花只作用于卖家自身，不进入订单事实写入、卖家角色核验或规则匹配；按订单幂等，失败只记日志。
 func (c *Center) handleFlowerReceived(ctx context.Context, task Task) (bool, error) {
-	if c == nil || c.store == nil || c.store.AccountTasks == nil || task.OrderID == "" {
+	if c == nil || c.store == nil || c.store.AccountTasks == nil {
 		return false, nil
 	}
 	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
@@ -772,13 +776,75 @@ func (c *Center) handleFlowerReceived(ctx context.Context, task Task) (bool, err
 	if !settings.AutoReceiveFlowerEnabled {
 		return false, nil
 	}
-	if err := c.taskRunner.runReceiveFlowerImmediately(ctx, settings, task.OrderID); err != nil {
-		if c.logger != nil {
-			c.logger.Warn("自动收下小红花失败", "account", task.AccountID, "order_id", task.OrderID, "err", err)
+	orderIDs := receiveFlowerCandidateOrderIDs(ctx, c, settings.CookieID, task)
+	if len(orderIDs) == 0 {
+		// 送花卡片未携带订单号且本地同会话无候选订单：对本账号执行一轮带幂等保护的补收扫描。
+		summary, scanErr := c.taskRunner.runReceiveFlower(ctx, settings, true)
+		if scanErr != nil && c.logger != nil {
+			c.logger.Warn("自动收下小红花补扫失败", "account", task.AccountID, "err", scanErr)
 		}
-		return false, nil
+		return summary.Success > 0, nil
+	}
+	for _, orderID := range orderIDs {
+		// 已明确收到送花卡片时清掉旧的失败运行记录，避免之前「尚未送花」的试探结果
+		// 通过幂等键拦住本次立即收花。
+		clearFailedReceiveFlowerRun(ctx, c, settings.CookieID, orderID)
+		if err := c.taskRunner.runReceiveFlowerImmediately(ctx, settings, orderID); err != nil && c.logger != nil {
+			c.logger.Warn("自动收下小红花失败", "account", task.AccountID, "order_id", orderID, "err", err)
+		}
 	}
 	return true, nil
+}
+
+// clearFailedReceiveFlowerRuns 仅清除指定账号失败的收花运行记录，供手动批量收花突破历史退避。
+func clearFailedReceiveFlowerRuns(ctx context.Context, c *Center, cookieID string) {
+	if c == nil || c.store == nil || c.store.DB == nil || cookieID == "" {
+		return
+	}
+	_, _ = c.store.DB.ExecContext(ctx, `DELETE FROM account_task_runs WHERE cookie_id=? AND task_type=? AND status='failed'`,
+		cookieID, TaskReceiveFlower)
+}
+
+// clearFailedReceiveFlowerRun 仅清除指定订单此前失败的收花运行记录，
+// 成功的记录保留以避免对已收下的小红花重复调用平台接口。
+func clearFailedReceiveFlowerRun(ctx context.Context, c *Center, cookieID, orderID string) {
+	if c == nil || c.store == nil || c.store.DB == nil || cookieID == "" || orderID == "" {
+		return
+	}
+	_, _ = c.store.DB.ExecContext(ctx, `DELETE FROM account_task_runs WHERE run_key=? AND status='failed'`,
+		"receive_flower:"+cookieID+":"+orderID)
+}
+
+// receiveFlowerCandidateOrderIDs 汇总送花卡片可直接尝试的订单号：
+// 优先卡片解析出的订单号；缺失时按同一聊天会话反查本地订单，尽量缩小调用范围。
+func receiveFlowerCandidateOrderIDs(ctx context.Context, c *Center, cookieID string, task Task) []string {
+	if orderID := strings.TrimSpace(task.OrderID); orderID != "" {
+		return []string{orderID}
+	}
+	if c == nil || c.store == nil || c.store.DB == nil {
+		return nil
+	}
+	chatID := strings.TrimSpace(trimGoofishSID(task.ChatID))
+	if chatID == "" {
+		return nil
+	}
+	rows, err := c.store.DB.QueryContext(ctx, `SELECT order_id FROM orders
+		WHERE cookie_id=? AND deleted_at IS NULL AND chat_id IN (?, ?)
+		ORDER BY CASE WHEN order_status IN ('completed','4','11') THEN 0 ELSE 1 END,
+			COALESCE(NULLIF(completed_at,''), NULLIF(shipped_at,''), '') DESC LIMIT 20`,
+		cookieID, task.ChatID, chatID)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil && strings.TrimSpace(id) != "" {
+			ids = append(ids, strings.TrimSpace(id))
+		}
+	}
+	return ids
 }
 
 const (

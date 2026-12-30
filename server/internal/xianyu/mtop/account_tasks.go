@@ -140,7 +140,9 @@ func (c *ClientImpl) ReceiveFlower(ctx context.Context, cookiesStr, orderID stri
 }
 
 // IsReceiveFlowerPermanentErr 判断收花接口是否明确返回不可重试的业务结果
-// （订单未赠送小红花、已经收下、状态不允许等），此类结果不应继续自动重试。
+// （已经收下、状态不允许等），此类结果不应继续自动重试。
+// 「订单未赠送小红花」属于买家稍后可能赠送的等待态，不能标为永久失败，
+// 否则定时补收会永久跳过该订单，买家随后送花也收不到。
 func IsReceiveFlowerPermanentErr(err error) bool {
 	if err == nil || IsSessionExpiredErr(err) || IsRiskVerificationErr(err) || IsMTopTokenExpiredErr(err) {
 		return false
@@ -153,7 +155,7 @@ func IsReceiveFlowerPermanentErr(err error) bool {
 	if !strings.Contains(text, "fail_biz_bad_request") && !strings.Contains(text, "fail_biz_order_status") {
 		return false
 	}
-	for _, reason := range []string{"已收下", "已领取", "已经收", "未赠送", "未送花", "没有小红花", "无小红花", "不能收", "订单状态", "重复"} {
+	for _, reason := range []string{"已收下", "已领取", "已经收", "不能收", "订单状态", "重复"} {
 		if strings.Contains(text, reason) {
 			return true
 		}

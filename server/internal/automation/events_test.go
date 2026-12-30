@@ -483,6 +483,41 @@ func TestExtractTaskFromWS_BuyerOrderCreatedIgnored(t *testing.T) {
 	}
 }
 
+// TestExtractTaskFromWS_FlowerReceivedCardWithSellPhrase 验证闲鱼实际送花卡片文案（买家方向下发、
+// 无系统标记且不带订单号）也能识别为收花事件，不再因文案不匹配或方向门禁被丢弃。
+func TestExtractTaskFromWS_FlowerReceivedCardWithSellPhrase(t *testing.T) {
+	// raw 保存与闲鱼客户端一致的送花卡片消息。
+	raw := mustMap(t, `{
+	  "1": {
+	    "2": "62904549781@goofish",
+	    "7": 2,
+	    "10": {
+	      "reminderContent": "你人真不错，送你闲鱼小红花",
+	      "reminderNotice": "买卖换真心，鼓励你一下~",
+	      "extJson": "{\"contentType\":\"31\"}"
+	    },
+	    "6": {"3": {"5": "{\"dxCard\":{\"item\":{\"main\":{\"exContent\":{\"button\":{\"text\":\"立即收下\"}}}}}}"}}
+	  }
+	}`)
+	// task 保存解析出的收花事件。
+	task := ExtractTaskFromWS("acc1", "cookie", raw)
+	if task == nil || task.TriggerType != TriggerFlowerReceived {
+		t.Fatalf("送花卡片应识别为收花事件: %+v", task)
+	}
+	if task.ChatID != "62904549781" {
+		t.Fatalf("会话标识解析错误: %+v", task)
+	}
+}
+
+// TestExtractTaskFromWS_PlainChatMentioningFlowerIgnored 验证普通聊天里提到小红花不会误触发自动收花。
+func TestExtractTaskFromWS_PlainChatMentioningFlowerIgnored(t *testing.T) {
+	// raw 保存不带卡片按钮和系统标记的普通聊天消息。
+	raw := mustMap(t, `{"1":{"2":"62904549781@goofish","7":2,"10":{"reminderContent":"下次给你一朵小红花哦"}}}`)
+	if task := ExtractTaskFromWS("acc1", "cookie", raw); task != nil {
+		t.Fatalf("普通聊天提及小红花不应触发收花: %+v", task)
+	}
+}
+
 // mustMap 封装mustMap业务协调。
 func mustMap(t *testing.T, s string) map[string]any {
 	t.Helper()

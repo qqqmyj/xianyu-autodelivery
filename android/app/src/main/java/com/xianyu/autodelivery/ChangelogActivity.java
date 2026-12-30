@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.70", "versionCode 76 · 2026-12-30",
+                    "· 修复买家赠送小红花后自动收花不生效：适配「你人真不错，送你闲鱼小红花」等实际卡片文案与买家方向下发\n"
+                    + "· 修复收花前定时试探把订单永久标为「不可重试」导致后续赠送收不到的问题；收到送花卡片立即按会话或全账号补收\n"
+                    + "· 手动「批量收花」会清除历史失败退避记录，可立即补收；签名不变，覆盖安装保留全部数据\n"
+            },
             {"v1.1.69", "versionCode 75 · 2026-12-30",
                     "· 「飞书提醒」升级为「消息提醒」，支持多渠道可多选：飞书、钉钉、企业微信、Bark、PushPlus、Webhook、Telegram、邮箱，一次保存同时下发\n"
                     + "· 新增 PushPlus 渠道，支持公众号 / App / 插件 / Webhook / ClawBot / QQ / 企微应用 / 邮箱多选同时推送，页面布局改为紧凑标签式\n"

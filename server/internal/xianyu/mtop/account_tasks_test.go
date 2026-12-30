@@ -349,3 +349,16 @@ func TestPolishItemSessionExpiredDoesNotCallBackupOrTokenAPI(t *testing.T) {
 		t.Fatalf("session expiry must stop all fallback/retry requests, calls=%d", calls)
 	}
 }
+
+// TestIsReceiveFlowerPermanentErrAllowsLaterGift 验证「订单未赠送小红花」属于可恢复等待态，
+// 不会把订单永久排除在自动收花之外；已收下仍按永久结果处理。
+func TestIsReceiveFlowerPermanentErrAllowsLaterGift(t *testing.T) {
+	notYetGifted := &MTopResponseError{Ret: []string{"FAIL_BIZ_BAD_REQUEST::订单未赠送小红花"}}
+	if IsReceiveFlowerPermanentErr(notYetGifted) {
+		t.Fatal("买家尚未送花不应标记为永久失败，否则后续赠送无法自动收取")
+	}
+	alreadyReceived := &MTopResponseError{Ret: []string{"FAIL_BIZ_BAD_REQUEST::已收下小红花"}}
+	if !IsReceiveFlowerPermanentErr(alreadyReceived) {
+		t.Fatal("已收下小红花应标记为不可重试")
+	}
+}

@@ -115,7 +115,8 @@ func ExtractTaskFromWS(accountID, cookieStr string, raw map[string]any) *Task {
 		return nil
 	}
 	// 明确的普通用户消息不能仅凭“待发货”等词语进入卖家自动化；缺少方向字段的历史协议仍保留兼容入口。
-	if f.messageDirection == "2" && !isSystemEvent(f) {
+	// 送花卡片虽可能以买家方向下发且不带系统标记，仍须放行以触发自动收花。
+	if f.messageDirection == "2" && !isSystemEvent(f) && !isFlowerReceivedEvent(f) {
 		return nil
 	}
 	if f.text == "" && f.redReminder == "" && f.reminderNotice == "" && f.taskName == "" && f.cardTitle == "" && f.buttonText == "" && f.updateKey == "" {
@@ -611,28 +612,53 @@ func isOrderCompletedEvent(f rawFields) bool {
 	return strings.Contains(message, "快给ta一个评价吧") || strings.Contains(message, "买家已确认收货")
 }
 
-// isFlowerReceivedEvent 判定卖家收到买家赠送小红花的系统提示。
-// 必须带系统消息标记，避免把普通聊天中的「小红花」文字误当作送花事件。
+// isFlowerReceivedEvent 判定卖家收到买家赠送小红花的系统卡片。
+// 平台实际文案如「你人真不错，送你闲鱼小红花」「买卖换真心，鼓励你一下~」「立即收下」，
+// 且部分协议会以买家方向下发而不带系统标记；非系统消息必须有卡片按钮或平台固定句式作为证据，
+// 避免把普通聊天里提到的「小红花」误当作送花事件。
 func isFlowerReceivedEvent(f rawFields) bool {
-	if f.orderRole == "buyer" || !isSystemEvent(f) {
+	if f.orderRole == "buyer" {
 		return false
 	}
 	message := strings.Join([]string{f.text, f.reminderContent, f.redReminder, f.reminderNotice,
 		f.title, f.detail, f.taskName, f.cardTitle, f.buttonText}, "\n")
-	return strings.Contains(message, "收到小红花") ||
-		strings.Contains(message, "收到一朵小红花") ||
-		strings.Contains(message, "送出一朵小红花") ||
-		strings.Contains(message, "赠送小红花") ||
-		(strings.Contains(message, "小红花") && strings.Contains(message, "收下"))
+	if !isFlowerCardCopy(message) {
+		return false
+	}
+	if isSystemEvent(f) {
+		return true
+	}
+	return strings.Contains(f.buttonText, "收下") || strings.Contains(f.buttonText, "领取") ||
+		strings.Contains(f.cardTitle, "小红花") ||
+		strings.Contains(message, "送你闲鱼小红花") || strings.Contains(message, "买卖换真心")
 }
 
-// flowerOrderIDPattern 匹配闲鱼 6~24 位订单号。
-var flowerOrderIDPattern = regexp.MustCompile(`\d{6,24}`)
+// isFlowerCardCopy 判断文案是否属于闲鱼赠送小红花卡片的常见表述。
+func isFlowerCardCopy(message string) bool {
+	if !strings.Contains(message, "小红花") {
+		return false
+	}
+	for _, phrase := range []string{
+		"送你闲鱼小红花", "送我闲鱼小红花", "送你小红花", "送我小红花", "送一朵小红花",
+		"送出一朵小红花", "赠送小红花", "收到小红花", "收到一朵小红花", "买卖换真心",
+	} {
+		if strings.Contains(message, phrase) {
+			return true
+		}
+	}
+	return strings.Contains(message, "收下") || strings.Contains(message, "领取")
+}
+
+// flowerOrderIDPattern 匹配闲鱼 10~24 位订单号，避免把手机号段或时间数字误当成订单。
+var flowerOrderIDPattern = regexp.MustCompile(`\d{10,24}`)
 
 // extractFlowerOrderID 从收花系统卡片文案中提取订单号，兼容订单号只出现在展示文本中的协议版本。
 func extractFlowerOrderID(f rawFields) string {
 	message := strings.Join([]string{f.text, f.reminderContent, f.redReminder, f.reminderNotice,
 		f.title, f.detail, f.taskName, f.cardTitle, f.updateKey}, "\n")
+	if id := matchOrderID(message); id != "" {
+		return id
+	}
 	return flowerOrderIDPattern.FindString(message)
 }
 
