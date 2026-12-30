@@ -365,19 +365,14 @@ public final class WallpaperPrefs {
         String opS = String.format(java.util.Locale.ROOT, "%.3f", c.opacity / 100.0);
 
         StringBuilder sb = new StringBuilder();
-        // 基础定位不依赖 data-wallpaper 属性：任何情况下 #xy-wp-video 都不会变成占据文档流的巨大播放器。
-        sb.append("#xy-wp-video{display:none;position:fixed;inset:-28px;z-index:-2;")
-          .append("width:calc(100% + 56px);height:calc(100% + 56px);pointer-events:none;")
-          .append("object-fit:cover;transform:scale(1.02);}")
+        // 动态视频壁纸改由安卓原生 TextureView 在 WebView 下层播放，
+        // 页面内不再插入任何 video 元素，历史版本残留的 #xy-wp-video 也强制隐藏。
+        sb.append("#xy-wp-video{display:none!important;}")
           .append("html[data-wallpaper=\"on\"] body{position:relative;z-index:0;background-color:transparent!important;}");
         if ("video".equals(kind)) {
-            String fit = "contain".equals(c.fit) ? "contain" : "cover";
-            sb.append("html[data-wallpaper=\"on\"] body::before{content:none!important;display:none!important;}")
-              .append("html[data-wallpaper=\"on\"] #xy-wp-video{display:block;object-fit:").append(fit)
-              .append(";filter:blur(").append(c.blur).append("px);opacity:").append(opS).append(";}");
+            sb.append("html[data-wallpaper=\"on\"] body::before{content:none!important;display:none!important;}");
         } else {
-            sb.append("html[data-wallpaper=\"on\"] #xy-wp-video{display:none!important;}")
-              .append("html[data-wallpaper=\"on\"] body::before{content:\"\";position:fixed;inset:-28px;z-index:-2;")
+            sb.append("html[data-wallpaper=\"on\"] body::before{content:\"\";position:fixed;inset:-28px;z-index:-2;")
               .append("pointer-events:none;background-image:url(\"").append(url).append("\");")
               .append("background-size:").append(size).append(";background-repeat:").append(repeat)
               .append(";background-position:center;filter:blur(").append(c.blur).append("px);")
@@ -456,35 +451,14 @@ public final class WallpaperPrefs {
         boolean active = !"none".equals(kind);
         String css = buildCss(ctx, c);
         String b64 = Base64.encodeToString(css.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-        String video = videoUrl(ctx, c);
-        // 动态视频壁纸由静音循环 video 元素承载：显式关闭控件与画中画，并在加载各阶段重试 play，
-        // 避免 Android WebView 在 load() 后立刻 play() 被拒绝而永远停在首帧。
-        String videoJs = video.isEmpty()
-                ? "(function(){var v=document.getElementById('xy-wp-video');if(v)v.remove();delete window.__XY_WP_RETRY__;})();"
-                : "(function(){if(!document.body)return;"
-                  + "var v=document.getElementById('xy-wp-video');var want='"+ video +"';"
-                  + "if(!v){v=document.createElement('video');v.id='xy-wp-video';"
-                  + "v.controls=false;v.removeAttribute('controls');"
-                  + "v.muted=true;v.defaultMuted=true;v.volume=0;v.loop=true;v.autoplay=true;v.playsInline=true;"
-                  + "v.setAttribute('muted','');v.setAttribute('autoplay','');v.setAttribute('loop','');"
-                  + "v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');"
-                  + "v.setAttribute('disablepictureinpicture','');"
-                  + "if('disablePictureInPicture' in v)v.disablePictureInPicture=true;"
-                  + "v.preload='auto';document.body.appendChild(v);"
-                  + "var retry=function(){if(v.paused){try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}};"
-                  + "window.__XY_WP_RETRY__=retry;"
-                  + "v.addEventListener('loadedmetadata',retry);v.addEventListener('loadeddata',retry);"
-                  + "v.addEventListener('canplay',retry);v.addEventListener('canplaythrough',retry);"
-                  + "v.addEventListener('ended',function(){try{v.currentTime=0;}catch(e){}retry();});"
-                  + "document.addEventListener('visibilitychange',function(){if(!document.hidden)retry();});"
-                  + "window.addEventListener('focus',retry);}"
-                  + "if(v.getAttribute('src')!==want){v.setAttribute('src',want);v.load();}"
-                  + "setTimeout(function(){if(window.__XY_WP_RETRY__)window.__XY_WP_RETRY__();},150);})();";
-        String js = "(function(){var s=document.getElementById('xy-wp-style');"
+        // 动态视频壁纸由原生 TextureView + MediaPlayer 承载，网页内不创建 video 元素，
+        // 只清理旧版本可能残留的播放器节点，避免出现占满页面的巨大播放器。
+        String cleanup = "(function(){var v=document.getElementById('xy-wp-video');if(v)v.remove();"
+                + "var s=document.getElementById('xy-wp-style');"
                 + "if(!s){s=document.createElement('style');s.id='xy-wp-style';document.head.appendChild(s);}"
                 + "s.textContent=atob('" + b64 + "');"
-                + "document.documentElement.setAttribute('data-wallpaper','" + (active ? "on" : "off") + "');"
-                + "})();" + videoJs;
+                + "document.documentElement.setAttribute('data-wallpaper','" + (active ? "on" : "off") + "');})();";
+        String js = cleanup;
         try {
             view.evaluateJavascript(js, null);
         } catch (Exception ignored) {

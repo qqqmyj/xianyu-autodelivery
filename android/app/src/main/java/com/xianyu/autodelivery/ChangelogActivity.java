@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.67", "versionCode 73 · 2026-12-30",
+                    "· 动态视频壁纸改为安卓原生播放器（TextureView + MediaPlayer）在页面下层静音无限循环播放，不再依赖 WebView 自动播放策略，彻底解决「巨大播放器 / 没有动画」\n"
+                    + "· 网页内不再插入任何 video 元素，历史残留节点也会被清理；视频仍跟随壁纸浓度、模糊、暗化与卡片透明度，并按 cover 铺满不拉伸\n"
+                    + "· 切回前台自动续播、离开页面暂停，20 秒短视频持续循环；签名不变，覆盖安装保留账号与全部配置\n"
+            },
             {"v1.1.66", "versionCode 72 · 2026-12-30",
                     "· 修复纯流量下右上角仍显示「网络」而非 4G / 流量的识别问题：补齐 ACCESS_NETWORK_STATE 权限，并在默认网络无外网能力时遍历全部网络找出真正在上网的通道，另加移动数据连接状态兜底\n"
                     + "· 网络类型暂无法判定时改用中性信号图标，不再显示容易被误认为断网的离线图标\n"

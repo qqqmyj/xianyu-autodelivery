@@ -10,6 +10,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -23,6 +26,8 @@ import android.provider.Settings;
 import android.telephony.TelephonyManager;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -61,6 +66,14 @@ public class MainActivity extends Activity {
     private static final int MAX_POLL_ATTEMPTS = 180;
 
     private WebView webView;
+    /** root 承载原生顶栏与 WebView；壁纸为动态视频时设为透明以透出下层的原生视频播放器。 */
+    private LinearLayout root;
+    /** videoBg 是位于 WebView 下层的原生视频壁纸层，不依赖 WebView 的自动播放策略。 */
+    private TextureView videoBg;
+    /** wallpaperPlayer 由原生 MediaPlayer 静音循环播放本地壁纸视频。 */
+    private MediaPlayer wallpaperPlayer;
+    /** playingVideoKey 记录已加载的视频路径与版本，避免配置变化时重复重启播放。 */
+    private String playingVideoKey = null;
     private TextView loading;
     private TextView statusLine;
     private TextView alertBar;
@@ -116,6 +129,13 @@ public class MainActivity extends Activity {
         }
         updateStatusUi();
         notifyNetworkType();
+        syncWallpaperVideoLayer();
+        if (wallpaperPlayer != null && !wallpaperPlayer.isPlaying()) {
+            try {
+                wallpaperPlayer.start();
+            } catch (Exception ignored) {
+            }
+        }
         if (webView != null && pageLoaded) WallpaperPrefs.inject(this, webView);
         XianyuWidget.refresh(this);
     }
@@ -123,6 +143,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (wallpaperPlayer != null && wallpaperPlayer.isPlaying()) {
+            try {
+                wallpaperPlayer.pause();
+            } catch (Exception ignored) {
+            }
+        }
         pausedAt = System.currentTimeMillis();
         if (getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock_immediately", false)) {
             unlocked = false;
@@ -134,9 +160,31 @@ public class MainActivity extends Activity {
     }
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
+        FrameLayout outer = new FrameLayout(this);
+        outer.setBackgroundColor(ThemeUtil.bg(this));
+        // 原生视频壁纸层放在最底层，WebView 与卡片浮在其上；彻底不使用页面内 <video> 元素。
+        videoBg = new TextureView(this);
+        videoBg.setVisibility(View.GONE);
+        videoBg.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
+                syncWallpaperVideoLayer();
+            }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+                if (wallpaperPlayer != null) fitVideoCover(wallpaperPlayer.getVideoWidth(), wallpaperPlayer.getVideoHeight());
+            }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+                playingVideoKey = null;
+                stopWallpaperPlayer();
+                return true;
+            }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
+            }
+        });
+        outer.addView(videoBg, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(ThemeUtil.bg(this));
 
         // 顶部栏
         LinearLayout topBar = new LinearLayout(this);
@@ -295,8 +343,11 @@ public class MainActivity extends Activity {
 
         root.addView(container, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        outer.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        setContentView(root);
+        setContentView(outer);
+        syncWallpaperVideoLayer();
         PressFeedback.install(this);
     }
 
@@ -364,6 +415,9 @@ public class MainActivity extends Activity {
         if (webView != null) {
             boolean wp = WallpaperPrefs.load(this).enabled && (WallpaperPrefs.imageFile(this) != null || WallpaperPrefs.videoFile(this) != null);
             webView.setBackgroundColor(wp ? Color.TRANSPARENT : ThemeUtil.bg(this));
+        }
+        if (root != null && (videoBg == null || videoBg.getVisibility() != View.VISIBLE)) {
+            root.setBackgroundColor(ThemeUtil.bg(this));
         }
     }
 
@@ -901,7 +955,101 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** fitVideoCover 按 cover 方式缩放视频帧，保证铺满整个屏幕不变形。 */
+    private void fitVideoCover(int vw, int vh) {
+        if (videoBg == null || vw <= 0 || vh <= 0) return;
+        int w = videoBg.getWidth();
+        int h = videoBg.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float scale = Math.max((float) w / vw, (float) h / vh);
+        Matrix matrix = new Matrix();
+        matrix.setScale(scale, scale);
+        matrix.postTranslate((w - vw * scale) / 2f, (h - vh * scale) / 2f);
+        videoBg.setTransform(matrix);
+    }
+
+    /** stopWallpaperPlayer 释放原生视频壁纸播放器。 */
+    private void stopWallpaperPlayer() {
+        MediaPlayer mp = wallpaperPlayer;
+        wallpaperPlayer = null;
+        if (mp == null) return;
+        try {
+            mp.setOnPreparedListener(null);
+            mp.setOnErrorListener(null);
+            mp.setOnVideoSizeChangedListener(null);
+            mp.stop();
+        } catch (Exception ignored) {
+        }
+        try {
+            mp.release();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** startWallpaperPlayer 用原生 MediaPlayer 静音无限循环播放本地壁纸视频。 */
+    private void startWallpaperPlayer(File file) {
+        stopWallpaperPlayer();
+        SurfaceTexture st = videoBg != null ? videoBg.getSurfaceTexture() : null;
+        if (st == null) return;
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(file.getAbsolutePath());
+            mp.setSurface(new Surface(st));
+            mp.setLooping(true);
+            mp.setVolume(0f, 0f);
+            mp.setOnVideoSizeChangedListener((media, w, h) -> fitVideoCover(w, h));
+            mp.setOnPreparedListener(media -> {
+                fitVideoCover(media.getVideoWidth(), media.getVideoHeight());
+                try {
+                    media.start();
+                } catch (Exception ignored) {
+                }
+            });
+            mp.setOnErrorListener((media, what, extra) -> {
+                stopWallpaperPlayer();
+                return true;
+            });
+            mp.prepareAsync();
+            wallpaperPlayer = mp;
+        } catch (Exception e) {
+            android.util.Log.w("XianyuWallpaper", "start native video wallpaper failed", e);
+        }
+    }
+
+    /** syncWallpaperVideoLayer 依据壁纸配置显示/隐藏原生视频层并同步透明度、模糊与循环播放。 */
+    private void syncWallpaperVideoLayer() {
+        if (videoBg == null || root == null) return;
+        WallpaperPrefs.Config c = WallpaperPrefs.load(this);
+        File file = WallpaperPrefs.videoFile(this);
+        boolean active = c.enabled && "video".equals(c.media) && file != null;
+        if (!active) {
+            videoBg.setVisibility(View.GONE);
+            root.setBackgroundColor(ThemeUtil.bg(this));
+            playingVideoKey = null;
+            stopWallpaperPlayer();
+            return;
+        }
+        videoBg.setVisibility(View.VISIBLE);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        videoBg.setAlpha(Math.max(0.05f, Math.min(1f, c.opacity / 100f)));
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                float blur = c.blur > 0 ? c.blur * 2f : 0f;
+                videoBg.setRenderEffect(blur > 0
+                        ? android.graphics.RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
+                        : null);
+            } catch (Exception ignored) {
+            }
+        }
+        String key = file.getAbsolutePath() + ":" + c.version;
+        if (!key.equals(playingVideoKey) && videoBg.getSurfaceTexture() != null) {
+            playingVideoKey = key;
+            startWallpaperPlayer(file);
+        }
+    }
+
     private void applyWallpaper() {
+        syncWallpaperVideoLayer();
         applyThemeUi();
         WallpaperPrefs.inject(this, webView);
         webView.evaluateJavascript("window.XianyuWallpaperCallback&&XianyuWallpaperCallback()", null);
@@ -1371,6 +1519,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopWallpaperPlayer();
         unregisterNetworkMonitor();
         MenuSheet.release(this);
         if (statusTicker != null) mainHandler.removeCallbacks(statusTicker);
