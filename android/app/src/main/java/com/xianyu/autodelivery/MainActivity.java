@@ -377,6 +377,7 @@ public class MainActivity extends Activity {
                 new MenuSheet.Item("挂", "挂机设置", "夜间静默 / 自动重启 / 唤醒 / 库存", "#0EA5E9"),
                 new MenuSheet.Item("电", "防杀后台设置", "省电白名单 / 自启动跳转指引", "#F59E0B"),
                 new MenuSheet.Item("色", "外观主题", "当前：" + ThemeUtil.modeName(this), "#8B5CF6"),
+                new MenuSheet.Item("屏", "开屏样式", "当前：" + SplashOverlay.currentStyle(this).name + " · 下次打开生效", "#EC4899"),
                 new MenuSheet.Item("锁", "安全锁", "App 密码 / 指纹保护", "#EF4444"),
                 new MenuSheet.Item("志", "服务日志", "查看 / 筛选 / 复制 / 重启", "#14B8A6"),
                 new MenuSheet.Item("话", "常用话术", "一键复制 / 编辑", "#6366F1"),
@@ -388,13 +389,30 @@ public class MainActivity extends Activity {
             if (which == 0) showHangSettings();
             else if (which == 1) BatteryGuide.show(this);
             else if (which == 2) showThemeMenu();
-            else if (which == 3) LockManager.showManage(this);
-            else if (which == 4) startActivity(new Intent(this, LogActivity.class));
-            else if (which == 5) startActivity(new Intent(this, PhrasesActivity.class));
-            else if (which == 6) exportDiagnostics();
-            else if (which == 7) UpdateChecker.check(this);
-            else if (which == 8) startActivity(new Intent(this, ChangelogActivity.class));
-            else if (which == 9) showAbout();
+            else if (which == 3) showSplashStyleMenu();
+            else if (which == 4) LockManager.showManage(this);
+            else if (which == 5) startActivity(new Intent(this, LogActivity.class));
+            else if (which == 6) startActivity(new Intent(this, PhrasesActivity.class));
+            else if (which == 7) exportDiagnostics();
+            else if (which == 8) UpdateChecker.check(this);
+            else if (which == 9) startActivity(new Intent(this, ChangelogActivity.class));
+            else if (which == 10) showAbout();
+        });
+    }
+
+    /** showSplashStyleMenu 提供三种开屏风格选择，保存后下次冷启动生效。 */
+    private void showSplashStyleMenu() {
+        SplashOverlay.Style cur = SplashOverlay.currentStyle(this);
+        SplashOverlay.Style[] styles = SplashOverlay.Style.values();
+        MenuSheet.Item[] items = new MenuSheet.Item[styles.length];
+        for (int i = 0; i < styles.length; i++) {
+            items[i] = new MenuSheet.Item(String.valueOf(i + 1), styles[i].name, styles[i].desc,
+                    "#EC4899", cur == styles[i] ? "当前" : null);
+        }
+        MenuSheet.show(this, "开屏样式 · 爱哭小鬼出品", items, which -> {
+            if (which < 0 || which >= styles.length) return;
+            SplashOverlay.saveStyle(this, styles[which]);
+            Toast.makeText(this, "已切换为「" + styles[which].name + "」，下次打开生效", Toast.LENGTH_SHORT).show();
         });
     }
 
