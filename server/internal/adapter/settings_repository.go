@@ -233,6 +233,7 @@ func (r *SettingsRepository) UpsertAIReply(ctx context.Context, cookieID string,
 		PersonaCustom: settings.PersonaCustom, ShopKnowledge: settings.ShopKnowledge,
 		AITemperature: db.NormalizeAITemperature(settings.AITemperature),
 		ChatContextLimit: db.NormalizeChatContextLimit(settings.ChatContextLimit),
+		AIOmniEnabled: settings.AIOmniEnabled,
 	})
 }
 
@@ -277,6 +278,7 @@ func aiReplyModel(record db.AIReplySettings) settingsapp.AIReplySettings {
 		OrderContextEnabled: record.OrderContextEnabled, PersonaID: record.PersonaID,
 		PersonaCustom: record.PersonaCustom, ShopKnowledge: record.ShopKnowledge,
 		AITemperature: record.AITemperature, ChatContextLimit: record.ChatContextLimit,
+		AIOmniEnabled: record.AIOmniEnabled,
 	}
 }
 

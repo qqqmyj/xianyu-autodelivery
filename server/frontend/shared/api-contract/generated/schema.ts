@@ -3047,6 +3047,8 @@ export interface components {
             shop_knowledge: string;
             ai_temperature: number;
             chat_context_limit: number;
+            /** @description 是否开启全能 AI，所有买家消息优先直连用户大模型。 */
+            ai_omni_enabled: boolean;
         };
         AIReplySettingsUpdateRequest: {
             ai_enabled: boolean;
@@ -3067,6 +3069,8 @@ export interface components {
             shop_knowledge?: string;
             ai_temperature?: number;
             chat_context_limit?: number;
+            /** @description 是否开启全能 AI；省略时保留已保存的值。 */
+            ai_omni_enabled?: boolean;
         };
         AIReplyPreviewRequest: {
             cookie_id: string;

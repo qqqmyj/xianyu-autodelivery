@@ -71,6 +71,8 @@ export interface AccountDetail {
   ai_enabled?: boolean;
   /** AI 回复工作模式：仅砍价或全场景客服。 */
   ai_mode?: 'bargain_only' | 'full_service';
+  /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
+  ai_omni_enabled?: boolean;
   /** 是否把 AI 有效报价自动应用到待付款订单。 */
   auto_adjust_price_enabled?: boolean;
   /** 允许的最大折扣比例。 */
@@ -170,6 +172,8 @@ export interface AIReplySettings {
   custom_prompts: string;
   /** AI 工作模式。 */
   ai_mode: 'bargain_only' | 'full_service';
+  /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
+  ai_omni_enabled?: boolean;
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
   /** 角色卡标识（内置预设或 custom）。 */
@@ -376,6 +380,8 @@ export interface AIReplySettingsResponse {
   custom_prompts: string;
   /** AI 工作模式。 */
   ai_mode: 'bargain_only' | 'full_service';
+  /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
+  ai_omni_enabled?: boolean;
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
   /** 角色卡标识（内置预设或 custom）。 */

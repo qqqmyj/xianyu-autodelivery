@@ -47,8 +47,22 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
   const handleBargainRoundsChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ max_bargain_rounds: parseInt(event.target.value, 10) || 1 });
   // handlePromptChange 更新自定义 AI 提示词。
   const handlePromptChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => updateSettings({ custom_prompts: event.target.value });
-  // handleModeChange 更新账号 AI 工作模式。
-  const handleModeChange = (mode: AIReplySettings['ai_mode']) => updateSettings({ ai_mode: mode });
+  // omniEnabled 表示当前账号是否处于全能 AI 模式。
+  const omniEnabled = settings.ai_omni_enabled === true;
+  // handleModeChange 切换账号 AI 工作模式：全能 AI 默认采用低灵活度与更长上下文以提高准确度。
+  const handleModeChange = (mode: AIReplySettings['ai_mode'] | 'omni') => {
+    if (mode === 'omni') {
+      updateSettings({
+        ai_enabled: true,
+        ai_mode: 'full_service',
+        ai_omni_enabled: true,
+        ...(settings.ai_temperature === undefined || settings.ai_temperature === 0.7 ? { ai_temperature: 0.3 } : {}),
+        ...(settings.chat_context_limit === undefined || settings.chat_context_limit === 16 ? { chat_context_limit: 24 } : {}),
+      });
+      return;
+    }
+    updateSettings({ ai_mode: mode, ai_omni_enabled: false });
+  };
   // handleTemperatureChange 更新回答灵活度。
   const handleTemperatureChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ ai_temperature: parseFloat(event.target.value) || 0.7 });
   // handleContextLimitChange 更新送入模型的聊天上下文条数。
@@ -126,11 +140,12 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
 
           <div className="ios-card px-3.5 py-3">
             <div className="mb-2 text-xs font-bold text-muted">工作模式</div>
-            <div className="grid grid-cols-2 rounded-lg bg-surface-muted p-0.5" role="group" aria-label="AI 工作模式">
-              <button type="button" onClick={() => handleModeChange('bargain_only')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'bargain_only' ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>仅砍价</button>
-              <button type="button" onClick={() => handleModeChange('full_service')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'full_service' ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>全场景客服</button>
+            <div className="grid grid-cols-3 rounded-lg bg-surface-muted p-0.5" role="group" aria-label="AI 工作模式">
+              <button type="button" onClick={() => handleModeChange('bargain_only')} className={`min-h-9 rounded-md px-1.5 py-1.5 text-xs font-bold transition-colors ${!omniEnabled && settings.ai_mode === 'bargain_only' ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>仅砍价</button>
+              <button type="button" onClick={() => handleModeChange('full_service')} className={`min-h-9 rounded-md px-1.5 py-1.5 text-xs font-bold transition-colors ${!omniEnabled && settings.ai_mode === 'full_service' ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>全场景客服</button>
+              <button type="button" onClick={() => handleModeChange('omni')} className={`min-h-9 rounded-md px-1.5 py-1.5 text-xs font-bold transition-colors ${omniEnabled ? 'bg-emerald-500 text-white' : 'text-muted hover:text-ink'}`}>全能 AI</button>
             </div>
-            <p className="mt-2 text-xs leading-4 text-muted">{settings.ai_mode === 'full_service' ? '直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。' : '仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。'}</p>
+            <p className="mt-2 text-xs leading-4 text-muted">{omniEnabled ? '任何问题都优先直连你的大模型，不限商品与店铺，AI 优先于关键词与默认回复；准确优先、不编造，默认低灵活度与 24 条上下文。' : settings.ai_mode === 'full_service' ? '直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。' : '仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。'}</p>
           </div>
 
           <div className="ios-card px-3.5 py-3">
@@ -228,8 +243,8 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-ink">{settings.ai_mode === 'full_service' ? '店铺客服规则（可选）' : '自定义提示词（可选）'}</label>
-            <textarea value={settings.custom_prompts} onChange={handlePromptChange} placeholder={settings.ai_mode === 'full_service' ? '例如：现货商品 24 小时内发货；安装教程随发货一起给出。' : '例如：回复时保持礼貌专业，使用简洁的语言。'} className="w-full ios-input px-3 py-2.5 text-sm h-20 resize-none" />
+            <label className="mb-1.5 block text-xs font-bold text-ink">{omniEnabled ? '全局补充要求（可选）' : settings.ai_mode === 'full_service' ? '店铺客服规则（可选）' : '自定义提示词（可选）'}</label>
+            <textarea value={settings.custom_prompts} onChange={handlePromptChange} placeholder={omniEnabled ? '例如：回答简洁一些；涉及交易时提醒以店铺页面为准。' : settings.ai_mode === 'full_service' ? '例如：现货商品 24 小时内发货；安装教程随发货一起给出。' : '例如：回复时保持礼貌专业，使用简洁的语言。'} className="w-full ios-input px-3 py-2.5 text-sm h-20 resize-none" />
           </div>
 
           <div className="ios-card px-3.5 py-3">
@@ -257,7 +272,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           </div>
 
           <div className="ios-card bg-surface-subtle px-3.5 py-2.5 text-xs leading-5 text-muted">
-            <span className="font-bold text-ink">AI 工作方式：</span>买家消息和聊天上下文直连你的大模型自由回答 · 角色卡/店铺知识仅作参考 · 不套用固定话术 · 砍价受你设定的折扣上限保护
+            <span className="font-bold text-ink">AI 工作方式：</span>{omniEnabled ? '全能 AI：买家任意问题与聊天上下文优先直连你的大模型，不限商品与店铺；准确优先、不编造，关键词与默认回复不拦截；仅开启自动改价时校验结构化报价。' : '买家消息和聊天上下文直连你的大模型自由回答 · 角色卡/店铺知识仅作参考 · 不套用固定话术 · 砍价受你设定的折扣上限保护'}
           </div>
         </div>
 

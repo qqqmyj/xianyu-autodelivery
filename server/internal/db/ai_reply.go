@@ -42,6 +42,8 @@ type AIReplySettings struct {
 	AITemperature float64 `json:"ai_temperature"`
 	// ChatContextLimit 是送入模型的本会话最近消息条数。
 	ChatContextLimit int `json:"chat_context_limit"`
+	// AIOmniEnabled 表示启用全能 AI：所有买家消息优先直连用户大模型，不受关键词、店铺模板或商品资料限制。
+	AIOmniEnabled bool `json:"ai_omni_enabled"`
 }
 
 // NormalizeAITemperature 将非法温度收敛到默认值 0.7。
@@ -119,6 +121,8 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 	var autoAdjustEnabled int
 	// orderContextEnabled 是“向 AI 提供订单阶段”开关的数据库整数值，非零表示开启。
 	var orderContextEnabled int
+	// omniEnabled 是全能 AI 开关的数据库整数值，非零表示开启。
+	var omniEnabled int
 	// apiKey、customPrompts 用于本次流程后续判断的apiKey、customPrompts
 	var apiKey, customPrompts sql.NullString
 	// personaCustom、shopKnowledge 是自定义角色卡与商家知识库的数据库可空文本。
@@ -129,11 +133,12 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 		        max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts, COALESCE(ai_mode, 'bargain_only'),
 		        COALESCE(order_context_enabled, 0), COALESCE(persona_id, 'warm_seller'),
 		        COALESCE(persona_custom, ''), COALESCE(shop_knowledge, ''),
-		        COALESCE(ai_temperature, 0.7), COALESCE(chat_context_limit, 16)
+		        COALESCE(ai_temperature, 0.7), COALESCE(chat_context_limit, 16),
+		        COALESCE(ai_omni_enabled, 0)
 		 FROM ai_reply_settings WHERE cookie_id=?`, cookieID).Scan(
 		&s.CookieID, &enabled, &autoAdjustEnabled, &s.ModelName, &apiKey, &s.BaseURL,
 		&s.MaxDiscountPercent, &s.MaxDiscountAmount, &s.MaxBargainRounds, &customPrompts, &s.AIMode, &orderContextEnabled,
-		&personaID, &personaCustom, &shopKnowledge, &s.AITemperature, &s.ChatContextLimit)
+		&personaID, &personaCustom, &shopKnowledge, &s.AITemperature, &s.ChatContextLimit, &omniEnabled)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -143,6 +148,7 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 	s.AIEnabled = enabled != 0
 	s.AutoAdjustPriceEnabled = autoAdjustEnabled != 0
 	s.OrderContextEnabled = orderContextEnabled != 0
+	s.AIOmniEnabled = omniEnabled != 0
 	s.APIKey, err = a.codec.decrypt("ai-api-key", cookieID, apiKey.String)
 	if err != nil {
 		return nil, err
@@ -176,7 +182,8 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 		       a.max_bargain_rounds, COALESCE(a.custom_prompts, ''), COALESCE(a.ai_mode, 'bargain_only'),
 		       COALESCE(a.order_context_enabled, 0), COALESCE(a.persona_id, 'warm_seller'),
 		       COALESCE(a.persona_custom, ''), COALESCE(a.shop_knowledge, ''),
-		       COALESCE(a.ai_temperature, 0.7), COALESCE(a.chat_context_limit, 16)
+		       COALESCE(a.ai_temperature, 0.7), COALESCE(a.chat_context_limit, 16),
+		       COALESCE(a.ai_omni_enabled, 0)
 		  FROM ai_reply_settings a JOIN cookies c ON c.id=a.cookie_id WHERE c.user_id=?`, userID)
 	if err != nil {
 		return nil, err
@@ -187,16 +194,17 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 	for rows.Next() {
 		// item 用于本次流程后续判断的商品
 		var item AIReplySettings
-		// enabled、autoAdjustEnabled、orderContextEnabled 是 AI 回复、真实改价和订单阶段注入三个开关的数据库整数值。
-		var enabled, autoAdjustEnabled, orderContextEnabled int
+		// enabled、autoAdjustEnabled、orderContextEnabled、omniEnabled 是 AI 回复、真实改价、订单阶段注入和全能 AI 四个开关的数据库整数值。
+		var enabled, autoAdjustEnabled, orderContextEnabled, omniEnabled int
 		if // err 用于本次流程后续判断的err
 		err := rows.Scan(&item.CookieID, &enabled, &autoAdjustEnabled, &item.MaxDiscountPercent, &item.MaxDiscountAmount, &item.MaxBargainRounds, &item.CustomPrompts, &item.AIMode, &orderContextEnabled,
-			&item.PersonaID, &item.PersonaCustom, &item.ShopKnowledge, &item.AITemperature, &item.ChatContextLimit); err != nil {
+			&item.PersonaID, &item.PersonaCustom, &item.ShopKnowledge, &item.AITemperature, &item.ChatContextLimit, &omniEnabled); err != nil {
 			return nil, err
 		}
 		item.AIEnabled = enabled != 0
 		item.AutoAdjustPriceEnabled = autoAdjustEnabled != 0
 		item.OrderContextEnabled = orderContextEnabled != 0
+		item.AIOmniEnabled = omniEnabled != 0
 		item.AITemperature = NormalizeAITemperature(item.AITemperature)
 		item.ChatContextLimit = NormalizeChatContextLimit(item.ChatContextLimit)
 		if item.PersonaID == "" {
@@ -214,8 +222,8 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 		`INSERT INTO ai_reply_settings
 		 (cookie_id, ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount,
 		  max_bargain_rounds, custom_prompts, ai_mode, order_context_enabled, persona_id, persona_custom,
-		  shop_knowledge, ai_temperature, chat_context_limit, updated_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
+		  shop_knowledge, ai_temperature, chat_context_limit, ai_omni_enabled, updated_at)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
 			"ai_enabled":                "EXCLUDED.ai_enabled",
 			"auto_adjust_price_enabled": "EXCLUDED.auto_adjust_price_enabled",
 			"max_discount_percent":      "EXCLUDED.max_discount_percent",
@@ -229,12 +237,13 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 			"shop_knowledge":            "EXCLUDED.shop_knowledge",
 			"ai_temperature":            "EXCLUDED.ai_temperature",
 			"chat_context_limit":        "EXCLUDED.chat_context_limit",
+			"ai_omni_enabled":           "EXCLUDED.ai_omni_enabled",
 			"updated_at":                "CURRENT_TIMESTAMP",
 		}), cookieID, boolToInt(settings.AIEnabled), boolToInt(settings.AutoAdjustPriceEnabled), settings.MaxDiscountPercent,
 		settings.MaxDiscountAmount, settings.MaxBargainRounds, nullableAIString(settings.CustomPrompts), settings.AIMode,
 		boolToInt(settings.OrderContextEnabled), settings.PersonaID, settings.PersonaCustom,
 		settings.ShopKnowledge, NormalizeAITemperature(settings.AITemperature),
-		NormalizeChatContextLimit(settings.ChatContextLimit))
+		NormalizeChatContextLimit(settings.ChatContextLimit), boolToInt(settings.AIOmniEnabled))
 	return err
 }
 
@@ -340,7 +349,7 @@ func nullableAIString(value string) any {
 // AI 直接依据聊天信息回答买家时，使用本地落库的收发消息（含人工回复）作为上下文，
 // 不再要求消息关联商品 ID；outgoing 记为 assistant，incoming 记为 user。
 func (a *AIReply) ChatTranscript(ctx context.Context, cookieID, chatID string, limit int) ([]AIConversationMessage, error) {
-	if limit <= 0 || limit > 20 {
+	if limit <= 0 || limit > 30 {
 		limit = 12
 	}
 	// rows、err 用于本次流程后续判断的rows、err

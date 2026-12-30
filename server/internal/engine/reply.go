@@ -613,6 +613,25 @@ func (r *ReplyService) resolve(ctx context.Context, m ChatMessage) *ReplyResult 
 
 // resolveWithGate 按优先级确定回复内容（不发送）；gate 处于暂停窗口时跳过 Agent 与 AI 两级。
 func (r *ReplyService) resolveWithGate(ctx context.Context, m ChatMessage, gate manualTakeoverGate) *ReplyResult {
+	// 全能 AI 模式：所有买家消息优先直连用户大模型，不被关键词、默认回复或店铺模板拦截；
+	// 人工介入暂停窗口内不触发，模型未启用或调用失败时自然降级到下方关键词与默认回复链路。
+	if !gate.skipGenerative() {
+		if omniAI, ok := r.ai.(interface {
+			OmniEnabled(context.Context, string) bool
+		}); ok && omniAI.OmniEnabled(ctx, r.cookieID) {
+			res, err := r.ai.Reply(ctx, m)
+			if m.Turn.Superseded() {
+				return nil
+			}
+			if err != nil {
+				r.logger.ErrorContext(ctx, "全能 AI 回复失败", "err", err)
+			} else if res != nil {
+				res.Source = "AI"
+				return res
+			}
+		}
+	}
+
 	// 优先级1：关键词匹配。人工配置的规则始终优先，命中（含空回复规则）后不再询问 Agent。
 	if res := r.keywordReply(ctx, m); res != nil {
 		return res

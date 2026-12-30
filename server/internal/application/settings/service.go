@@ -65,6 +65,8 @@ type AIReplySettings struct {
 	AITemperature float64
 	// ChatContextLimit 是送入模型的本会话消息条数，4~30。
 	ChatContextLimit int
+	// AIOmniEnabled 表示启用全能 AI：所有买家消息优先直连用户大模型。
+	AIOmniEnabled bool
 }
 
 // AuditRecord 是敏感设置访问审计的非敏感应用模型。

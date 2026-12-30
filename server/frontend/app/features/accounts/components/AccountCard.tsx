@@ -85,9 +85,9 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             {account.ai_enabled && (
               <span
                 className={`${tagClass} bg-sky-100 text-sky-700`}
-                title={account.ai_mode === 'full_service' ? 'AI 全场景客服已开启' : 'AI 仅砍价已开启'}
+                title={account.ai_omni_enabled ? '全能 AI 已开启：任意问题优先直连大模型' : account.ai_mode === 'full_service' ? 'AI 全场景客服已开启' : 'AI 仅砍价已开启'}
               >
-                <Bot className="h-3 w-3" />{account.ai_mode === 'full_service' ? 'AI助手·全场景' : 'AI助手'}
+                <Bot className="h-3 w-3" />{account.ai_omni_enabled ? 'AI·全能' : account.ai_mode === 'full_service' ? 'AI助手·全场景' : 'AI助手'}
               </span>
             )}
             {account.auto_flower_enabled && <span className={`${tagClass} bg-rose-100 text-rose-700`}><Heart className="h-3 w-3" />求小红花</span>}

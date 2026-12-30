@@ -143,7 +143,7 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(onChange).toHaveBeenNthCalledWith(3, { ...enabledSettings, auto_adjust_price_enabled: true });
   });
 
-  test('AI 工作模式切换更新草稿，并按模式显示说明与提示词标签', /* 当前回调验证仅砍价与全场景客服两种模式的文案与草稿补丁。 */ () => {
+  test('AI 工作模式切换更新草稿，并按模式显示说明与提示词标签', /* 当前回调验证仅砍价、全场景客服与全能 AI 三种模式的文案与草稿补丁。 */ () => {
     // onChange 是 AI 设置草稿更新测试替身。
     const onChange = vi.fn();
     // view 允许在受控草稿变化后重新渲染同一弹窗。
@@ -151,14 +151,20 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(screen.getByText('仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。')).toBeTruthy();
     expect(screen.getByText('自定义提示词（可选）')).toBeTruthy();
     fireEvent.click(screen.getByText('全场景客服'));
-    expect(onChange).toHaveBeenLastCalledWith({ ...aiSettingsFixture, ai_mode: 'full_service' });
+    expect(onChange).toHaveBeenLastCalledWith({ ...aiSettingsFixture, ai_mode: 'full_service', ai_omni_enabled: false });
     // fullServiceSettings 是切换到全场景客服后的受控草稿。
-    const fullServiceSettings = { ...aiSettingsFixture, ai_mode: 'full_service' as const };
+    const fullServiceSettings = { ...aiSettingsFixture, ai_mode: 'full_service' as const, ai_omni_enabled: false };
     view.rerender(<AccountAISettingsModal account={accountFixture} settings={fullServiceSettings} saving={false} onChange={onChange} onClose={noopAccountAction} onSave={noopAccountAction} />);
-    expect(screen.getByText('未命中关键词时，AI 会处理商品咨询、发货、售后和砍价消息。')).toBeTruthy();
+    expect(screen.getByText('直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。')).toBeTruthy();
     expect(screen.getByText('店铺客服规则（可选）')).toBeTruthy();
+    fireEvent.click(screen.getByText('全能 AI'));
+    expect(onChange).toHaveBeenLastCalledWith({ ...fullServiceSettings, ai_enabled: true, ai_mode: 'full_service', ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 });
+    // omniSettings 是切换到全能 AI 后的受控草稿。
+    const omniSettings = { ...fullServiceSettings, ai_enabled: true, ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 };
+    view.rerender(<AccountAISettingsModal account={accountFixture} settings={omniSettings} saving={false} onChange={onChange} onClose={noopAccountAction} onSave={noopAccountAction} />);
+    expect(screen.getByText('全局补充要求（可选）')).toBeTruthy();
     fireEvent.click(screen.getByText('仅砍价'));
-    expect(onChange).toHaveBeenLastCalledWith({ ...fullServiceSettings, ai_mode: 'bargain_only' });
+    expect(onChange).toHaveBeenLastCalledWith({ ...omniSettings, ai_mode: 'bargain_only', ai_omni_enabled: false });
   });
 
   test('订单阶段开关在 AI 关闭时不可操作，开启后可双向切换', /* 当前回调验证订单阶段开关的禁用条件与草稿补丁。 */ () => {

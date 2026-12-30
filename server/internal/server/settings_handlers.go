@@ -55,6 +55,8 @@ type aiReplySettingsUpdateRequest struct {
 	ShopKnowledge    *string  `json:"shop_knowledge"`
 	AITemperature    *float64 `json:"ai_temperature"`
 	ChatContextLimit *int     `json:"chat_context_limit"`
+	// AIOmniEnabled 省略时保留已保存值，兼容尚未携带该字段的旧客户端。
+	AIOmniEnabled *bool `json:"ai_omni_enabled"`
 }
 
 // aiReplyPreviewRequest 是设置页 AI 试问的请求 DTO。
@@ -402,7 +404,7 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrConfigNotFound) {
 			// 未保存配置使用与旧接口一致的默认值。
-			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16})
+			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16, AIOmniEnabled: false})
 			return
 		}
 		if writeSettingsAccountError(w, err) {
@@ -419,7 +421,7 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	// 该响应仅静态化 JSON 结构，不改变存储或校验逻辑。
 	// 旧客户端可以继续直接读取这些字段。
 	writeJSON(w, http.StatusOK, aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled,
-		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit})
+		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit, AIOmniEnabled: cfg.AIOmniEnabled})
 }
 
 // setAIReply 封装setAI回复业务协调。
@@ -520,13 +522,22 @@ func (s *Server) setAIReply(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "聊天上下文条数必须在 4 到 30 之间")
 		return
 	}
+	// omniEnabled 是最终保存的全能 AI 开关：请求省略该字段时沿用已保存的值。
+	omniEnabled := existing.AIOmniEnabled
+	if req.AIOmniEnabled != nil {
+		omniEnabled = *req.AIOmniEnabled
+	}
+	if omniEnabled && req.AIMode == "bargain_only" {
+		// 全能 AI 需要全场景直连，自动提升模式以保证模型接管全部买家消息。
+		req.AIMode = "full_service"
+	}
 	// err 是 AI 回复配置写入错误。
 	err := s.settingsApplication().UpsertAIReply(r.Context(), sess.UserID, cid, settingsapp.AIReplySettings{
 		CookieID: cid, AIEnabled: req.AIEnabled, AutoAdjustPriceEnabled: req.AutoAdjustPriceEnabled, MaxDiscountPercent: req.MaxDiscountPercent,
 		MaxDiscountAmount: req.MaxDiscountAmount, MaxBargainRounds: req.MaxBargainRounds,
 		CustomPrompts: req.CustomPrompts, AIMode: req.AIMode, OrderContextEnabled: orderContextEnabled,
 		PersonaID: personaID, PersonaCustom: personaCustom, ShopKnowledge: shopKnowledge,
-		AITemperature: aiTemperature, ChatContextLimit: chatContextLimit,
+		AITemperature: aiTemperature, ChatContextLimit: chatContextLimit, AIOmniEnabled: omniEnabled,
 	})
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrPricingModeConflict) {

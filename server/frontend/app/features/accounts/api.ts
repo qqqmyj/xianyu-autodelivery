@@ -404,6 +404,7 @@ export const updateAccountAISettings = async (cookieId: string, settings: Partia
     ...(settings.persona_custom === undefined ? {} : { persona_custom: settings.persona_custom }),
     ...(settings.shop_knowledge === undefined ? {} : { shop_knowledge: settings.shop_knowledge }),
     ...(settings.ai_temperature === undefined ? {} : { ai_temperature: settings.ai_temperature }),
+    ...(settings.ai_omni_enabled === undefined ? {} : { ai_omni_enabled: settings.ai_omni_enabled }),
     ...(settings.chat_context_limit === undefined ? {} : { chat_context_limit: settings.chat_context_limit }),
   };
   return runContractRequest(/* signal 控制账号 AI 设置更新的取消和超时。 */ signal => contractClient.PUT('/api/v1/settings/ai-reply/{cookie_id}', { params: { path: { cookie_id: cookieId } }, body: payload, signal }), options);

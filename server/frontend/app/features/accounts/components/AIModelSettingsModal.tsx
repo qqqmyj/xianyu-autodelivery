@@ -178,6 +178,9 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
             ...saved,
             ai_enabled: true,
             ai_mode: 'full_service',
+            ai_omni_enabled: true,
+            ...(saved.ai_temperature === undefined || saved.ai_temperature === 0.7 ? { ai_temperature: 0.3 } : {}),
+            ...(saved.chat_context_limit === undefined || saved.chat_context_limit === 16 ? { chat_context_limit: 24 } : {}),
           });
           updatedAccounts++;
         }
@@ -185,7 +188,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
       setApiKey('');
       setClearKey(false);
       setKeyConfigured(true);
-      setFeedback({ ok: true, text: enableFullService ? `已保存，并为 ${updatedAccounts} 个账号开启全场景 AI 客服` : '已保存模型配置' });
+      setFeedback({ ok: true, text: enableFullService ? `已保存，并为 ${updatedAccounts} 个账号开启全能 AI` : '已保存模型配置' });
       onSaved?.();
       onClose();
     } catch (err) {
@@ -322,14 +325,14 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
               </div>
               <div className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0 pr-2">
-                  <div className="text-xs font-bold text-ink flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5 shrink-0 text-muted" />保存后全部账号开启「全场景客服」</div>
-                  <div className="text-[11px] text-muted">买家消息与聊天上下文直连你的大模型自由回答，不局限于店铺介绍；关键词回复仍优先</div>
+                  <div className="text-xs font-bold text-ink flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5 shrink-0 text-muted" />保存后全部账号开启「全能 AI」</div>
+                  <div className="text-[11px] text-muted">任何问题都优先直连你的大模型，不限商品与店铺；准确优先、关键词与默认回复不拦截</div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={enableFullService}
-                  aria-label="保存后全部账号开启全场景客服"
+                  aria-label="保存后全部账号开启全能 AI"
                   onClick={() => setEnableFullService(current => !current)}
                   className={`w-11 h-6 rounded-full relative flex-shrink-0 ${enableFullService ? 'bg-emerald-500' : 'bg-neutral-300'}`}
                 >

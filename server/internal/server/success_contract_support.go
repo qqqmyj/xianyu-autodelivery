@@ -37,6 +37,8 @@ type aiReplySettingsResponse struct {
 	AITemperature float64 `json:"ai_temperature"`
 	// ChatContextLimit 是送入模型的本会话消息条数。
 	ChatContextLimit int `json:"chat_context_limit"`
+	// AIOmniEnabled 表示是否已开启全能 AI（所有买家消息优先直连大模型）。
+	AIOmniEnabled bool `json:"ai_omni_enabled"`
 }
 
 // aiModelsResponse 是 AI 模型发现接口的具名响应 DTO。

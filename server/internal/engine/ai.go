@@ -118,6 +118,18 @@ func NewAIReplier(cookieID string, store *db.Store, logger *slog.Logger) *AIRepl
 	}
 }
 
+// OmniEnabled 判断该账号是否开启全能 AI，供回复引擎决定是否让 AI 优先于关键词回复。
+func (a *AIReplierImpl) OmniEnabled(ctx context.Context, cookieID string) bool {
+	if a == nil || a.store == nil || a.store.AIReply == nil || cookieID == "" {
+		return false
+	}
+	cfg, err := a.store.AIReply.Get(ctx, cookieID)
+	if err != nil || cfg == nil {
+		return false
+	}
+	return cfg.AIEnabled && cfg.AIOmniEnabled
+}
+
 // Reply 实现 AIReplier 接口。
 func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult, error) {
 	// itemSettings 保存当前商品的三态覆盖和专属资料；没有商品标识时保持继承账号。
@@ -153,10 +165,12 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	// isBargainMessage 表示当前消息是否命中确定性的砍价语义；运费等服务金额不参与商品报价安全扫描。
 	isBargainMessage := isBargainMessageText(m.Text)
-	// directModel 表示全场景客服直连用户大模型自由对话：不套用本地日期快答、标准答案与推诿替换，
+	// omni 表示全能 AI：所有买家消息优先直连用户大模型，不受关键词、店铺模板或商品资料限制。
+	omni := cfg != nil && cfg.AIOmniEnabled
+	// directModel 表示全场景客服/全能 AI 直连用户大模型自由对话：不套用本地日期快答、标准答案与推诿替换，
 	// 买家原话与聊天上下文直接交给模型生成，仅在开启自动改价时校验结构化报价标记。
-	directModel := aiMode == "full_service"
-	if aiMode == "bargain_only" && !isBargainMessage && !a.preview {
+	directModel := aiMode == "full_service" || omni
+	if aiMode == "bargain_only" && !omni && !isBargainMessage && !a.preview {
 		return nil, nil
 	}
 	// aiCfg、err 用于本次流程后续判断的人工智能Cfg、err
@@ -200,6 +214,9 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		cfg, itemTitle, itemPrice, itemDesc, itemSettings.Context, m.Text,
 		bargainCount, isBargainMessage, now,
 	)
+	if omni {
+		systemPrompt = buildOmniSystemPrompt(cfg, itemTitle, itemPrice, itemDesc, itemSettings.Context, now)
+	}
 	if cfg.OrderContextEnabled {
 		// orderStages、orderAvailable、orderErr 保存买家订单阶段、事实是否可用及本地查询错误；
 		// 查询失败只降级为“无法确认”，不影响本次回复。
@@ -233,10 +250,13 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	// aiCtx、cancel 是模型调用的上下文及其取消函数：随买家新消息到达而取消，另受 30 秒总时长约束。
 	aiCtx, cancel := context.WithTimeout(m.Turn.Context(ctx), 30*time.Second)
 	defer cancel()
-	// temperature 传递账号配置的角色灵活度；Anthropic 协议由 llmclient 自动忽略。
+	// temperature 传递账号配置的角色灵活度；全能 AI 默认采用 0.3 提高准确度，用户显式调过则沿用其设置。
 	var temperature *float64
 	if cfg.AITemperature > 0 {
 		t := db.NormalizeAITemperature(cfg.AITemperature)
+		if omni && t == 0.7 {
+			t = 0.3
+		}
 		temperature = &t
 	}
 	// completion、err 保存模型结果与调用错误；端点拒绝图片时 llmclient 已自动降级为纯文字重试一次。
