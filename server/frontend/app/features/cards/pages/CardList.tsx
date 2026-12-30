@@ -518,7 +518,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                     type="button"
                     onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setEditForm({ ...editForm, enabled: !editForm.enabled })}
                     className={`w-14 h-8 rounded-full transition-colors duration-300 relative ${
-                      editForm.enabled ? 'bg-brand' : 'bg-gray-300'
+                      editForm.enabled ? 'bg-emerald-500' : 'bg-gray-300'
                     }`}
                   >
                     <span

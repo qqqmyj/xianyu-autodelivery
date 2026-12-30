@@ -426,7 +426,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
               onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setActiveTab(tab.id)}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition-all sm:rounded-xl sm:px-4 sm:py-2 sm:text-[13px] ${
                 activeTab === tab.id
-                  ? 'bg-brand text-white shadow-xs'
+                  ? 'bg-emerald-500 text-white shadow-xs'
                   : 'bg-white text-muted hover:text-ink'
               }`}
             >
@@ -793,7 +793,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
               // enabled 启用状态。
               const enabled = Boolean(defaultReply?.enabled);
               return (
-                <div key={account.id} className={`ios-card flex flex-col gap-2.5 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${enabled ? 'border-accent-200' : ''}`}>
+                <div key={account.id} className={`ios-card flex flex-col gap-2.5 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${enabled ? 'border-emerald-200' : ''}`}>
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${enabled ? 'bg-purple-600 text-white' : 'bg-surface-subtle text-muted'}`}>
                       <Bot className="w-4 h-4" />
@@ -805,7 +805,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                           {enabled ? '已启用' : '未启用'}
                         </span>
                         {defaultReply?.reply_once && (
-                          <span className="shrink-0 rounded-md bg-accent-50 px-2 py-0.5 text-[11px] font-bold text-accent-700">只回复一次</span>
+                          <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">只回复一次</span>
                         )}
                       </div>
                       <p className="line-clamp-2 text-[12.5px] text-muted">
@@ -891,7 +891,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                         type="button"
                         onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleTriggerChange(trigger)}
                         className={`w-full rounded-xl sm:rounded-2xl p-2.5 sm:p-4 text-left border transition-all ${
-                          selected ? 'bg-brand text-on-accent border-brand shadow-sm' : 'bg-surface text-ink border-line hover:bg-gray-50'
+                          selected ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' : 'bg-surface text-ink border-line hover:bg-gray-50'
                         }`}
                       >
                         <div className="flex items-start gap-2 sm:gap-3">
@@ -981,7 +981,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                             onClick={() => handleSwitchScopeMode('all')}
                             className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                               scopeMode === 'all'
-                                ? 'bg-brand text-white shadow-sm'
+                                ? 'bg-emerald-500 text-white shadow-sm'
                                 : 'text-gray-600 hover:text-ink'
                             }`}
                           >
@@ -992,7 +992,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                             onClick={() => handleSwitchScopeMode('specific')}
                             className={`rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                               scopeMode === 'specific'
-                                ? 'bg-brand text-white shadow-sm'
+                                ? 'bg-emerald-500 text-white shadow-sm'
                                 : 'text-gray-600 hover:text-ink'
                             }`}
                           >
@@ -1420,7 +1420,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                 <button
                   type="button"
                   onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setDefaultForm({ ...defaultForm, enabled: !defaultForm.enabled })}
-                  className={`w-14 h-8 rounded-full transition-colors duration-300 relative ${defaultForm.enabled ? 'bg-brand' : 'bg-gray-300'}`}
+                  className={`w-14 h-8 rounded-full transition-colors duration-300 relative ${defaultForm.enabled ? 'bg-emerald-500' : 'bg-gray-300'}`}
                 >
                   <span className={`absolute top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 block ${defaultForm.enabled ? 'translate-x-7' : 'translate-x-1'}`} />
                 </button>

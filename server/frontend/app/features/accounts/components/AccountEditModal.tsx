@@ -40,7 +40,7 @@ const ToggleRow: React.FC<{
       role="switch"
       aria-label={title}
       aria-checked={checked}
-      className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${checked ? 'bg-brand' : 'bg-neutral-300'}`}
+      className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${checked ? 'bg-emerald-500' : 'bg-neutral-300'}`}
     >
       <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${checked ? 'translate-x-6' : 'translate-x-0'}`} />
     </button>
@@ -134,7 +134,7 @@ export const AccountEditModal: React.FC<AccountEditModalProps> = ({
           type="button"
           onClick={handleChannelButtonClick}
           disabled={!bindingsLoaded}
-          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0 ${checked ? 'bg-brand border-brand' : 'bg-surface border-line'}`}
+          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors flex-shrink-0 ${checked ? 'bg-emerald-500 border-emerald-500' : 'bg-surface border-line'}`}
         >
           {checked && <Check className="w-3.5 h-3.5 text-on-contrast" />}
         </button>
@@ -256,7 +256,7 @@ export const AccountEditModal: React.FC<AccountEditModalProps> = ({
                   role="switch"
                   aria-label="售出后自动上架"
                   aria-checked={editForm.auto_relist}
-                  className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_relist ? 'bg-brand' : 'bg-neutral-300'}`}
+                  className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors duration-300 relative ${editForm.auto_relist ? 'bg-emerald-500' : 'bg-neutral-300'}`}
                 >
                   <span className={`absolute left-1 top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 ${editForm.auto_relist ? 'translate-x-6' : 'translate-x-0'}`} />
                 </button>
@@ -310,7 +310,7 @@ export const AccountEditModal: React.FC<AccountEditModalProps> = ({
                 aria-label="保存登录信息"
                 disabled={longLogin.loading || longLogin.saving || !longLogin.canOpen}
                 onClick={handleLongLoginToggle}
-                className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors relative ${longLogin.enabled ? 'bg-brand' : 'bg-neutral-300'} disabled:cursor-not-allowed disabled:opacity-50`}
+                className={`w-14 min-w-14 h-8 shrink-0 rounded-full transition-colors relative ${longLogin.enabled ? 'bg-emerald-500' : 'bg-neutral-300'} disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-on-accent shadow-md transition-transform ${longLogin.enabled ? 'translate-x-6' : 'translate-x-0'}`} />
               </button>

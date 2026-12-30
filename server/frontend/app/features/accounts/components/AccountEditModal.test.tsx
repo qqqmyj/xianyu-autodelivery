@@ -113,7 +113,7 @@ describe('AccountEditModal 业务开关', /* 验证三个开关互不串联且�
       expect(item.getAttribute('aria-checked')).toBe('true');
       expect(item.className).toContain('shrink-0');
       expect(item.className).toContain('min-w-14');
-      expect(item.className).toContain('bg-brand');
+      expect(item.className).toContain('bg-emerald-500');
       expect(item.querySelector('span')?.className).toContain('translate-x-6');
     }
   });

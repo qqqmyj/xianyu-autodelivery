@@ -951,3 +951,10 @@ html {
 :root[data-theme="dark"] .xhy-toast {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
+
+/* 所有原生勾选框、单选与滑块统一为醒目绿色，与自定义开关一致。 */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: rgb(var(--color-success-500));
+}

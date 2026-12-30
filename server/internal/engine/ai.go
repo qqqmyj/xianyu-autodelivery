@@ -153,6 +153,9 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	// isBargainMessage 表示当前消息是否命中确定性的砍价语义；运费等服务金额不参与商品报价安全扫描。
 	isBargainMessage := isBargainMessageText(m.Text)
+	// directModel 表示全场景客服直连用户大模型自由对话：不套用本地日期快答、标准答案与推诿替换，
+	// 买家原话与聊天上下文直接交给模型生成，仅在开启自动改价时校验结构化报价标记。
+	directModel := aiMode == "full_service"
 	if aiMode == "bargain_only" && !isBargainMessage && !a.preview {
 		return nil, nil
 	}
@@ -170,14 +173,16 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	itemTitle, itemPrice, itemDesc := a.itemInfo(ctx, m.ItemID)
 	// now 是当前北京时间，用于实时日期/星期/时刻事实注入和确定性快答。
 	now := time.Now()
-	// 日期、星期或时刻问题由系统时间直接准确作答，避免模型臆测「看不了日期」。
-	if quick := deterministicQuickAnswer(m.Text, now); quick != "" {
-		return &ReplyResult{Text: quick}, nil
-	}
-	// 知识库中高置信命中的标准答案直接复述，省去模型改写导致的事实漂移。
-	if !isBargainMessage {
-		if _, exact := buildKnowledgeBlock(cfg.ShopKnowledge, m.Text, true); exact != "" {
-			return &ReplyResult{Text: exact}, nil
+	if !directModel {
+		// 仅砍价模式下由系统时间直接准确作答；全场景客服把问题交给用户大模型自由回答。
+		if quick := deterministicQuickAnswer(m.Text, now); quick != "" {
+			return &ReplyResult{Text: quick}, nil
+		}
+		// 仅砍价模式下高置信命中知识库时直接复述标准答案；全场景客服不覆盖模型输出。
+		if !isBargainMessage {
+			if _, exact := buildKnowledgeBlock(cfg.ShopKnowledge, m.Text, true); exact != "" {
+				return &ReplyResult{Text: exact}, nil
+			}
 		}
 	}
 	// history、bargainCount、isBargain、err 用于本次流程后续判断的history、bargainCount、isBargain、err
@@ -204,7 +209,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 		}
 		systemPrompt = appendOrderContext(systemPrompt, orderStages, orderAvailable)
 	}
-	if !withinBargainLimit {
+	if !withinBargainLimit && !directModel {
 		systemPrompt += "\n当前买家已经超过最大砍价轮次。不得继续降价，只能礼貌说明价格不再优惠。"
 	}
 
@@ -253,8 +258,8 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	if reply == "" {
 		return nil, nil
 	}
-	// 推诿话术兜底：非人工诉求下出现「资料有限 / 联系人工 / 看不了时间」时改用已知事实作答。
-	if shouldReplaceLazyReply(m.Text, reply) {
+	// 推诿话术兜底仅用于砍价模式；全场景客服原样保留用户大模型输出，不用本地模板覆盖。
+	if !directModel && shouldReplaceLazyReply(m.Text, reply) {
 		fallback := helpfulFallbackReply(itemTitle, itemPrice, cfg.ShopKnowledge, m.Text)
 		if fallback != "" {
 			reply = fallback
@@ -266,24 +271,33 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	if isBargain {
 		// minimumPrice 用于本次流程后续判断的minimumPrice
 		minimumPrice := minimumAllowedPrice(itemPrice, cfg.MaxDiscountPercent, cfg.MaxDiscountAmount, withinBargainLimit)
-		// markerUnsafe 表示结构化报价突破最低价或高于商品标价，必须和正文越界同样拦截。
-		markerUnsafe := markerOK && (markerPrice+0.0001 < minimumPrice || markerPrice > itemPrice+0.0001)
-		if // offered、unsafe 用于本次流程后续判断的offered、unsafe
-		offered, unsafe := unsafeOfferedPrice(reply, minimumPrice); unsafe || markerUnsafe {
-			if markerUnsafe {
-				offered = markerPrice
+		if directModel {
+			// 直连大模型模式不改写买家可见正文；仅在开启自动改价时校验结构化报价是否在折扣边界内。
+			if cfg.AutoAdjustPriceEnabled && markerOK && markerPrice+0.0001 >= minimumPrice && markerPrice <= itemPrice+0.0001 && replyContainsOfferedPrice(reply, markerPrice) {
+				quote = &AIPriceQuoteProposal{PriceCents: priceToCents(markerPrice)}
+			} else if markerOK {
+				a.logger.Warn("AI 结构化报价超出折扣边界，忽略自动改价", "offered", markerPrice, "minimum", minimumPrice)
 			}
-			a.logger.Warn("AI 报价超过折扣边界，使用安全回复", "offered", offered, "minimum", minimumPrice)
-			if minimumPrice >= itemPrice || !withinBargainLimit {
-				reply = "抱歉，当前价格已经是最低价，暂时不能再优惠了。"
-			} else {
-				reply = fmt.Sprintf("可以优惠的最低价格是 %.2f 元，低于这个价格暂时无法成交。", minimumPrice)
-				if cfg.AutoAdjustPriceEnabled {
-					quote = &AIPriceQuoteProposal{PriceCents: priceToCents(minimumPrice)}
+		} else {
+			// markerUnsafe 表示结构化报价突破最低价或高于商品标价，必须和正文越界同样拦截。
+			markerUnsafe := markerOK && (markerPrice+0.0001 < minimumPrice || markerPrice > itemPrice+0.0001)
+			if // offered、unsafe 用于本次流程后续判断的offered、unsafe
+			offered, unsafe := unsafeOfferedPrice(reply, minimumPrice); unsafe || markerUnsafe {
+				if markerUnsafe {
+					offered = markerPrice
 				}
+				a.logger.Warn("AI 报价超过折扣边界，使用安全回复", "offered", offered, "minimum", minimumPrice)
+				if minimumPrice >= itemPrice || !withinBargainLimit {
+					reply = "抱歉，当前价格已经是最低价，暂时不能再优惠了。"
+				} else {
+					reply = fmt.Sprintf("可以优惠的最低价格是 %.2f 元，低于这个价格暂时无法成交。", minimumPrice)
+					if cfg.AutoAdjustPriceEnabled {
+						quote = &AIPriceQuoteProposal{PriceCents: priceToCents(minimumPrice)}
+					}
+				}
+			} else if cfg.AutoAdjustPriceEnabled && markerOK && markerPrice > 0 && markerPrice+0.0001 < itemPrice && replyContainsOfferedPrice(reply, markerPrice) {
+				quote = &AIPriceQuoteProposal{PriceCents: priceToCents(markerPrice)}
 			}
-		} else if cfg.AutoAdjustPriceEnabled && markerOK && markerPrice > 0 && markerPrice+0.0001 < itemPrice && replyContainsOfferedPrice(reply, markerPrice) {
-			quote = &AIPriceQuoteProposal{PriceCents: priceToCents(markerPrice)}
 		}
 	}
 	// result 是待发送的回复；对话历史推迟到回复确认可以发送（本轮未被买家新消息顶替）之后再保存。

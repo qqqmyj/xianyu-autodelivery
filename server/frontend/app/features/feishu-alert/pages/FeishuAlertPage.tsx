@@ -54,7 +54,7 @@ const ToggleSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-start rounded-full p-0 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand/15 ${
-      checked ? 'bg-brand' : 'bg-neutral-300'
+      checked ? 'bg-emerald-500' : 'bg-neutral-300'
     }`}
   >
     <span
@@ -398,7 +398,7 @@ const FeishuAlertPage: React.FC = () => {
                       onClick={() => togglePushPlusSub(sub.code)}
                       className={`h-9 rounded-[9px] border px-3.5 text-[12.5px] font-medium transition-colors ${
                         on
-                          ? 'border-brand bg-brand/12 text-brand'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
                           : 'border-line bg-canvas text-muted hover:bg-surface'
                       }`}
                     >
@@ -484,7 +484,7 @@ const FeishuAlertPage: React.FC = () => {
                       onClick={() => toggleChannel(ch.type)}
                       className={`h-9 rounded-[9px] border px-3.5 text-[12.5px] font-medium transition-colors ${
                         on
-                          ? 'border-brand bg-brand/12 text-brand'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
                           : 'border-line bg-canvas text-muted hover:bg-surface'
                       }`}
                     >

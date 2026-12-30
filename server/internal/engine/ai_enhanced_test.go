@@ -2,7 +2,11 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -99,5 +103,75 @@ func TestPreviewReplyUsesQuickAnswer(t *testing.T) {
 	}
 	if result.Persist != nil {
 		t.Fatal("试问不得写入对话历史")
+	}
+}
+
+// TestDirectModelFullServiceBypassesLocalTemplates 验证全场景客服把输出完全交给用户大模型，
+// 不被本地标准答案、日期快答、推诿替换或本地价格/承诺模板改写。
+func TestDirectModelFullServiceBypassesLocalTemplates(t *testing.T) {
+	store, cleanup := newAIStore(t)
+	defer cleanup()
+	ctx := context.Background()
+	_, err := store.DB.ExecContext(ctx,
+		`INSERT INTO ai_reply_settings (cookie_id, ai_enabled, ai_mode, shop_knowledge, auto_adjust_price_enabled, max_discount_percent, max_discount_amount) VALUES ('cid', 1, 'full_service', ?, 0, 10, 100)`,
+		"Q: 怎么发货？\nA: 固定标准答案不要覆盖模型",
+	)
+	if err != nil {
+		t.Fatalf("写入 AI 配置失败: %v", err)
+	}
+	store.Settings.Set(ctx, "ai_api_key", "sk-test")
+
+	var mu sync.Mutex
+	var prompts []string
+	reply := "模型自由回答：今天想聊点什么都可以直接问我～"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+		}
+		if decodeErr := json.NewDecoder(r.Body).Decode(&body); decodeErr == nil {
+			for _, msg := range body.Messages {
+				if msg.Role == "system" {
+					mu.Lock()
+					prompts = append(prompts, msg.Content)
+					mu.Unlock()
+				}
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": reply}}},
+		})
+	}))
+	defer srv.Close()
+	store.Settings.Set(ctx, "ai_api_url", srv.URL)
+
+	a := NewAIReplier("cid", store, nil)
+	for _, question := range []string{"怎么发货？", "今天几号了？"} {
+		res, callErr := a.Reply(ctx, chatMsg(question, "item1", "chat1"))
+		if callErr != nil || res == nil || res.Text != reply {
+			t.Fatalf("问题 %q 未直连模型输出: res=%+v err=%v", question, res, callErr)
+		}
+	}
+	// 模型即使输出推诿措辞也应原样保留，不被本地模板覆盖。
+	reply = "我这边资料有限，建议联系人工客服确认哦～"
+	res, err := a.Reply(ctx, chatMsg("能便宜点吗", "item1", "chat1"))
+	if err != nil || res == nil || res.Text != reply {
+		t.Fatalf("直连模式不应替换模型输出: res=%+v err=%v", res, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(prompts) != 3 {
+		t.Fatalf("期望 3 次真实模型调用，实际 %d 次", len(prompts))
+	}
+	for _, prompt := range prompts {
+		if !strings.Contains(prompt, "不限制回答范围") || !strings.Contains(prompt, "回答质量规则") {
+			t.Fatalf("直连提示词缺少自由对话规则: %q", prompt)
+		}
+		if strings.Contains(prompt, "不可覆盖的价格安全规则") || strings.Contains(prompt, "本轮高置信标准答案") {
+			t.Fatalf("直连提示词不应包含本地强约束: %q", prompt)
+		}
 	}
 }

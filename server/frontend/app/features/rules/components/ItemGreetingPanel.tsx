@@ -70,12 +70,12 @@ const ItemGreetingPanel: React.FC<ItemGreetingPanelProps> = ({ accountID, librar
 
       <div className="space-y-2">
         {greetings.rules.map(/* 当前回调渲染单条首次回复规则。 */ rule => (
-          <div key={rule.id} className={`ios-card flex flex-col gap-2 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${rule.enabled ? 'border-accent-200' : ''}`}>
+          <div key={rule.id} className={`ios-card flex flex-col gap-2 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${rule.enabled ? 'border-emerald-200' : ''}`}>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h3 className="truncate text-[13.5px] font-bold text-ink">{rule.name || '未命名规则'}</h3>
                 <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${rule.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-subtle text-muted'}`}>{rule.enabled ? '已启用' : '已停用'}</span>
-                <span className="shrink-0 rounded-md bg-accent-50 px-2 py-0.5 text-[11px] font-bold text-accent-700">{rule.item_ids.length} 个商品</span>
+                <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">{rule.item_ids.length} 个商品</span>
               </div>
               <div className="line-clamp-2 text-[12.5px] text-muted">{rule.reply_content || rule.reply_image_url || (rule.reply_library_image_id ? `图片库图片 #${rule.reply_library_image_id}` : '')}</div>
             </div>

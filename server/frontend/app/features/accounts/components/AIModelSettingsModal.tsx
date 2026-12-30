@@ -218,7 +218,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
                     key={preset.id}
                     type="button"
                     onClick={() => applyPreset(preset)}
-                    className={`min-h-[34px] rounded-xl border px-2 text-xs font-bold transition-colors ${activePreset === preset.id ? 'bg-brand text-on-contrast border-brand' : 'border-line bg-surface-subtle text-muted hover:text-ink'}`}
+                    className={`min-h-[34px] rounded-xl border px-2 text-xs font-bold transition-colors ${activePreset === preset.id ? 'bg-emerald-500 text-white border-emerald-500' : 'border-line bg-surface-subtle text-muted hover:text-ink'}`}
                   >
                     {preset.label}
                   </button>
@@ -236,7 +236,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
                     type="button"
                     aria-pressed={protocol === item}
                     onClick={() => { setProtocol(item); setActivePreset(''); setModels([]); }}
-                    className={`min-h-8 rounded-lg text-xs font-bold ${protocol === item ? 'bg-brand text-on-contrast' : 'text-muted'}`}
+                    className={`min-h-8 rounded-lg text-xs font-bold ${protocol === item ? 'bg-emerald-500 text-white' : 'text-muted'}`}
                   >
                     {item === 'openai' ? 'OpenAI 兼容' : 'Anthropic'}
                   </button>
@@ -315,7 +315,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
                   aria-checked={visionEnabled}
                   aria-label="识别买家发送的图片"
                   onClick={() => setVisionEnabled(current => !current)}
-                  className={`w-11 h-6 rounded-full relative flex-shrink-0 ${visionEnabled ? 'bg-brand' : 'bg-neutral-300'}`}
+                  className={`w-11 h-6 rounded-full relative flex-shrink-0 ${visionEnabled ? 'bg-emerald-500' : 'bg-neutral-300'}`}
                 >
                   <span className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-on-accent shadow transition-transform ${visionEnabled ? 'translate-x-5' : ''}`} />
                 </button>
@@ -323,7 +323,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
               <div className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0 pr-2">
                   <div className="text-xs font-bold text-ink flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5 shrink-0 text-muted" />保存后全部账号开启「全场景客服」</div>
-                  <div className="text-[11px] text-muted">未命中关键词的买家消息也交给 AI 自由对话回答；关键词回复仍优先</div>
+                  <div className="text-[11px] text-muted">买家消息与聊天上下文直连你的大模型自由回答，不局限于店铺介绍；关键词回复仍优先</div>
                 </div>
                 <button
                   type="button"
@@ -331,7 +331,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
                   aria-checked={enableFullService}
                   aria-label="保存后全部账号开启全场景客服"
                   onClick={() => setEnableFullService(current => !current)}
-                  className={`w-11 h-6 rounded-full relative flex-shrink-0 ${enableFullService ? 'bg-brand' : 'bg-neutral-300'}`}
+                  className={`w-11 h-6 rounded-full relative flex-shrink-0 ${enableFullService ? 'bg-emerald-500' : 'bg-neutral-300'}`}
                 >
                   <span className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-on-accent shadow transition-transform ${enableFullService ? 'translate-x-5' : ''}`} />
                 </button>

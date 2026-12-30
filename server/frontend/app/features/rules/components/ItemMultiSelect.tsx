@@ -143,7 +143,7 @@ const ItemMultiSelect = ({ options, value, onChange, disabled = false, placehold
             <span className="text-gray-400">{placeholder}</span>
           ) : (
             selectedIDs.map(/* 当前回调渲染单个已选商品标签。 */ itemID => (
-              <span key={itemID} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-contrast px-2.5 py-1 text-xs font-bold text-on-contrast">
+              <span key={itemID} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white">
                 <span className="truncate">{itemTitle(itemID)}</span>
                 <button
                   type="button"
@@ -192,7 +192,7 @@ const ItemMultiSelect = ({ options, value, onChange, disabled = false, placehold
                     role="option"
                     aria-selected={selected}
                     onClick={/* 当前回调切换该商品的选中状态，多选时不关闭下拉。 */ () => toggleItem(itemID)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-gray-100 font-bold text-gray-900' : 'text-gray-700 hover:bg-gray-50'}`}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${selected ? 'bg-emerald-50 font-bold text-emerald-700' : 'text-gray-700 hover:bg-gray-50'}`}
                   >
                     <span className="truncate">{option.item_title || itemID}</span>
                     {selected ? <Check className="h-4 w-4 shrink-0 text-emerald-600" /> : null}

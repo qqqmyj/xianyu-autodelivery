@@ -1,5 +1,6 @@
-// ai_enhanced.go 负责 AI 角色卡、实时事实注入、商家知识库与回答质量护栏。
-// 目标是把真实时间、商品资料和店铺话术交给模型，同时消除「资料有限 / 联系人工客服」等推诿式回答。
+// ai_enhanced.go 负责 AI 角色卡、实时事实注入、商家知识库与直连大模型的自由对话提示词。
+// 目标是让买家消息与聊天上下文直接交给用户配置的大模型自由发挥，店铺资料仅作可选参考，
+// 不套用本地模板、不因「资料有限」推诿、不把回答局限在店铺介绍内。
 
 package engine
 
@@ -89,7 +90,7 @@ func personaBlock(cfg *db.AIReplySettings) string {
 		return "角色设定：\n" + presetPersonaCards[0].Style
 	}
 	if cfg.PersonaID == "custom" && strings.TrimSpace(cfg.PersonaCustom) != "" {
-		return "角色设定（最高于店铺规则，低于不可覆盖的安全规则）：\n" + strings.TrimSpace(cfg.PersonaCustom)
+		return "角色设定（决定回复语气与风格）：\n" + strings.TrimSpace(cfg.PersonaCustom)
 	}
 	card := PersonaCardByID(cfg.PersonaID)
 	return "角色设定：\n" + card.Style
@@ -273,23 +274,17 @@ func buildKnowledgeBlock(shopKnowledge, userText string, allowExact bool) (block
 	if allowExact && len(faqs) > 0 && faqs[0].Score >= 0.72 {
 		exactAnswer = faqs[0].Answer
 	}
-	return "店铺知识与常见问答（可信事实，优先据此回答）：\n" + strings.Join(sections, "\n"), exactAnswer
+	return "店铺知识与常见问答（可选背景参考，不限制回答范围）：\n" + strings.Join(sections, "\n"), exactAnswer
 }
 
-// enhancedCommitmentRule 是增强版的承诺边界：保留价格与售后安全，去掉泛化的「建议联系人工客服」推诿。
-const enhancedCommitmentRule = `
-不可覆盖的承诺边界：
-- 不得报出、承诺或暗示任何折扣价、优惠或让价；
-- 不得承诺退款、退货、赔偿、补偿或售后处理结果；
-- 仅当买家明确要求退款、赔偿、平台投诉或需要查询隐私信息时，礼貌说明需要人工核实，其余问题必须基于已知资料自然作答。`
-
-// enhancedQualityRule 是回答质量护栏，放在提示词末尾保证最高优先级。
+// enhancedQualityRule 是直连大模型自由对话的回答规则，放在提示词末尾。
 const enhancedQualityRule = `
-回答质量规则（不可覆盖）：
-- 上方「当前时间」是实时可信事实；买家问今天几号、星期几、现在几点时必须直接准确回答，绝不能说「看不了日期/时间」。
-- 优先依据「商品资料」「店铺知识与常见问答」「店铺规则」作答；有资料时直接给具体答案，不要说「资料有限」「我这边查不到」「建议联系人工客服」。
-- 语气自然像真人卖家，一般一到三句话，不复读买家原话，不加引号、解释或任何内部标记。
-- 资料未覆盖时，先基于已知信息给出有帮助的回应（如已确认的价格、发货方式、交付内容），或主动询问买家具体想了解哪方面；不得编造商品没有的功能、参数或承诺。`
+回答质量规则：
+- 你是店铺的在线卖家，直接根据买家消息与完整聊天上下文自然回复；上方角色卡决定语气，店铺规则、商品资料、店铺知识仅作可选背景参考，不限制你结合常识与上下文自由发挥，也不必局限于店铺介绍。
+- 上方「当前时间」是实时可信事实；买家问今天几号、星期几、现在几点时直接准确回答，绝不能说「看不了日期/时间」。
+- 像真人聊天一样作答，不复读买家原话，不加引号、解释或任何内部标记；长度按问题需要自然把握，不必固定为一两句话。
+- 严禁推诿：不要说「资料有限」「我这边查不到」「建议联系人工客服」「请咨询人工」；确实需要核实买家隐私或平台纠纷时再简短说明。
+- 涉及价格、优惠、售后等实际交易承诺时，按店铺规则与聊天上下文给出合理答复，不要编造未确认的订单状态或其他买家信息。`
 
 // itemFactsBlockEnhanced 在商品占位信息存在时按「无资料」处理，避免把错误文案喂给模型。
 func itemFactsBlockEnhanced(title string, price float64, desc string) string {
@@ -301,9 +296,9 @@ func itemFactsBlockEnhanced(title string, price float64, desc string) string {
 		cleanDesc = ""
 	}
 	if cleanTitle == "" && cleanDesc == "" && price <= 0 {
-		return "商品资料：当前会话未关联具体商品，请结合聊天上下文、店铺知识与店铺规则回答买家；不要虚构商品标题或价格。"
+		return "商品资料：当前会话未关联具体商品，请结合聊天上下文自由回复买家，不必局限于店铺介绍。"
 	}
-	return fmt.Sprintf("商品资料：\n- 标题：%s\n- 标价：%.2f 元\n- 描述：%s", cleanTitle, price, cleanDesc)
+	return fmt.Sprintf("商品资料（可选参考）：\n- 标题：%s\n- 标价：%.2f 元\n- 描述：%s", cleanTitle, price, cleanDesc)
 }
 
 // buildEnhancedSystemPrompt 构造增强版 system 提示词。
@@ -328,11 +323,7 @@ func buildEnhancedSystemPrompt(cfg *db.AIReplySettings, itemTitle string, itemPr
 			b.WriteString("\n\n店铺规则：\n")
 			b.WriteString(rules)
 		}
-		knowledge, exact := buildKnowledgeBlock(cfg.ShopKnowledge, userText, !isBargainMessage)
-		if exact != "" {
-			b.WriteString("\n\n本轮高置信标准答案（优先按此内容用角色语气自然回复，不得改写事实）：\n")
-			b.WriteString(exact)
-		}
+		knowledge, _ := buildKnowledgeBlock(cfg.ShopKnowledge, userText, !isBargainMessage)
 		if knowledge != "" {
 			b.WriteString("\n\n")
 			b.WriteString(knowledge)
@@ -343,13 +334,18 @@ func buildEnhancedSystemPrompt(cfg *db.AIReplySettings, itemTitle string, itemPr
 		b.WriteString(strings.TrimSpace(itemContext))
 		b.WriteString("\n</item_context>")
 	}
-	if cfg != nil && cfg.AIMode == "full_service" && !isBargainMessage {
-		b.WriteString(enhancedCommitmentRule)
+	autoAdjust := cfg != nil && cfg.AutoAdjustPriceEnabled
+	if cfg != nil && cfg.AIMode == "full_service" {
+		// 全场景客服 = 直连用户大模型自由对话：不追加本地承诺边界和报价护栏，
+		// 只在开启自动改价时保留结构化报价标记约定，由执行层按折扣上限校验。
+		if autoAdjust {
+			b.WriteString(`
+如果本轮明确承诺了一个可成交价格，请在回复末尾额外输出 [[AUTO_PRICE:金额]]，金额保留两位小数；没有明确报价时不得输出该标记。该标记由系统移除，买家不会看到。`)
+		}
 	} else {
 		percent, amount, rounds := 0, 0, 3
-		autoAdjust := false
 		if cfg != nil {
-			percent, amount, rounds, autoAdjust = cfg.MaxDiscountPercent, cfg.MaxDiscountAmount, cfg.MaxBargainRounds, cfg.AutoAdjustPriceEnabled
+			percent, amount, rounds = cfg.MaxDiscountPercent, cfg.MaxDiscountAmount, cfg.MaxBargainRounds
 		}
 		fmt.Fprintf(&b, `
 不可覆盖的价格安全规则：

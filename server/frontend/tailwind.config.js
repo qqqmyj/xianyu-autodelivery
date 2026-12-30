@@ -58,6 +58,8 @@ export default {
         red: palette('danger'),
         yellow: palette('warning'),
         purple: palette('accent'),
+        // accent 令牌显式注册，避免历史 accent-* 工具类名在构建产物中丢失。
+        accent: palette('accent'),
         // violet 与 purple 共用 accent 令牌，使“拍下改价”等紫色卡片在深色模式下随主题变为深紫底，而不是 Tailwind 默认的近白淡紫。
         violet: palette('accent'),
         pink: palette('accent'),
