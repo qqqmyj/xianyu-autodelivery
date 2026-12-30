@@ -373,16 +373,16 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
   };
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-8 animate-fade-in">
-      <PageHeader title="自动化规则" description="系统通知卡片只进入自动化判断；买家消息进入关键词、默认或 AI 回复。">
-        <div className="flex w-full flex-row gap-2 sm:w-auto sm:flex-wrap sm:gap-3">
+    <div className="min-w-0 space-y-3 sm:space-y-5 animate-fade-in">
+      <PageHeader title="自动化规则" description="系统通知只进入自动化判断；买家消息走关键词、默认或 AI 回复。">
+        <div className="flex w-full flex-row items-center gap-1.5 sm:w-auto sm:flex-wrap sm:gap-2.5">
           <select
             value={selectedAccountId}
             onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => {
 			  setSelectedAccountId(event.target.value);
 			  setAutomationPage(1);
 			}}
-            className="ios-input min-w-0 flex-1 rounded-xl px-3 py-2.5 text-[13px] sm:w-64 sm:flex-none sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm"
+            className="ios-input min-w-0 flex-1 rounded-lg px-2.5 py-2 text-[12.5px] sm:w-56 sm:flex-none sm:rounded-xl sm:px-3.5 sm:py-2.5 sm:text-sm"
           >
             <option value="">全部账号</option>
             {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
@@ -391,25 +391,26 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
           </select>
           <button
             onClick={/* 当前回调刷新规则并给出按下与完成提示。 */ () => void handleManualRefresh()}
-            className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 transition-colors hover:bg-gray-200   sm:gap-2 sm:rounded-2xl sm:px-4 sm:py-3"
+            className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-surface-subtle px-2.5 py-2 text-[12.5px] font-bold text-ink hover:bg-neutral-100 sm:gap-1.5 sm:rounded-xl sm:px-3.5 sm:py-2.5"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </button>
           {activeTab !== 'greeting' && activeTab !== 'agent' && activeTab !== 'logs' && (
           <button
             onClick={activeTab === 'automation' ? /* 当前回调处理用户交互或异步状态变化。 */ () => openNewAutomationRule('order_paid') : activeTab === 'reply' ? handleAddReplyRule : /* 当前回调处理用户交互或异步状态变化。 */ () => void openDefaultReplyModal()}
             disabled={!selectedAccountId}
-            className="ios-btn-primary flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-[13px] font-bold disabled:opacity-50 sm:gap-2 sm:rounded-2xl sm:px-5 sm:py-3 sm:text-sm sm:font-extrabold"
+            className="ios-btn-primary flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[12.5px] font-bold disabled:opacity-50 sm:gap-1.5 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             {primaryActionLabel}
           </button>
           )}
         </div>
       </PageHeader>
 
-      <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-100/50 p-1.5 sm:flex sm:flex-wrap sm:gap-2 sm:rounded-2xl sm:p-2">
+      {/* 紧凑标签式切换，手机端按内容宽度自适应换行，不再出现大块半屏按钮或落单网格 */}
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface-subtle p-1.5 sm:gap-2 sm:p-2">
         {[
           { id: 'automation' as const, label: '交易自动化', icon: Zap },
           { id: 'reply' as const, label: '关键词回复', icon: MessageCircle },
@@ -423,13 +424,13 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
             <button
               key={tab.id}
               onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setActiveTab(tab.id)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-all sm:gap-2 sm:rounded-xl sm:px-5 sm:py-2.5 sm:text-sm ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition-all sm:rounded-xl sm:px-4 sm:py-2 sm:text-[13px] ${
                 activeTab === tab.id
-                  ? 'bg-brand text-white shadow-sm'
-                  : 'bg-white text-gray-600 hover:text-ink hover:bg-gray-50'
+                  ? 'bg-brand text-white shadow-xs'
+                  : 'bg-white text-muted hover:text-ink'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon className="w-3.5 h-3.5 shrink-0 sm:w-4 sm:h-4" />
               {tab.label}
             </button>
           );
@@ -711,12 +712,12 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
       )}
 
       {activeTab === 'reply' && (
-        <section className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-4 py-2 rounded-xl mb-5 w-fit">
-            <AlertCircle className="w-4 h-4" />
-            这里只处理买家用户消息；系统通知不会进入关键词或 AI 回复。
+        <section className="space-y-2.5">
+          <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50 px-3 py-2 text-[12px] leading-snug text-info-700">
+            <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+            <span>这里只处理买家用户消息；系统通知不会进入关键词或 AI 回复。</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2">
             {replyRules.map(/* rule 是当前列表中待展示的关键词回复规则。 */ rule => {
               // itemLabels 是当前规则关联商品的可读标签集合。
               const itemLabels = replyRuleItemLabels(rule);
@@ -729,30 +730,30 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
               // matchLabel 是列表中说明当前规则匹配模式的中文标签。
               const matchLabel = rule.match_type === 'regexp' ? '正则表达式' : '包含匹配';
               return (
-              <div key={rule.id} className="flex flex-col md:flex-row md:items-center justify-between p-5 rounded-2xl border border-gray-100 bg-surface-subtle hover:bg-white hover:shadow-lg transition-all gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-3 mb-2">
-                    <span className={`px-3 py-1 rounded-lg text-xs font-bold ${rule.match_type === 'regexp' ? 'bg-purple-100 text-purple-700' : 'bg-contrast text-on-contrast'}`}>{matchLabel}</span>
-                    <h3 className="font-bold text-gray-900">“{firstExpression}”</h3>
+              <div key={rule.id} className="ios-card flex flex-col gap-2.5 p-3 sm:p-4 md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${rule.match_type === 'regexp' ? 'bg-purple-100 text-purple-700' : 'bg-contrast text-on-contrast'}`}>{matchLabel}</span>
+                    <h3 className="text-[13px] font-bold text-ink">“{firstExpression}”</h3>
                     {additionalExpressionCount > 0 && (
-                      <span className="px-3 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">+{additionalExpressionCount} 个表达式</span>
+                      <span className="shrink-0 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">+{additionalExpressionCount} 个表达式</span>
                     )}
                     {rule.notify_manual && (
-                      <span className="px-3 py-1 bg-orange-50 text-orange-700 rounded-lg text-xs font-bold">通知人工</span>
+                      <span className="shrink-0 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700">通知人工</span>
                     )}
                     {itemLabels.length === 0 ? (
-                      <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold">账号级</span>
+                      <span className="shrink-0 rounded-md bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-muted">账号级</span>
                     ) : (
                       itemLabels.map(/* label 是当前规则关联商品的可读标题。 */ label => (
-                        <span key={`${rule.id}-${label}`} className="max-w-[16rem] truncate px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold" title={label}>{label}</span>
+                        <span key={`${rule.id}-${label}`} className="max-w-[12rem] truncate rounded-md bg-info-50 px-2 py-0.5 text-[11px] font-bold text-info-700" title={label}>{label}</span>
                       ))
                     )}
                   </div>
-                  <div className="bg-white p-3 rounded-xl border border-gray-100 text-sm text-gray-600 leading-relaxed">
+                  <div className="break-words rounded-lg bg-surface-subtle px-2.5 py-2 text-[12.5px] leading-relaxed text-ink">
                     {rule.type === 'image' ? (rule.image_url || (rule.library_image_id ? `图片库图片 #${rule.library_image_id}` : '')) : rule.reply_content}
                   </div>
                 </div>
-                <div className="flex items-center gap-3 border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6">
+                <div className="flex shrink-0 items-center justify-end gap-1 border-t border-line pt-2 md:border-t-0 md:border-l md:pt-0 md:pl-3">
                   <button
                     onClick={/* 当前回调处理用户编辑并回填历史表达式和匹配模式。 */ () => {
                       // editExpressions 是编辑器需要展示的表达式行，兼容旧 keyword 响应。
@@ -762,60 +763,60 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                       setEditingReplyRule({ ...rule, expressions: editExpressions, keyword: editExpressions[0] || '', match_type: editMatchType });
                       setShowReplyModal(true);
                     }}
-                    className="p-2 text-gray-400 hover:text-ink hover:bg-gray-100 rounded-xl transition-colors"
+                    className="rounded-lg p-2 text-muted hover:bg-surface-subtle hover:text-ink"
                     title="编辑"
                   >
                     <Edit className="w-4 h-4" />
                   </button>
-                  <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDeleteReply(rule.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除">
-                    <Trash2 className="w-5 h-5" />
+                  <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDeleteReply(rule.id)} className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600" title="删除">
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
               );
             })}
-            {replyRules.length === 0 && <div className="text-center py-20 text-gray-400">暂无关键词回复规则</div>}
+            {replyRules.length === 0 && <div className="ios-card py-14 text-center text-sm text-muted">暂无关键词回复规则</div>}
           </div>
         </section>
       )}
 
       {activeTab === 'default' && (
-        <section className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-4 py-2 rounded-xl mb-5 w-fit">
-            <AlertCircle className="w-4 h-4" />
-            默认回复只处理买家用户消息；关键词未命中且 AI 未接管时才会使用。
+        <section className="space-y-2.5">
+          <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50 px-3 py-2 text-[12px] leading-snug text-info-700">
+            <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+            <span>默认回复只处理买家用户消息；关键词未命中且 AI 未接管时才会使用。</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2">
             {visibleDefaultAccounts.map(/* 当前回调处理集合中的单个元素。 */ account => {
               // defaultReply 默认Reply，负责当前功能中的对应处理。
               const defaultReply = defaultReplies[account.id];
               // enabled 启用状态。
               const enabled = Boolean(defaultReply?.enabled);
               return (
-                <div key={account.id} className={`flex flex-col md:flex-row md:items-center justify-between p-5 rounded-2xl border transition-all gap-4 ${enabled ? 'border-purple-100 bg-purple-50/50 hover:bg-white hover:shadow-lg' : 'border-gray-100 bg-surface-subtle hover:bg-white hover:shadow-lg'}`}>
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${enabled ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                      <Bot className="w-5 h-5" />
+                <div key={account.id} className={`ios-card flex flex-col gap-2.5 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${enabled ? 'border-accent-200' : ''}`}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${enabled ? 'bg-purple-600 text-white' : 'bg-surface-subtle text-muted'}`}>
+                      <Bot className="w-4 h-4" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-bold text-gray-900 text-lg truncate">{accountLabel(account)}</h3>
-                        <span className={`px-2 py-0.5 rounded-lg text-xs font-bold ${enabled ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}`}>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="truncate text-[13.5px] font-bold text-ink">{accountLabel(account)}</h3>
+                        <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-subtle text-muted'}`}>
                           {enabled ? '已启用' : '未启用'}
                         </span>
                         {defaultReply?.reply_once && (
-                          <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-700">只回复一次</span>
+                          <span className="shrink-0 rounded-md bg-accent-50 px-2 py-0.5 text-[11px] font-bold text-accent-700">只回复一次</span>
                         )}
                       </div>
-                      <div className="text-sm text-gray-600 line-clamp-2">
+                      <p className="line-clamp-2 text-[12.5px] text-muted">
                         {enabled ? (defaultReply.reply_content || defaultReply.reply_image_url || (defaultReply.reply_library_image_id ? `图片库图片 #${defaultReply.reply_library_image_id}` : '已配置默认回复')) : '未配置默认回复'}
-                      </div>
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6">
+                  <div className="flex shrink-0 items-center justify-end gap-1 border-t border-line pt-2 md:border-t-0 md:border-l md:pt-0 md:pl-3">
                     <button
                       onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void openDefaultReplyModal(account.id)}
-                      className="p-2 text-gray-400 hover:text-ink hover:bg-gray-100 rounded-xl transition-colors"
+                      className="rounded-lg p-2 text-muted hover:bg-surface-subtle hover:text-ink"
                       title="编辑"
                     >
                       <Edit className="w-4 h-4" />
@@ -824,12 +825,12 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                       <>
                         <button
                           onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleClearDefaultReplyRecords(account.id)}
-                          className="px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+                          className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold text-info-700 hover:bg-info-50"
                         >
                           清空记录
                         </button>
-                        <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleDeleteDefaultReply(account.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除">
-                          <Trash2 className="w-5 h-5" />
+                        <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleDeleteDefaultReply(account.id)} className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600" title="删除">
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </>
                     )}
@@ -837,7 +838,7 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
                 </div>
               );
             })}
-            {visibleDefaultAccounts.length === 0 && <div className="text-center py-20 text-gray-400">暂无账号</div>}
+            {visibleDefaultAccounts.length === 0 && <div className="ios-card py-14 text-center text-sm text-muted">暂无账号</div>}
           </div>
         </section>
       )}

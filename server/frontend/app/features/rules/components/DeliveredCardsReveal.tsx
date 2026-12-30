@@ -13,35 +13,35 @@ const DeliveredCardsReveal: React.FC<DeliveredCardsRevealProps> = ({ orderId }) 
   // reveal 保存按需读取状态与操作。
   const reveal = useDeliveredCardsReveal(orderId);
   return (
-    <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold text-gray-900">已发卡密</p>
-          <p className="text-xs text-gray-500">卡密正文属于敏感内容，默认遮罩，仅在你主动查看时读取。</p>
+    <div className="space-y-2 rounded-xl border border-line bg-surface-subtle p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <p className="text-[13px] font-bold text-ink sm:text-sm">已发卡密</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted sm:text-xs">卡密正文属于敏感内容，默认遮罩，仅在你主动查看时读取。</p>
         </div>
         {reveal.cards === null ? (
-          <button type="button" onClick={reveal.reveal} disabled={reveal.loading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-sm font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
-            <Eye className="w-4 h-4" />
+          <button type="button" onClick={reveal.reveal} disabled={reveal.loading} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-neutral-100 disabled:opacity-50">
+            <Eye className="w-3.5 h-3.5" />
             {reveal.loading ? '读取中…' : '查看卡密'}
           </button>
         ) : (
-          <button type="button" onClick={reveal.hide} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-sm font-bold text-gray-700 hover:bg-gray-100">
-            <EyeOff className="w-4 h-4" />
+          <button type="button" onClick={reveal.hide} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-neutral-100">
+            <EyeOff className="w-3.5 h-3.5" />
             隐藏
           </button>
         )}
       </div>
-      {reveal.error ? <p className="text-sm text-red-600">{reveal.error}</p> : null}
+      {reveal.error ? <p className="text-xs text-red-600 sm:text-sm">{reveal.error}</p> : null}
       {reveal.cards === null ? (
-        <p className="font-mono text-sm tracking-widest text-gray-400">••••••••••••</p>
+        <p className="font-mono text-[13px] tracking-widest text-muted">••••••••••••</p>
       ) : reveal.cards.length === 0 ? (
-        <p className="text-sm text-gray-500">该订单没有可查看的发卡记录。</p>
+        <p className="text-xs text-muted sm:text-sm">该订单没有可查看的发卡记录。</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {reveal.cards.map(/* card 是一条已发卡密记录。 */ card => (
-            <li key={card.id} className="rounded-xl bg-white p-3 text-sm">
-              <p className="text-xs text-gray-500">{card.cardName}</p>
-              <p className="font-mono break-all text-gray-900">{card.content}</p>
+            <li key={card.id} className="rounded-lg bg-white p-2.5 text-xs sm:text-sm">
+              <p className="text-[11px] text-muted">{card.cardName}</p>
+              <p className="font-mono break-all text-ink">{card.content}</p>
             </li>
           ))}
         </ul>

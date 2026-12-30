@@ -39,17 +39,17 @@ const ItemGreetingPanel: React.FC<ItemGreetingPanelProps> = ({ accountID, librar
   };
 
   return (
-    <section className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm space-y-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-4 py-2 rounded-xl w-fit">
-          <AlertCircle className="w-4 h-4" />
-          买家就所选商品发来的第一条消息，会先收到这里的回复，再按关键词、AI、默认回复照常处理；同一会话只发送一次。
+    <section className="space-y-2.5">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50 px-3 py-2 text-[12px] leading-snug text-info-700">
+          <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+          <span>买家就所选商品发来的第一条消息，会先收到这里的回复，再按关键词、AI、默认回复照常处理；同一会话只发送一次。</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {accountID && (
             <button
               onClick={/* 当前回调清空该账号的首次回复发送记录。 */ () => { if (window.confirm('清空后，买家下次咨询会再次收到首次回复，确定吗？')) void greetings.clearRecords(accountID); }}
-              className="ios-btn-secondary whitespace-nowrap px-4 py-2 rounded-[10px] text-xs"
+              className="ios-btn-secondary whitespace-nowrap rounded-lg px-3 py-1.5 text-[11.5px]"
             >
               清空发送记录
             </button>
@@ -58,35 +58,35 @@ const ItemGreetingPanel: React.FC<ItemGreetingPanelProps> = ({ accountID, librar
             onClick={/* 当前回调为当前账号打开新建编辑器。 */ () => greetings.openCreate(accountID)}
             disabled={!accountID}
             title={accountID ? undefined : '请先在右上角选择账号'}
-            className="ios-btn-primary whitespace-nowrap px-4 py-2 rounded-[10px] text-xs flex items-center gap-1.5 disabled:opacity-50"
+            className="ios-btn-primary flex items-center gap-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11.5px] disabled:opacity-50"
           >
-            <Plus className="w-4 h-4 shrink-0" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             新增首次回复
           </button>
         </div>
       </div>
 
-      {greetings.loadError && <div className="text-sm text-red-600 bg-red-50 px-4 py-2 rounded-xl">加载失败：{greetings.loadError}</div>}
+      {greetings.loadError && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">加载失败：{greetings.loadError}</div>}
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {greetings.rules.map(/* 当前回调渲染单条首次回复规则。 */ rule => (
-          <div key={rule.id} className={`flex flex-col md:flex-row md:items-center justify-between p-5 rounded-2xl border gap-4 ${rule.enabled ? 'border-purple-100 bg-purple-50/50' : 'border-gray-100 bg-surface-subtle'}`}>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <h3 className="font-bold text-gray-900 text-lg truncate">{rule.name || '未命名规则'}</h3>
-                <span className={`px-2 py-0.5 rounded-lg text-xs font-bold ${rule.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}`}>{rule.enabled ? '已启用' : '已停用'}</span>
-                <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-700">{rule.item_ids.length} 个商品</span>
+          <div key={rule.id} className={`ios-card flex flex-col gap-2 p-3 sm:p-4 md:flex-row md:items-center md:justify-between ${rule.enabled ? 'border-accent-200' : ''}`}>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="truncate text-[13.5px] font-bold text-ink">{rule.name || '未命名规则'}</h3>
+                <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold ${rule.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-subtle text-muted'}`}>{rule.enabled ? '已启用' : '已停用'}</span>
+                <span className="shrink-0 rounded-md bg-accent-50 px-2 py-0.5 text-[11px] font-bold text-accent-700">{rule.item_ids.length} 个商品</span>
               </div>
-              <div className="text-sm text-gray-600 line-clamp-2">{rule.reply_content || rule.reply_image_url || (rule.reply_library_image_id ? `图片库图片 #${rule.reply_library_image_id}` : '')}</div>
+              <div className="line-clamp-2 text-[12.5px] text-muted">{rule.reply_content || rule.reply_image_url || (rule.reply_library_image_id ? `图片库图片 #${rule.reply_library_image_id}` : '')}</div>
             </div>
-            <div className="flex items-center gap-3">
-              <button onClick={/* 当前回调切换启停。 */ () => void greetings.toggle(rule)} className="px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors">{rule.enabled ? '停用' : '启用'}</button>
-              <button onClick={/* 当前回调打开编辑器。 */ () => greetings.openEdit(rule)} className="p-2 text-gray-400 hover:text-ink hover:bg-gray-100 rounded-xl transition-colors" title="编辑"><Edit className="w-4 h-4" /></button>
-              <button onClick={/* 当前回调确认后删除。 */ () => confirmDelete(rule)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除"><Trash2 className="w-5 h-5" /></button>
+            <div className="flex shrink-0 items-center justify-end gap-1 border-t border-line pt-2 md:border-t-0 md:border-l md:pt-0 md:pl-3">
+              <button onClick={/* 当前回调切换启停。 */ () => void greetings.toggle(rule)} className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold text-muted hover:bg-surface-subtle hover:text-ink">{rule.enabled ? '停用' : '启用'}</button>
+              <button onClick={/* 当前回调打开编辑器。 */ () => greetings.openEdit(rule)} className="rounded-lg p-2 text-muted hover:bg-surface-subtle hover:text-ink" title="编辑"><Edit className="w-4 h-4" /></button>
+              <button onClick={/* 当前回调确认后删除。 */ () => confirmDelete(rule)} className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600" title="删除"><Trash2 className="w-4 h-4" /></button>
             </div>
           </div>
         ))}
-        {!greetings.loading && !greetings.loadError && greetings.rules.length === 0 && <div className="text-center py-20 text-gray-400">暂无商品首次回复规则</div>}
+        {!greetings.loading && !greetings.loadError && greetings.rules.length === 0 && <div className="ios-card py-14 text-center text-sm text-muted">暂无商品首次回复规则</div>}
       </div>
 
       {draft && createPortal(
