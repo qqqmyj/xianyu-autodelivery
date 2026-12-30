@@ -27,6 +27,16 @@ type aiReplySettingsResponse struct {
 	AIMode string `json:"ai_mode"`
 	// OrderContextEnabled 表示是否向 AI 提供买家在当前商品下的本地订单阶段。
 	OrderContextEnabled bool `json:"order_context_enabled"`
+	// PersonaID 是账号绑定的角色卡标识。
+	PersonaID string `json:"persona_id"`
+	// PersonaCustom 是自定义角色卡设定文本。
+	PersonaCustom string `json:"persona_custom"`
+	// ShopKnowledge 是店铺知识与常见问答库。
+	ShopKnowledge string `json:"shop_knowledge"`
+	// AITemperature 是模型采样温度。
+	AITemperature float64 `json:"ai_temperature"`
+	// ChatContextLimit 是送入模型的本会话消息条数。
+	ChatContextLimit int `json:"chat_context_limit"`
 }
 
 // aiModelsResponse 是 AI 模型发现接口的具名响应 DTO。

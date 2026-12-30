@@ -43,6 +43,14 @@ type Dependencies struct {
 	ProxyPool ProxyPoolPort
 	// Applications 是完整的 transport 应用 Port 快照；缺失时构造必须失败。
 	Applications *ApplicationPorts
+	// AIPreview 是可选的设置页 AI 试问 Port；未注入时试问接口返回不可用提示。
+	AIPreview AIPreviewPort
+}
+
+// AIPreviewPort 定义设置页 AI 试问所需的最小能力。
+type AIPreviewPort interface {
+	// Preview 按账号当前 AI 设置与角色卡生成回复预览，不写入买家会话。
+	Preview(ctx context.Context, cookieID, question string) (string, error)
 }
 
 // DatabaseHealthPort 定义健康检查需要的最小数据库连通性能力。
@@ -60,6 +68,8 @@ type Server struct {
 	Addr   string
 	// applications 保存构造期注入的 transport 应用 Port 快照。
 	applications *ApplicationPorts
+	// aiPreview 是设置页试问 Port 快照。
+	aiPreview AIPreviewPort
 	// databaseHealth 提供健康检查所需的数据库探测能力，避免 handler 直接触碰 SQL 连接。
 	databaseHealth DatabaseHealthPort
 	// proxyPool 提供 IP 代理池与账号绑定管理能力。
@@ -113,6 +123,7 @@ func New(dependencies Dependencies) (*Server, error) {
 		WebDir:         dependencies.WebDir,
 		Addr:           dependencies.Addr,
 		applications:   &copiedApplications,
+		aiPreview:      dependencies.AIPreview,
 		databaseHealth: dependencies.DatabaseHealth,
 		proxyPool:      dependencies.ProxyPool,
 		loginLimiter:   newLoginFailureLimiter(),

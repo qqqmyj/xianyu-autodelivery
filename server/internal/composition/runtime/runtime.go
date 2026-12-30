@@ -226,6 +226,7 @@ func BuildRuntime(options RuntimeOptions, infrastructure RuntimeInfrastructure) 
 		APIAccessTokens: apiAccessTokens, WebDir: options.WebDir, Addr: options.Addr,
 		Logger: infrastructure.Logger, DatabaseHealth: databaseHealth,
 		ProxyPool: server.NewStoreProxyPoolService(infrastructure.Store),
+		AIPreview: adapter.NewAIPreview(infrastructure.Store, infrastructure.Logger),
 	}, sessionRecovery)
 	if dependenciesErr != nil {
 		return Runtime{}, dependenciesErr

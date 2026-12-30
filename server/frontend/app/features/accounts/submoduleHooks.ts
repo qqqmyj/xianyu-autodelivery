@@ -46,7 +46,7 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
   // bindingsLoadError 保存通知绑定加载错误。
   const [bindingsLoadError, setBindingsLoadError] = useState('');
   // aiSettings 保存账号 AI 编辑草稿。
-  const [aiSettings, setAiSettings] = useState<AIReplySettings>({ ai_enabled: false, auto_adjust_price_enabled: false, max_discount_percent: 10, max_discount_amount: 100, max_bargain_rounds: 3, custom_prompts: '', ai_mode: 'bargain_only', order_context_enabled: false });
+  const [aiSettings, setAiSettings] = useState<AIReplySettings>({ ai_enabled: false, auto_adjust_price_enabled: false, max_discount_percent: 10, max_discount_amount: 100, max_bargain_rounds: 3, custom_prompts: '', ai_mode: 'bargain_only', order_context_enabled: false, persona_id: 'warm_seller', persona_custom: '', shop_knowledge: '', ai_temperature: 0.7, chat_context_limit: 16 });
   // saving 表示编辑、AI 或暂停动作是否正在保存。
   const [saving, setSaving] = useState(false);
   // passwordLoginView 保存密码登录刷新授权状态。
@@ -174,7 +174,17 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
       // settings 保存当前账号的 AI 设置。
       const settings = await getAccountAISettings(account.id, { signal: controller.signal });
       if (!isCurrentAccountRequest(sequence, aiSequence.current, account.id, account.id)) return;
-      setAiSettings({ ai_enabled: settings.ai_enabled ?? false, auto_adjust_price_enabled: settings.auto_adjust_price_enabled ?? false, max_discount_percent: settings.max_discount_percent ?? 10, max_discount_amount: settings.max_discount_amount ?? 100, max_bargain_rounds: settings.max_bargain_rounds ?? 3, custom_prompts: settings.custom_prompts ?? '', ai_mode: settings.ai_mode ?? 'bargain_only', order_context_enabled: settings.order_context_enabled ?? false });
+      setAiSettings({
+        ai_enabled: settings.ai_enabled ?? false, auto_adjust_price_enabled: settings.auto_adjust_price_enabled ?? false,
+        max_discount_percent: settings.max_discount_percent ?? 10, max_discount_amount: settings.max_discount_amount ?? 100,
+        max_bargain_rounds: settings.max_bargain_rounds ?? 3, custom_prompts: settings.custom_prompts ?? '',
+        ai_mode: settings.ai_mode ?? 'bargain_only', order_context_enabled: settings.order_context_enabled ?? false,
+        ...(settings.persona_id === undefined ? {} : { persona_id: settings.persona_id }),
+        ...(settings.persona_custom === undefined ? {} : { persona_custom: settings.persona_custom }),
+        ...(settings.shop_knowledge === undefined ? {} : { shop_knowledge: settings.shop_knowledge }),
+        ...(settings.ai_temperature === undefined ? {} : { ai_temperature: settings.ai_temperature }),
+        ...(settings.chat_context_limit === undefined ? {} : { chat_context_limit: settings.chat_context_limit }),
+      });
     } catch (/* error 保存 AI 设置读取请求的失败原因，过期请求不会更新当前界面。 */ error) {
       // error 保存 AI 设置读取失败原因。
       if (isCurrentAccountRequest(sequence, aiSequence.current, account.id, account.id)) console.error('加载 AI 设置失败:', error);

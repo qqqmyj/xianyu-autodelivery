@@ -400,9 +400,23 @@ export const updateAccountAISettings = async (cookieId: string, settings: Partia
     ai_mode: settings.ai_mode ?? 'bargain_only',
     // 调用方未提供订单阶段开关时省略该字段，由服务端保留已保存的值，避免局部更新把开关意外重置。
     ...(settings.order_context_enabled === undefined ? {} : { order_context_enabled: settings.order_context_enabled }),
+    ...(settings.persona_id === undefined ? {} : { persona_id: settings.persona_id }),
+    ...(settings.persona_custom === undefined ? {} : { persona_custom: settings.persona_custom }),
+    ...(settings.shop_knowledge === undefined ? {} : { shop_knowledge: settings.shop_knowledge }),
+    ...(settings.ai_temperature === undefined ? {} : { ai_temperature: settings.ai_temperature }),
+    ...(settings.chat_context_limit === undefined ? {} : { chat_context_limit: settings.chat_context_limit }),
   };
   return runContractRequest(/* signal 控制账号 AI 设置更新的取消和超时。 */ signal => contractClient.PUT('/api/v1/settings/ai-reply/{cookie_id}', { params: { path: { cookie_id: cookieId } }, body: payload, signal }), options);
 }
+
+// previewAIReply 按账号当前角色卡与知识库试问 AI，不向买家发送消息。
+export const previewAIReply = async (cookieId: string, question: string, options?: RequestControlOptions): Promise<string> => {
+  const response = await runContractRequest(/* signal 控制 AI 试问请求的取消和超时。 */ signal => contractClient.POST('/api/v1/settings/ai-reply-preview', {
+    body: { cookie_id: cookieId, question },
+    signal,
+  }), options);
+  return response.reply;
+};
 
 
 // parseNotificationEventTypes 解析通知事件类型。

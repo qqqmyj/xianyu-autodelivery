@@ -172,6 +172,16 @@ export interface AIReplySettings {
   ai_mode: 'bargain_only' | 'full_service';
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
+  /** 角色卡标识（内置预设或 custom）。 */
+  persona_id?: string;
+  /** 自定义角色卡设定。 */
+  persona_custom?: string;
+  /** 店铺知识与常见问答库。 */
+  shop_knowledge?: string;
+  /** 模型采样温度 0.1~1.2。 */
+  ai_temperature?: number;
+  /** 送入模型的本会话消息条数 4~30。 */
+  chat_context_limit?: number;
 }
 
 /** 由当前 feature adapter 归一后的 NotificationChannelType UI 模型；不直接暴露 HTTP DTO。 */
@@ -368,6 +378,30 @@ export interface AIReplySettingsResponse {
   ai_mode: 'bargain_only' | 'full_service';
   /** 是否向 AI 提供买家在当前商品下的本地订单阶段；默认关闭。 */
   order_context_enabled: boolean;
+  /** 角色卡标识（内置预设或 custom）。 */
+  persona_id?: string;
+  /** 自定义角色卡设定。 */
+  persona_custom?: string;
+  /** 店铺知识与常见问答库。 */
+  shop_knowledge?: string;
+  /** 模型采样温度 0.1~1.2。 */
+  ai_temperature?: number;
+  /** 送入模型的本会话消息条数 4~30。 */
+  chat_context_limit?: number;
+}
+
+/** AI 试问预览请求。 */
+export interface AIReplyPreviewRequest {
+  /** 账号标识。 */
+  cookie_id: string;
+  /** 模拟买家问题。 */
+  question: string;
+}
+
+/** AI 试问预览响应。 */
+export interface AIReplyPreviewResponse {
+  /** AI 生成的回复预览。 */
+  reply: string;
 }
 
 /** 通知绑定列表中的单条记录。 */

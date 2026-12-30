@@ -85,6 +85,24 @@ type AIReplierImpl struct {
 	logger   *slog.Logger
 	// orders 是买家订单阶段只读端口，仅在账号开启“向 AI 提供订单阶段”时使用；为 nil 表示订单阶段不可用。
 	orders buyerOrderFactsFinder
+	// preview 表示当前调用来自设置页试问：跳过工作模式门禁，且不写入任何对话历史。
+	preview bool
+}
+
+// PreviewReply 在设置页输入买家问题时返回真实的 AI 回复预览，不触碰买家会话和历史。
+func PreviewReply(ctx context.Context, store *db.Store, cookieID, question string, logger *slog.Logger) (*ReplyResult, error) {
+	if strings.TrimSpace(question) == "" {
+		return nil, fmt.Errorf("试问内容不能为空")
+	}
+	replier := NewAIReplier(cookieID, store, logger)
+	replier.preview = true
+	return replier.Reply(ctx, ChatMessage{
+		AccountID:    cookieID,
+		CookieStr:    "",
+		ChatID:       "",
+		SenderUserID: "preview",
+		Text:         strings.TrimSpace(question),
+	})
 }
 
 // NewAIReplier 构造。
@@ -135,7 +153,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	// isBargainMessage 表示当前消息是否命中确定性的砍价语义；运费等服务金额不参与商品报价安全扫描。
 	isBargainMessage := isBargainMessageText(m.Text)
-	if aiMode == "bargain_only" && !isBargainMessage {
+	if aiMode == "bargain_only" && !isBargainMessage && !a.preview {
 		return nil, nil
 	}
 	// aiCfg、err 用于本次流程后续判断的人工智能Cfg、err
@@ -150,8 +168,20 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 
 	// 取商品信息和当前会话状态构造 system prompt。
 	itemTitle, itemPrice, itemDesc := a.itemInfo(ctx, m.ItemID)
+	// now 是当前北京时间，用于实时日期/星期/时刻事实注入和确定性快答。
+	now := time.Now()
+	// 日期、星期或时刻问题由系统时间直接准确作答，避免模型臆测「看不了日期」。
+	if quick := deterministicQuickAnswer(m.Text, now); quick != "" {
+		return &ReplyResult{Text: quick}, nil
+	}
+	// 知识库中高置信命中的标准答案直接复述，省去模型改写导致的事实漂移。
+	if !isBargainMessage {
+		if _, exact := buildKnowledgeBlock(cfg.ShopKnowledge, m.Text, true); exact != "" {
+			return &ReplyResult{Text: exact}, nil
+		}
+	}
 	// history、bargainCount、isBargain、err 用于本次流程后续判断的history、bargainCount、isBargain、err
-	history, bargainCount, isBargain, err := a.conversationContext(ctx, m)
+	history, bargainCount, isBargain, err := a.conversationContextLimit(ctx, m, cfg.ChatContextLimit)
 	if err != nil {
 		return nil, fmt.Errorf("读取 AI 对话历史失败: %w", err)
 	}
@@ -160,11 +190,10 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	// withinBargainLimit 用于本次流程后续判断的withinBargain上限
 	withinBargainLimit := !isBargain || bargainCount <= cfg.MaxBargainRounds
-	// systemPrompt 用于本次流程后续判断的系统Prompt
-	systemPrompt := buildSystemPrompt(
-		cfg.CustomPrompts, itemTitle, itemPrice, itemDesc, itemSettings.Context,
-		cfg.MaxDiscountPercent, cfg.MaxDiscountAmount, cfg.MaxBargainRounds, bargainCount, cfg.AutoAdjustPriceEnabled,
-		aiMode, isBargainMessage,
+	// systemPrompt 用于本次流程后续判断的系统Prompt：角色卡 + 实时时间 + 商品/店铺知识 + 安全护栏。
+	systemPrompt := buildEnhancedSystemPrompt(
+		cfg, itemTitle, itemPrice, itemDesc, itemSettings.Context, m.Text,
+		bargainCount, isBargainMessage, now,
 	)
 	if cfg.OrderContextEnabled {
 		// orderStages、orderAvailable、orderErr 保存买家订单阶段、事实是否可用及本地查询错误；
@@ -199,10 +228,16 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	// aiCtx、cancel 是模型调用的上下文及其取消函数：随买家新消息到达而取消，另受 30 秒总时长约束。
 	aiCtx, cancel := context.WithTimeout(m.Turn.Context(ctx), 30*time.Second)
 	defer cancel()
+	// temperature 传递账号配置的角色灵活度；Anthropic 协议由 llmclient 自动忽略。
+	var temperature *float64
+	if cfg.AITemperature > 0 {
+		t := db.NormalizeAITemperature(cfg.AITemperature)
+		temperature = &t
+	}
 	// completion、err 保存模型结果与调用错误；端点拒绝图片时 llmclient 已自动降级为纯文字重试一次。
 	completion, err := llmclient.Complete(aiCtx, llmclient.Endpoint{
 		Protocol: aiCfg.Protocol, BaseURL: aiCfg.BaseURL, APIKey: aiCfg.APIKey, Model: aiCfg.Model, HTTPClient: httpClient,
-	}, llmclient.Request{System: systemPrompt, History: turns, UserText: userText, ImageURLs: images})
+	}, llmclient.Request{System: systemPrompt, History: turns, UserText: userText, ImageURLs: images, Temperature: temperature})
 	if err != nil {
 		return nil, fmt.Errorf("AI 调用失败: %w", err)
 	}
@@ -217,6 +252,14 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	reply, markerPrice, markerOK := extractExecutableOffer(completion.Text)
 	if reply == "" {
 		return nil, nil
+	}
+	// 推诿话术兜底：非人工诉求下出现「资料有限 / 联系人工 / 看不了时间」时改用已知事实作答。
+	if shouldReplaceLazyReply(m.Text, reply) {
+		fallback := helpfulFallbackReply(itemTitle, itemPrice, cfg.ShopKnowledge, m.Text)
+		if fallback != "" {
+			reply = fallback
+			markerOK = false
+		}
 	}
 	// quote 是仅在商家开启真实改价且模型结构化报价通过校验时返回的执行提案。
 	var quote *AIPriceQuoteProposal
@@ -276,15 +319,23 @@ func defaultAIReplySettings(cookieID string) *db.AIReplySettings {
 // conversationContext 封装conversation上下文业务协调。
 // 定制版优先直接读取本地真实聊天记录，使 AI 能在没有商品 ID 的情况下依据聊天上下文回答买家。
 func (a *AIReplierImpl) conversationContext(ctx context.Context, m ChatMessage) ([]db.AIConversationMessage, int, bool, error) {
+	return a.conversationContextLimit(ctx, m, 12)
+}
+
+// conversationContextLimit 按账号配置的可调条数读取真实聊天上下文。
+func (a *AIReplierImpl) conversationContextLimit(ctx context.Context, m ChatMessage, limit int) ([]db.AIConversationMessage, int, bool, error) {
 	// isBargain 表示当前消息是否属于商品成交价议价，运费金额不计入砍价轮次。
 	isBargain := isBargainMessageText(m.Text)
 	if m.ChatID == "" || a.store == nil || a.store.AIReply == nil {
 		return nil, 0, isBargain, nil
 	}
+	if limit < 4 || limit > 30 {
+		limit = 16
+	}
 	// history 保存送入模型的会话上下文。
 	var history []db.AIConversationMessage
 	// transcript、err 是本地落库的收发聊天文本；读取失败时回退到 AI 对话历史。
-	transcript, err := a.store.AIReply.ChatTranscript(ctx, a.cookieID, m.ChatID, 12)
+	transcript, err := a.store.AIReply.ChatTranscript(ctx, a.cookieID, m.ChatID, limit)
 	if err != nil {
 		a.logger.WarnContext(ctx, "读取会话聊天记录失败，回退 AI 对话历史", "err", err)
 	} else {

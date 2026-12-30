@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -48,6 +49,26 @@ type aiReplySettingsUpdateRequest struct {
 	AIMode string `json:"ai_mode"`
 	// OrderContextEnabled 是“向 AI 提供买家订单阶段”开关；省略（nil）时保留已保存的值，兼容尚未携带该字段的旧客户端。
 	OrderContextEnabled *bool `json:"order_context_enabled"`
+	// 以下五个增强字段省略时保留已保存值，兼容旧客户端局部更新。
+	PersonaID        *string  `json:"persona_id"`
+	PersonaCustom    *string  `json:"persona_custom"`
+	ShopKnowledge    *string  `json:"shop_knowledge"`
+	AITemperature    *float64 `json:"ai_temperature"`
+	ChatContextLimit *int     `json:"chat_context_limit"`
+}
+
+// aiReplyPreviewRequest 是设置页 AI 试问的请求 DTO。
+type aiReplyPreviewRequest struct {
+	// CookieID 是要预览其 AI 配置的账号标识。
+	CookieID string `json:"cookie_id"`
+	// Question 是要预览的买家消息。
+	Question string `json:"question"`
+}
+
+// aiReplyPreviewResponse 是设置页 AI 试问的响应 DTO。
+type aiReplyPreviewResponse struct {
+	// Reply 是 AI 按当前角色卡、知识库和模型配置生成的回复。
+	Reply string `json:"reply"`
 }
 
 // aiModelListRequest 是读取指定 AI 服务模型目录的 HTTP 请求 DTO。
@@ -335,6 +356,7 @@ func (s *Server) mountAIReplyReal(r chi.Router) {
 	r.Get("/ai-reply-settings", s.listAIReply)
 	r.Get("/ai-reply-settings/{cookie_id}", s.getAIReply)
 	r.Put("/ai-reply-settings/{cookie_id}", s.setAIReply)
+	r.Post("/ai-reply-preview", s.previewAIReply)
 }
 
 // listAIReply 封装listAI回复业务协调。
@@ -354,7 +376,8 @@ func (s *Server) listAIReply(w http.ResponseWriter, r *http.Request) {
 		result[row.CookieID] = aiReplySettingsResponse{
 			CookieID: row.CookieID, AIEnabled: row.AIEnabled, AutoAdjustPriceEnabled: row.AutoAdjustPriceEnabled, MaxDiscountPercent: row.MaxDiscountPercent,
 			MaxDiscountAmount: row.MaxDiscountAmount, MaxBargainRounds: row.MaxBargainRounds, CustomPrompts: row.CustomPrompts, AIMode: row.AIMode,
-			OrderContextEnabled: row.OrderContextEnabled,
+			OrderContextEnabled: row.OrderContextEnabled, PersonaID: row.PersonaID, PersonaCustom: row.PersonaCustom,
+			ShopKnowledge: row.ShopKnowledge, AITemperature: row.AITemperature, ChatContextLimit: row.ChatContextLimit,
 			// 账号标识和五项配置字段保持旧 JSON 名称。
 			// 布尔值继续由数据库整数转换得到。
 			// 自定义提示词不做额外格式化。
@@ -379,7 +402,7 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrConfigNotFound) {
 			// 未保存配置使用与旧接口一致的默认值。
-			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only"})
+			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16})
 			return
 		}
 		if writeSettingsAccountError(w, err) {
@@ -395,7 +418,8 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	// CustomPrompts 仍返回原始提示词文本。
 	// 该响应仅静态化 JSON 结构，不改变存储或校验逻辑。
 	// 旧客户端可以继续直接读取这些字段。
-	writeJSON(w, http.StatusOK, aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled})
+	writeJSON(w, http.StatusOK, aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled,
+		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit})
 }
 
 // setAIReply 封装setAI回复业务协调。
@@ -450,11 +474,59 @@ func (s *Server) setAIReply(w http.ResponseWriter, r *http.Request) {
 	if req.OrderContextEnabled != nil {
 		orderContextEnabled = *req.OrderContextEnabled
 	}
+	// 角色卡与知识字段省略时沿用已保存值，保证旧客户端局部保存不会清空增强配置。
+	personaID := existing.PersonaID
+	if personaID == "" {
+		personaID = "warm_seller"
+	}
+	if req.PersonaID != nil {
+		personaID = strings.TrimSpace(*req.PersonaID)
+	}
+	if !validAIPersonaID(personaID) {
+		writeErr(w, http.StatusBadRequest, "AI 角色卡无效")
+		return
+	}
+	personaCustom := existing.PersonaCustom
+	if req.PersonaCustom != nil {
+		personaCustom = *req.PersonaCustom
+	}
+	shopKnowledge := existing.ShopKnowledge
+	if req.ShopKnowledge != nil {
+		shopKnowledge = *req.ShopKnowledge
+	}
+	if utf8.RuneCountInString(personaCustom) > 12000 || utf8.RuneCountInString(shopKnowledge) > 12000 {
+		writeErr(w, http.StatusBadRequest, "角色设定或店铺知识不能超过 12000 字")
+		return
+	}
+	aiTemperature := existing.AITemperature
+	if aiTemperature <= 0 {
+		aiTemperature = 0.7
+	}
+	if req.AITemperature != nil {
+		aiTemperature = *req.AITemperature
+	}
+	if aiTemperature < 0.1 || aiTemperature > 1.2 {
+		writeErr(w, http.StatusBadRequest, "回答灵活度必须在 0.1 到 1.2 之间")
+		return
+	}
+	chatContextLimit := existing.ChatContextLimit
+	if chatContextLimit < 4 || chatContextLimit > 30 {
+		chatContextLimit = 16
+	}
+	if req.ChatContextLimit != nil {
+		chatContextLimit = *req.ChatContextLimit
+	}
+	if chatContextLimit < 4 || chatContextLimit > 30 {
+		writeErr(w, http.StatusBadRequest, "聊天上下文条数必须在 4 到 30 之间")
+		return
+	}
 	// err 是 AI 回复配置写入错误。
 	err := s.settingsApplication().UpsertAIReply(r.Context(), sess.UserID, cid, settingsapp.AIReplySettings{
 		CookieID: cid, AIEnabled: req.AIEnabled, AutoAdjustPriceEnabled: req.AutoAdjustPriceEnabled, MaxDiscountPercent: req.MaxDiscountPercent,
 		MaxDiscountAmount: req.MaxDiscountAmount, MaxBargainRounds: req.MaxBargainRounds,
 		CustomPrompts: req.CustomPrompts, AIMode: req.AIMode, OrderContextEnabled: orderContextEnabled,
+		PersonaID: personaID, PersonaCustom: personaCustom, ShopKnowledge: shopKnowledge,
+		AITemperature: aiTemperature, ChatContextLimit: chatContextLimit,
 	})
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrPricingModeConflict) {
@@ -468,6 +540,53 @@ func (s *Server) setAIReply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, operationResponse{Success: true})
+}
+
+// validAIPersonaID 校验角色卡标识是否属于内置预设或自定义角色卡。
+func validAIPersonaID(id string) bool {
+	switch id {
+	case "warm_seller", "pro_support", "brief_boss", "cool_tech", "cute_assistant", "patient_aftersales", "custom":
+		return true
+	}
+	return false
+}
+
+// previewAIReply 在设置页按当前角色卡与知识库试问 AI，不向买家发送任何消息。
+func (s *Server) previewAIReply(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	if s.aiPreview == nil {
+		writeErr(w, http.StatusServiceUnavailable, "AI 试问服务尚未就绪")
+		return
+	}
+	var req aiReplyPreviewRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	// cookieID 与 question 分别校验：账号归属必须属于当前用户，试问正文限制长度。
+	cookieID := strings.TrimSpace(req.CookieID)
+	question := strings.TrimSpace(req.Question)
+	if cookieID == "" || question == "" || utf8.RuneCountInString(question) > 1000 {
+		writeErr(w, http.StatusBadRequest, "试问账号与内容不能为空，且内容不能超过 1000 字")
+		return
+	}
+	if _, err := s.settingsApplication().GetAIReply(r.Context(), sess.UserID, cookieID); err != nil && !errors.Is(err, settingsapp.ErrConfigNotFound) {
+		if writeSettingsAccountError(w, err) {
+			return
+		}
+		writeInternalErr(w, r, http.StatusInternalServerError, "校验账号失败", err)
+		return
+	}
+	reply, err := s.aiPreview.Preview(r.Context(), cookieID, question)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusBadGateway, "AI 试问失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, aiReplyPreviewResponse{Reply: reply})
 }
 
 // writeSettingsAccountError 将应用层账号归属错误映射为旧接口兼容的 HTTP 状态。

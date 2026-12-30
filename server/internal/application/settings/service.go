@@ -55,6 +55,16 @@ type AIReplySettings struct {
 	AIMode string
 	// OrderContextEnabled 表示是否把买家在当前商品下的本地订单阶段作为事实提供给 AI；默认关闭。
 	OrderContextEnabled bool
+	// PersonaID 是账号绑定的角色卡标识；默认 warm_seller。
+	PersonaID string
+	// PersonaCustom 是自定义角色卡设定文本。
+	PersonaCustom string
+	// ShopKnowledge 是店铺知识与常见问答库。
+	ShopKnowledge string
+	// AITemperature 是模型采样温度，0.1~1.2。
+	AITemperature float64
+	// ChatContextLimit 是送入模型的本会话消息条数，4~30。
+	ChatContextLimit int
 }
 
 // AuditRecord 是敏感设置访问审计的非敏感应用模型。
@@ -331,6 +341,9 @@ func (s *Service) UpsertAIReply(ctx context.Context, userID int64, cookieID stri
 	}
 	if settings.AutoAdjustPriceEnabled && !settings.AIEnabled {
 		return errors.New("开启 AI 自动改价前必须先启用 AI 议价")
+	}
+	if strings.TrimSpace(settings.PersonaID) == "" {
+		settings.PersonaID = "warm_seller"
 	}
 	if settings.AIEnabled {
 		// conflict 表示当前账号是否已有启用的固定价格规则；conflictErr 是查询错误。

@@ -32,6 +32,7 @@ func (s *Server) mountVersionedSettingsCardNotificationRoutes(r chi.Router) {
 		r.Get("/api/v1/settings/ai-reply", s.listAIReply)
 		r.Get("/api/v1/settings/ai-reply/{cookie_id}", s.getAIReply)
 		r.Put("/api/v1/settings/ai-reply/{cookie_id}", s.setAIReply)
+		r.Post("/api/v1/settings/ai-reply-preview", s.previewAIReply)
 		r.Get("/api/v1/settings/user", s.listUserSettings)
 		r.Put("/api/v1/settings/user/{key}", s.setUserSetting)
 		r.Get("/api/v1/settings/user/{key}", s.getUserSetting)

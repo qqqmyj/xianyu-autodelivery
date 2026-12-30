@@ -1,7 +1,9 @@
-import { Bot,Loader2,Save,Settings,X } from 'lucide-react';
+import { Bot, Loader2, Save, Send, Settings, Sparkles, X } from 'lucide-react';
 import React from 'react';
 import { createPortal } from 'react-dom';
-import type { AccountDetail,AIReplySettings } from '../api';
+import { previewAIReply } from '../api';
+import type { AccountDetail, AIReplySettings } from '../api';
+import { CUSTOM_PERSONA_TEMPLATE, PERSONA_OPTIONS, PREVIEW_QUESTIONS, SHOP_KNOWLEDGE_TEMPLATE } from '../personas';
 
 // AccountAISettingsModalProps 描述账号 AI 设置弹窗需要的状态和回调。
 export interface AccountAISettingsModalProps {
@@ -21,7 +23,7 @@ export interface AccountAISettingsModalProps {
   onOpenAIModel?: () => void;
 }
 
-// AccountAISettingsModal 渲染账号 AI 自动回复策略编辑界面。
+// AccountAISettingsModal 渲染角色卡、店铺知识库与 AI 回复策略编辑界面。
 export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ account, settings, saving, onChange, onClose, onSave, onOpenAIModel }) => {
   // updateSettings 使用最新草稿合并单个 AI 字段变化。
   const updateSettings = (patch: Partial<AIReplySettings>) => onChange({ ...settings, ...patch });
@@ -47,16 +49,49 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
   const handlePromptChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => updateSettings({ custom_prompts: event.target.value });
   // handleModeChange 更新账号 AI 工作模式。
   const handleModeChange = (mode: AIReplySettings['ai_mode']) => updateSettings({ ai_mode: mode });
+  // handleTemperatureChange 更新回答灵活度。
+  const handleTemperatureChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ ai_temperature: parseFloat(event.target.value) || 0.7 });
+  // handleContextLimitChange 更新送入模型的聊天上下文条数。
+  const handleContextLimitChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ chat_context_limit: parseInt(event.target.value, 10) || 16 });
+  // previewQuestion 保存 AI 试问输入框内容。
+  const [previewQuestion, setPreviewQuestion] = React.useState('');
+  // previewAnswer 保存最近一次 AI 试问结果。
+  const [previewAnswer, setPreviewAnswer] = React.useState('');
+  // previewLoading 表示 AI 试问请求是否进行中。
+  const [previewLoading, setPreviewLoading] = React.useState(false);
+  // previewError 保存 AI 试问失败原因。
+  const [previewError, setPreviewError] = React.useState('');
+  // personaId 是当前选中的角色卡标识。
+  const personaId = settings.persona_id || 'warm_seller';
   // switchClass 统一所有 AI 开关的轨道配色，避免深色主题出现杂乱色块。
   const switchClass = (on: boolean, disabled = false) =>
     `relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-accent-600' : 'bg-neutral-300'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`;
   // knobClass 统一开关滑块位置。
   const knobClass = (on: boolean) =>
     `absolute left-1 top-1 h-5 w-5 rounded-full bg-on-accent shadow-sm transition-transform duration-200 ${on ? 'translate-x-5' : 'translate-x-0'}`;
+  // runPreview 向后端请求一次不发给买家的 AI 回复预览。
+  const runPreview = async (question: string) => {
+    // text 是本次试问的问题文本。
+    const text = question.trim();
+    if (!text || previewLoading || saving) return;
+    setPreviewQuestion(text);
+    setPreviewAnswer('');
+    setPreviewError('');
+    setPreviewLoading(true);
+    try {
+      // reply 是服务端按当前角色卡与店铺知识生成的回复。
+      const reply = await previewAIReply(account.id, text);
+      setPreviewAnswer(reply);
+    } catch (/* error 保存试问失败原因。 */ error) {
+      setPreviewError(error instanceof Error ? error.message : '试问失败，请稍后再试');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   return createPortal(
     <div className="modal-overlay-centered">
-      <div className="modal-container" style={{ maxWidth: '560px' }}>
+      <div className="modal-container" style={{ maxWidth: '600px' }}>
         <div className="modal-header flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-lg font-extrabold text-ink">
@@ -72,7 +107,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <div className="ios-card flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-bold text-ink"><Bot className="w-4 h-4 shrink-0 text-accent-500" />启用 AI 自动回复</div>
-              <div className="mt-0.5 text-xs text-muted">按下方模式处理买家消息</div>
+              <div className="mt-0.5 text-xs text-muted">按下方角色卡与模式处理买家消息</div>
             </div>
             <button type="button" onClick={handleEnabledChange} className={switchClass(settings.ai_enabled)} aria-label="切换 AI 自动回复">
               <span className={knobClass(settings.ai_enabled)} />
@@ -92,10 +127,51 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <div className="ios-card px-3.5 py-3">
             <div className="mb-2 text-xs font-bold text-muted">工作模式</div>
             <div className="grid grid-cols-2 rounded-lg bg-surface-muted p-0.5" role="group" aria-label="AI 工作模式">
-              <button type="button" onClick={/* 当前回调切换到仅砍价模式。 */ () => handleModeChange('bargain_only')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'bargain_only' ? 'bg-contrast text-on-contrast' : 'text-muted hover:text-ink'}`}>仅砍价</button>
-              <button type="button" onClick={/* 当前回调切换到全场景客服模式。 */ () => handleModeChange('full_service')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'full_service' ? 'bg-contrast text-on-contrast' : 'text-muted hover:text-ink'}`}>全场景客服</button>
+              <button type="button" onClick={() => handleModeChange('bargain_only')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'bargain_only' ? 'bg-contrast text-on-contrast' : 'text-muted hover:text-ink'}`}>仅砍价</button>
+              <button type="button" onClick={() => handleModeChange('full_service')} className={`min-h-9 rounded-md px-2 py-1.5 text-sm font-bold transition-colors ${settings.ai_mode === 'full_service' ? 'bg-contrast text-on-contrast' : 'text-muted hover:text-ink'}`}>全场景客服</button>
             </div>
             <p className="mt-2 text-xs leading-4 text-muted">{settings.ai_mode === 'full_service' ? '未命中关键词时，AI 会处理商品咨询、发货、售后和砍价消息。' : '仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。'}</p>
+          </div>
+
+          <div className="ios-card px-3.5 py-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink">AI 角色卡</span>
+              <span className="text-[11px] text-muted">选一个人设，回复语气立即生效</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {PERSONA_OPTIONS.map(option => {
+                // selected 表示当前卡片是否为已选角色。
+                const selected = personaId === option.id;
+                return (
+                  <button key={option.id} type="button" onClick={() => updateSettings({ persona_id: option.id })}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${selected ? 'border-accent-500 bg-accent-50 text-ink' : 'border-line/70 bg-surface-subtle text-muted hover:text-ink'}`}>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${selected ? 'bg-contrast text-on-contrast' : 'bg-surface-muted text-ink'}`}>{option.badge}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-bold">{option.name}</span>
+                      <span className="block truncate text-[10px] opacity-80">{option.tagline}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {personaId === 'custom' && (
+              <div className="mt-2.5">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-ink">自定义角色设定</span>
+                  <button type="button" onClick={() => updateSettings({ persona_custom: CUSTOM_PERSONA_TEMPLATE })} className="text-[11px] font-bold text-accent-600 hover:underline">填入模板</button>
+                </div>
+                <textarea value={settings.persona_custom || ''} onChange={event => updateSettings({ persona_custom: event.target.value })} placeholder="写清身份、语气、口头禅、禁用话术和回复示例…" className="w-full ios-input px-2.5 py-2 text-xs h-28 resize-none" />
+              </div>
+            )}
+          </div>
+
+          <div className="ios-card px-3.5 py-3">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink">店铺知识与常见问答</span>
+              <button type="button" onClick={() => updateSettings({ shop_knowledge: SHOP_KNOWLEDGE_TEMPLATE })} className="text-[11px] font-bold text-accent-600 hover:underline">填入示例</button>
+            </div>
+            <textarea value={settings.shop_knowledge || ''} onChange={event => updateSettings({ shop_knowledge: event.target.value })} placeholder={'每行写一条发货/安装/售后说明，常见问答按下面格式写：\nQ: 怎么发货？\nA: 付款后自动发网盘链接和安装教程'} className="w-full ios-input px-2.5 py-2 text-xs h-28 resize-none" />
+            <p className="mt-1.5 text-[11px] leading-4 text-muted">AI 会优先用这里的事实回答，并自动注入当前日期时间；不必再让买家「联系人工客服」。</p>
           </div>
 
           <div className="ios-card divide-y divide-line/70">
@@ -128,7 +204,7 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-muted">最大折扣金额 (元)</label>
-                <input type="number" value={settings.max_discount_amount} onChange={handleDiscountAmountChange} className="w-full ios-input px-2.5 py-2 text-sm" min="0" />
+                <input type="number" value={settings.max_discount_amount ?? 100} onChange={handleDiscountAmountChange} className="w-full ios-input px-2.5 py-2 text-sm" min="0" />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-muted">最大砍价轮次</label>
@@ -137,19 +213,57 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
             </div>
           </div>
 
+          <div className="ios-card px-3.5 py-3">
+            <div className="mb-2 text-xs font-bold text-muted">回答风格与记忆</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted"><span>回答灵活度</span><span className="text-ink">{(settings.ai_temperature ?? 0.7).toFixed(1)}</span></label>
+                <input type="range" min="0.1" max="1.2" step="0.1" value={settings.ai_temperature ?? 0.7} onChange={handleTemperatureChange} className="w-full accent-accent-600" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted">参考最近聊天条数</label>
+                <input type="number" min="4" max="30" value={settings.chat_context_limit ?? 16} onChange={handleContextLimitChange} className="w-full ios-input px-2.5 py-1.5 text-sm" />
+              </div>
+            </div>
+          </div>
+
           <div>
             <label className="mb-1.5 block text-xs font-bold text-ink">{settings.ai_mode === 'full_service' ? '店铺客服规则（可选）' : '自定义提示词（可选）'}</label>
-            <textarea value={settings.custom_prompts} onChange={handlePromptChange} placeholder={settings.ai_mode === 'full_service' ? '例如：现货商品 24 小时内发货；不确定的问题请引导买家联系人工客服。' : '例如：回复时保持礼貌专业，使用简洁的语言。'} className="w-full ios-input px-3 py-2.5 text-sm h-24 resize-none" />
+            <textarea value={settings.custom_prompts} onChange={handlePromptChange} placeholder={settings.ai_mode === 'full_service' ? '例如：现货商品 24 小时内发货；安装教程随发货一起给出。' : '例如：回复时保持礼貌专业，使用简洁的语言。'} className="w-full ios-input px-3 py-2.5 text-sm h-20 resize-none" />
+          </div>
+
+          <div className="ios-card px-3.5 py-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-bold text-ink"><Sparkles className="w-4 h-4 text-accent-600" />AI 试问（不会发给买家）</div>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {PREVIEW_QUESTIONS.map(question => (
+                <button key={question} type="button" onClick={() => void runPreview(question)} disabled={previewLoading || saving}
+                  className="rounded-full border border-line/70 bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-muted transition-colors hover:text-ink disabled:opacity-50">{question}</button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={previewQuestion} onChange={event => setPreviewQuestion(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void runPreview(previewQuestion); }}
+                placeholder="输入买家可能问的话，先看 AI 怎么回…" className="min-w-0 flex-1 ios-input px-2.5 py-2 text-xs" />
+              <button type="button" onClick={() => void runPreview(previewQuestion)} disabled={previewLoading || saving || !previewQuestion.trim()}
+                className="ios-btn-primary shrink-0 px-3 py-2 text-xs font-bold flex items-center gap-1 disabled:opacity-50">
+                {previewLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}试一下
+              </button>
+            </div>
+            {previewError && <p className="mt-2 text-[11px] text-red-600">{previewError}</p>}
+            {previewAnswer && (
+              <div className="mt-2 rounded-lg border border-line/70 bg-surface-subtle px-3 py-2 text-xs leading-5 text-ink">
+                <span className="mr-1 font-bold text-accent-600">AI 预览：</span>{previewAnswer}
+              </div>
+            )}
           </div>
 
           <div className="ios-card bg-surface-subtle px-3.5 py-2.5 text-xs leading-5 text-muted">
-            <span className="font-bold text-ink">AI 工作方式：</span>关键词回复优先 · 全场景结合商品与店铺规则 · 砍价受折扣和轮次限制 · 仅开启自动改价后报价才用于改价
+            <span className="font-bold text-ink">AI 工作方式：</span>实时时间 + 角色卡 + 店铺知识优先 · 常见问答精确命中直接回复 · 砍价受折扣和轮次限制 · 仅开启自动改价后报价才用于改价
           </div>
         </div>
 
         <div className="modal-footer flex gap-2.5">
           <button onClick={onClose} className="ios-btn-secondary flex-1 px-4 py-2.5 text-sm font-bold" disabled={saving}>取消</button>
-          <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void onSave()} className="ios-btn-primary flex-1 px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-1.5" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{saving ? '保存中...' : '保存'}</button>
+          <button onClick={() => void onSave()} className="ios-btn-primary flex-1 px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-1.5" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{saving ? '保存中...' : '保存'}</button>
         </div>
       </div>
     </div>,

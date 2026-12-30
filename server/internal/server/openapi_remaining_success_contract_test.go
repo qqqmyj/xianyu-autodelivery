@@ -18,6 +18,7 @@ import (
 	chatapp "xianyu-go/internal/application/chat"
 	itemapp "xianyu-go/internal/application/items"
 	notificationsapp "xianyu-go/internal/application/notifications"
+	"xianyu-go/internal/adapter"
 	"xianyu-go/internal/db"
 	"xianyu-go/internal/xianyu/cookierefresh"
 	"xianyu-go/internal/xianyu/mtop"
@@ -31,6 +32,7 @@ func TestOpenAPIRemainingVersionedSuccessResponses(t *testing.T) {
 	t.Run("long-login", testOpenAPILongLoginSuccess)
 	t.Run("ai-models", testOpenAPIAIModelsSuccess)
 	t.Run("ai-test", testOpenAPIAITestSuccess)
+	t.Run("ai-reply-preview", testOpenAPIAIReplyPreviewSuccess)
 	t.Run("cards-batch", testOpenAPICardsBatchSuccess)
 	t.Run("chat-history-and-read", testOpenAPIChatHistoryAndReadSuccess)
 	t.Run("chat-metadata", testOpenAPIChatMetadataSuccess)
@@ -157,6 +159,42 @@ func testOpenAPIAITestSuccess(t *testing.T) {
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(sessionCookie)
 	// recorder 保存真实代理成功响应。
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	assertOpenAPIRecordedSuccessResponse(t, request, recorder)
+}
+
+// testOpenAPIAIReplyPreviewSuccess 覆盖设置页 AI 试问的真实成功响应。
+func testOpenAPIAIReplyPreviewSuccess(t *testing.T) {
+	// srv、store、cleanup 分别是测试服务、数据库仓储和资源释放函数。
+	srv, store, cleanup := newTestServer(t)
+	defer cleanup()
+	// ctx 与 admin 用于写入归属当前管理员的测试账号。
+	ctx := context.Background()
+	admin, adminErr := store.Users.GetByUsername(ctx, "admin")
+	if adminErr != nil {
+		t.Fatal(adminErr)
+	}
+	if saveErr := store.Cookies.Save(ctx, "preview-cid", "unb=1; _m_h5_tk=tk;", admin.ID); saveErr != nil {
+		t.Fatal(saveErr)
+	}
+	if _, execErr := store.DB.ExecContext(ctx, `INSERT INTO ai_reply_settings (cookie_id, ai_enabled, custom_prompts) VALUES ('preview-cid', 1, '')`); execErr != nil {
+		t.Fatal(execErr)
+	}
+	if setErr := store.Settings.Set(ctx, "ai_api_key", "sk-contract"); setErr != nil {
+		t.Fatal(setErr)
+	}
+	// aiPreview 绑定真实试问适配器；本用例问日期，由系统时间确定性作答。
+	srv.aiPreview = adapter.NewAIPreview(store, nil)
+	// handler 是当前场景的真实 Router。
+	handler := srv.Router()
+	// sessionCookie 是管理员认证会话。
+	sessionCookie := loginHelper(t, handler)
+	// request 指向版本化 AI 试问入口。
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/settings/ai-reply-preview", strings.NewReader(`{"cookie_id":"preview-cid","question":"今天几号了？"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.AddCookie(sessionCookie)
+	// recorder 保存真实试问响应。
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	assertOpenAPIRecordedSuccessResponse(t, request, recorder)

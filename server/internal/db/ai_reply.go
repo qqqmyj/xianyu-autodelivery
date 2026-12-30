@@ -32,6 +32,32 @@ type AIReplySettings struct {
 	AIMode                 string `json:"ai_mode"`
 	// OrderContextEnabled 表示是否把买家在当前商品下的本地订单阶段作为事实注入 AI 提示词；默认关闭。
 	OrderContextEnabled bool `json:"order_context_enabled"`
+	// PersonaID 是账号绑定的 AI 角色卡标识（内置预设或 custom）。
+	PersonaID string `json:"persona_id"`
+	// PersonaCustom 是自定义角色卡设定，支持多行文本描述身份、语气、口头禅与禁忌。
+	PersonaCustom string `json:"persona_custom"`
+	// ShopKnowledge 是商家知识库与常见问答，供 AI 依据真实资料回答买家。
+	ShopKnowledge string `json:"shop_knowledge"`
+	// AITemperature 是模型采样温度，0.1~1.2 之间，越高越自然灵活。
+	AITemperature float64 `json:"ai_temperature"`
+	// ChatContextLimit 是送入模型的本会话最近消息条数。
+	ChatContextLimit int `json:"chat_context_limit"`
+}
+
+// NormalizeAITemperature 将非法温度收敛到默认值 0.7。
+func NormalizeAITemperature(value float64) float64 {
+	if value < 0.1 || value > 1.2 {
+		return 0.7
+	}
+	return value
+}
+
+// NormalizeChatContextLimit 将上下文消息条数限制在 4~30，默认 16。
+func NormalizeChatContextLimit(value int) int {
+	if value < 4 || value > 30 {
+		return 16
+	}
+	return value
 }
 
 // AIBargainQuote 保存一条已经成功发送给买家的、可用于订单改价的 AI 报价。
@@ -95,14 +121,19 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 	var orderContextEnabled int
 	// apiKey、customPrompts 用于本次流程后续判断的apiKey、customPrompts
 	var apiKey, customPrompts sql.NullString
+	// personaCustom、shopKnowledge 是自定义角色卡与商家知识库的数据库可空文本。
+	var personaID, personaCustom, shopKnowledge sql.NullString
 	// err 用于本次流程后续判断的err
 	err := a.DB.QueryRowContext(ctx,
 		`SELECT cookie_id, ai_enabled, auto_adjust_price_enabled, COALESCE(model_name, ''), COALESCE(api_key, ''), COALESCE(base_url, ''),
 		        max_discount_percent, max_discount_amount, max_bargain_rounds, custom_prompts, COALESCE(ai_mode, 'bargain_only'),
-		        COALESCE(order_context_enabled, 0)
+		        COALESCE(order_context_enabled, 0), COALESCE(persona_id, 'warm_seller'),
+		        COALESCE(persona_custom, ''), COALESCE(shop_knowledge, ''),
+		        COALESCE(ai_temperature, 0.7), COALESCE(chat_context_limit, 16)
 		 FROM ai_reply_settings WHERE cookie_id=?`, cookieID).Scan(
 		&s.CookieID, &enabled, &autoAdjustEnabled, &s.ModelName, &apiKey, &s.BaseURL,
-		&s.MaxDiscountPercent, &s.MaxDiscountAmount, &s.MaxBargainRounds, &customPrompts, &s.AIMode, &orderContextEnabled)
+		&s.MaxDiscountPercent, &s.MaxDiscountAmount, &s.MaxBargainRounds, &customPrompts, &s.AIMode, &orderContextEnabled,
+		&personaID, &personaCustom, &shopKnowledge, &s.AITemperature, &s.ChatContextLimit)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
@@ -117,6 +148,14 @@ func (a *AIReply) Get(ctx context.Context, cookieID string) (*AIReplySettings, e
 		return nil, err
 	}
 	s.CustomPrompts = customPrompts.String
+	s.PersonaID = personaID.String
+	s.PersonaCustom = personaCustom.String
+	s.ShopKnowledge = shopKnowledge.String
+	s.AITemperature = NormalizeAITemperature(s.AITemperature)
+	s.ChatContextLimit = NormalizeChatContextLimit(s.ChatContextLimit)
+	if s.PersonaID == "" {
+		s.PersonaID = "warm_seller"
+	}
 	if s.ModelName == "" {
 		s.ModelName = "qwen-plus"
 	}
@@ -135,7 +174,9 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 	rows, err := a.DB.QueryContext(ctx, `
 		SELECT a.cookie_id, a.ai_enabled, a.auto_adjust_price_enabled, a.max_discount_percent, a.max_discount_amount,
 		       a.max_bargain_rounds, COALESCE(a.custom_prompts, ''), COALESCE(a.ai_mode, 'bargain_only'),
-		       COALESCE(a.order_context_enabled, 0)
+		       COALESCE(a.order_context_enabled, 0), COALESCE(a.persona_id, 'warm_seller'),
+		       COALESCE(a.persona_custom, ''), COALESCE(a.shop_knowledge, ''),
+		       COALESCE(a.ai_temperature, 0.7), COALESCE(a.chat_context_limit, 16)
 		  FROM ai_reply_settings a JOIN cookies c ON c.id=a.cookie_id WHERE c.user_id=?`, userID)
 	if err != nil {
 		return nil, err
@@ -149,12 +190,18 @@ func (a *AIReply) ListForUser(ctx context.Context, userID int64) ([]AIReplySetti
 		// enabled、autoAdjustEnabled、orderContextEnabled 是 AI 回复、真实改价和订单阶段注入三个开关的数据库整数值。
 		var enabled, autoAdjustEnabled, orderContextEnabled int
 		if // err 用于本次流程后续判断的err
-		err := rows.Scan(&item.CookieID, &enabled, &autoAdjustEnabled, &item.MaxDiscountPercent, &item.MaxDiscountAmount, &item.MaxBargainRounds, &item.CustomPrompts, &item.AIMode, &orderContextEnabled); err != nil {
+		err := rows.Scan(&item.CookieID, &enabled, &autoAdjustEnabled, &item.MaxDiscountPercent, &item.MaxDiscountAmount, &item.MaxBargainRounds, &item.CustomPrompts, &item.AIMode, &orderContextEnabled,
+			&item.PersonaID, &item.PersonaCustom, &item.ShopKnowledge, &item.AITemperature, &item.ChatContextLimit); err != nil {
 			return nil, err
 		}
 		item.AIEnabled = enabled != 0
 		item.AutoAdjustPriceEnabled = autoAdjustEnabled != 0
 		item.OrderContextEnabled = orderContextEnabled != 0
+		item.AITemperature = NormalizeAITemperature(item.AITemperature)
+		item.ChatContextLimit = NormalizeChatContextLimit(item.ChatContextLimit)
+		if item.PersonaID == "" {
+			item.PersonaID = "warm_seller"
+		}
 		out = append(out, item)
 	}
 	return out, rows.Err()
@@ -166,8 +213,9 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 	_, err := a.DB.ExecContext(ctx,
 		`INSERT INTO ai_reply_settings
 		 (cookie_id, ai_enabled, auto_adjust_price_enabled, max_discount_percent, max_discount_amount,
-		  max_bargain_rounds, custom_prompts, ai_mode, order_context_enabled, updated_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
+		  max_bargain_rounds, custom_prompts, ai_mode, order_context_enabled, persona_id, persona_custom,
+		  shop_knowledge, ai_temperature, chat_context_limit, updated_at)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`+dialectUpsert(a.Dialect, []string{"cookie_id"}, map[string]string{
 			"ai_enabled":                "EXCLUDED.ai_enabled",
 			"auto_adjust_price_enabled": "EXCLUDED.auto_adjust_price_enabled",
 			"max_discount_percent":      "EXCLUDED.max_discount_percent",
@@ -176,10 +224,17 @@ func (a *AIReply) UpsertSettings(ctx context.Context, cookieID string, settings 
 			"custom_prompts":            "EXCLUDED.custom_prompts",
 			"ai_mode":                   "EXCLUDED.ai_mode",
 			"order_context_enabled":     "EXCLUDED.order_context_enabled",
+			"persona_id":                "EXCLUDED.persona_id",
+			"persona_custom":            "EXCLUDED.persona_custom",
+			"shop_knowledge":            "EXCLUDED.shop_knowledge",
+			"ai_temperature":            "EXCLUDED.ai_temperature",
+			"chat_context_limit":        "EXCLUDED.chat_context_limit",
 			"updated_at":                "CURRENT_TIMESTAMP",
 		}), cookieID, boolToInt(settings.AIEnabled), boolToInt(settings.AutoAdjustPriceEnabled), settings.MaxDiscountPercent,
 		settings.MaxDiscountAmount, settings.MaxBargainRounds, nullableAIString(settings.CustomPrompts), settings.AIMode,
-		boolToInt(settings.OrderContextEnabled))
+		boolToInt(settings.OrderContextEnabled), settings.PersonaID, settings.PersonaCustom,
+		settings.ShopKnowledge, NormalizeAITemperature(settings.AITemperature),
+		NormalizeChatContextLimit(settings.ChatContextLimit))
 	return err
 }
 

@@ -2442,6 +2442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/ai-reply-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** postApiV1SettingsAiReplyPreview */
+        post: operations["postApiV1SettingsAiReplyPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/ai-reply": {
         parameters: {
             query?: never;
@@ -3025,6 +3042,11 @@ export interface components {
             /** @enum {string} */
             ai_mode: "bargain_only" | "full_service";
             order_context_enabled: boolean;
+            persona_id: string;
+            persona_custom: string;
+            shop_knowledge: string;
+            ai_temperature: number;
+            chat_context_limit: number;
         };
         AIReplySettingsUpdateRequest: {
             ai_enabled: boolean;
@@ -3037,6 +3059,21 @@ export interface components {
             ai_mode?: "bargain_only" | "full_service";
             /** @description 是否向 AI 提供买家在当前商品下的本地订单阶段；省略时保留已保存的值。 */
             order_context_enabled?: boolean;
+            /** @description 角色卡标识，省略时保留已保存的值。 */
+            persona_id?: string;
+            /** @description 自定义角色卡设定，省略时保留已保存的值。 */
+            persona_custom?: string;
+            /** @description 店铺知识与常见问答，省略时保留已保存的值。 */
+            shop_knowledge?: string;
+            ai_temperature?: number;
+            chat_context_limit?: number;
+        };
+        AIReplyPreviewRequest: {
+            cookie_id: string;
+            question: string;
+        };
+        AIReplyPreviewResponse: {
+            reply: string;
         };
         AIReplySettingsMapResponse: {
             [key: string]: components["schemas"]["AIReplySettingsResponse"];
@@ -17181,6 +17218,75 @@ export interface operations {
             };
             /** @description AI 上游服务或连接测试失败的统一错误响应 */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postApiV1SettingsAiReplyPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIReplyPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIReplyPreviewResponse"];
+                };
+            };
+            /** @description 统一错误响应 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 统一错误响应 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 统一错误响应 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI 上游服务或试问失败的统一错误响应 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description AI 试问服务不可用 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -278,11 +278,9 @@ func TestAIReplyOrderContextDisabledKeepsPrompt(t *testing.T) {
 	if err != nil || result == nil || result.Text != "明天发货" {
 		t.Fatalf("回复异常: %+v %v", result, err)
 	}
-	// want 是原实现对同一输入生成的系统提示词。
-	want := buildSystemPrompt("", "商品", 100, "描述", "", 10, 20, 3, 0, false, "full_service", false)
-	// got 是关闭开关时模型实际收到的系统提示词。
-	if got := system(); got != want {
-		t.Fatalf("关闭时提示词必须保持不变:\n got=%q\nwant=%q", got, want)
+	// got 是关闭开关时模型实际收到的系统提示词，不应包含订单事实区。
+	if got := system(); strings.Contains(got, "<order_context>") || strings.Contains(got, "买家订单事实") {
+		t.Fatalf("关闭时不得注入订单事实: %q", got)
 	}
 	if finder.count() != 0 {
 		t.Fatal("关闭时不得查询订单")
@@ -297,8 +295,6 @@ func TestAIReplyOrderContextEnabled(t *testing.T) {
 	store := newOrderContextAIStore(t, server.URL, "full_service", true)
 	// ctx 是本测试共用的上下文。
 	ctx := context.Background()
-	// base 是不含订单事实的原提示词，开启后必须作为前缀原样保留。
-	base := buildSystemPrompt("", "商品", 100, "描述", "", 10, 20, 3, 0, false, "full_service", false)
 	// replier 是使用真实订单仓储的 AI 回复器。
 	replier := NewAIReplier("cid", store, nil)
 	// ask 发送一条普通咨询并返回本次系统提示词；回复失败时终止测试。
@@ -313,7 +309,7 @@ func TestAIReplyOrderContextEnabled(t *testing.T) {
 	}
 	// prompt 是尚无订单时的系统提示词。
 	prompt := ask()
-	if !strings.HasPrefix(prompt, base) || !strings.Contains(prompt, "未查到该买家在本商品下的订单（尚未下单）。") {
+	if !strings.Contains(prompt, "角色设定") || !strings.Contains(prompt, "未查到该买家在本商品下的订单（尚未下单）。") {
 		t.Fatalf("无订单提示词异常: %q", prompt)
 	}
 	// err 保存其他商品订单的写入错误；该订单不得进入当前商品的提示词。
@@ -335,7 +331,7 @@ func TestAIReplyOrderContextEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt = ask()
-	if !strings.HasPrefix(prompt, base) || !strings.Contains(prompt, "- 订单阶段：已付款，待发货；数量：1") {
+	if !strings.Contains(prompt, "角色设定") ||!strings.Contains(prompt, "- 订单阶段：已付款，待发货；数量：1") {
 		t.Fatalf("已付款提示词异常: %q", prompt)
 	}
 	// secret 表示不得出现在提示词中的敏感订单字段。
@@ -346,7 +342,7 @@ func TestAIReplyOrderContextEnabled(t *testing.T) {
 	}
 	// 查询失败：仍然回复，提示词标明无法确认。
 	replier.orders = &fakeOrderFacts{err: errors.New("db down")}
-	if prompt = ask(); !strings.HasPrefix(prompt, base) || !strings.Contains(prompt, "订单阶段暂时无法确认。") {
+	if prompt = ask(); !strings.Contains(prompt, "角色设定") ||!strings.Contains(prompt, "订单阶段暂时无法确认。") {
 		t.Fatalf("查询失败提示词异常: %q", prompt)
 	}
 	// 端口缺失：同样降级为无法确认。

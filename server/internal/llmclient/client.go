@@ -84,6 +84,8 @@ type Request struct {
 	ImageURLs []string
 	// MaxTokens 是输出上限；0 表示 OpenAI 协议不限制、Anthropic 协议使用默认值。
 	MaxTokens int
+	// Temperature 是可选采样温度；nil 使用协议默认值，Anthropic 协议不发送。
+	Temperature *float64
 	// User 是不含个人信息的不透明会话标识，用于上游关联同一会话；为空则不发送。
 	User string
 }
@@ -215,9 +217,14 @@ func completeOpenAI(ctx context.Context, endpoint Endpoint, request Request) (Re
 		current = openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, MultiContent: parts}
 	}
 	messages = append(messages, current)
+	// temperature 优先采用调用方配置的角色灵活度，未配置时沿用默认采样温度。
+	temperature := float32(openAITemperature)
+	if request.Temperature != nil {
+		temperature = float32(*request.Temperature)
+	}
 	// response、err 保存模型响应及调用错误。
 	response, err := openai.NewClientWithConfig(cfg).CreateChatCompletion(ctx, openai.ChatCompletionRequest{
-		Model: endpoint.Model, Messages: messages, Temperature: openAITemperature,
+		Model: endpoint.Model, Messages: messages, Temperature: temperature,
 		MaxTokens: request.MaxTokens, User: request.User,
 	})
 	if err != nil {
