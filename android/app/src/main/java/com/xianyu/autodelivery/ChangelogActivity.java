@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.1.78", "versionCode 84 · 2026-12-30",
+                    "· 新增软件开屏 logo：冷启动展示小鬼徽章与「爱哭小鬼出品」品牌标识，启动窗口同色无白屏闪烁\n"
+                    + "· 开屏不拖慢启动：服务就绪或点击「跳过」立即淡出，服务较慢时最多 3.2 秒自动让位给加载进度\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
             {"v1.1.77", "versionCode 83 · 2026-12-30",
                     "· 修复「流式试问输出」等 AI 增强开关保存后自动关闭：打开 AI 助手设置时完整载入工具、预算、流式与协议字段并原样回传\n"
                     + "· 修复一店一模型「恢复全局」未清除协议字段，以及未覆盖账号误显示历史默认模型地址的问题\n"

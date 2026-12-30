@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
     private static final int MAX_POLL_ATTEMPTS = 180;
 
     private WebView webView;
+    /** splashOverlay 是冷启动时的品牌开屏层，服务就绪或点击后立即淡出。 */
+    private SplashOverlay splashOverlay;
     /** root 承载原生顶栏与 WebView；壁纸为动态视频时设为透明以透出下层的原生视频播放器。 */
     private LinearLayout root;
     /** videoBg 是位于 WebView 下层的原生视频壁纸层，不依赖 WebView 的自动播放策略。 */
@@ -351,6 +353,7 @@ public class MainActivity extends Activity {
         setContentView(outer);
         syncWallpaperVideoLayer();
         PressFeedback.install(this);
+        splashOverlay = SplashOverlay.attach(this, outer);
     }
 
     private void showToolMenu() {
@@ -1521,6 +1524,7 @@ public class MainActivity extends Activity {
         hideLoading();
         pageLoaded = true;
         webView.loadUrl(HOME_URL);
+        if (splashOverlay != null) splashOverlay.onHomeReady();
     }
 
     private void maybeAskBatteryWhitelist() {
@@ -1568,6 +1572,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (splashOverlay != null) splashOverlay.destroy();
         stopWallpaperPlayer();
         unregisterNetworkMonitor();
         MenuSheet.release(this);

@@ -7,6 +7,11 @@
         <item name="android:colorAccent">#0EA5E9</item>
     </style>
 
+    <!-- 冷启动瞬间窗口主题：与开屏同色，消除启动白屏/黑屏闪烁 -->
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+
     <!-- 深色模式下的系统弹窗：与原生页面卡片/文字配色一致，避免白底浅字 -->
     <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorBackgroundFloating">#1E293B</item>
