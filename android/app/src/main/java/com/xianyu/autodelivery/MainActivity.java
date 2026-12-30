@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
         }
         updateStatusUi();
         notifyNetworkType();
+        if (webView != null && pageLoaded) WallpaperPrefs.inject(this, webView);
         XianyuWidget.refresh(this);
     }
 
