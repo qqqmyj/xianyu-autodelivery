@@ -196,13 +196,30 @@ func (a *AIReplierImpl) completeWithFallback(ctx context.Context, endpoints []ll
 	return llmclient.Result{}, lastErr
 }
 
-// completeWithTools 在模型返回只读工具调用时执行工具并把事实回传给模型，最多两轮。
+// enabledPlugins 读取当前账号所有者已启用的 AI 插件；读取失败时安全返回空列表。
+func (a *AIReplierImpl) enabledPlugins(ctx context.Context) []db.AIPluginRow {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil || a.store.Cookies == nil || a.cookieID == "" {
+		return nil
+	}
+	userID, err := a.store.Cookies.GetOwnerID(ctx, a.cookieID)
+	if err != nil {
+		return nil
+	}
+	plugins, err := a.store.AIPlugins.ListEnabled(ctx, userID)
+	if err != nil {
+		return nil
+	}
+	return plugins
+}
+
+// completeWithTools 在模型返回只读工具调用时执行工具并把事实回传给模型，最多三轮。
 func (a *AIReplierImpl) completeWithTools(ctx context.Context, endpoints []llmclient.Endpoint,
 	req llmclient.Request, m ChatMessage, cfg *db.AIReplySettings) (llmclient.Result, error) {
 	if cfg == nil || !cfg.AIToolsEnabled || len(endpoints) == 0 || endpoints[0].Protocol != llmclient.ProtocolOpenAI {
 		return a.completeWithFallback(ctx, endpoints, req)
 	}
-	req.Tools = aiToolSpecs()
+	plugins := a.enabledPlugins(ctx)
+	req.Tools = aiToolSpecs(plugins)
 	var totalUsage llmclient.Usage
 	for round := 0; round < aiToolMaxRounds; round++ {
 		result, err := a.completeWithFallback(ctx, endpoints, req)
@@ -220,7 +237,7 @@ func (a *AIReplierImpl) completeWithTools(ctx context.Context, endpoints []llmcl
 			req.History = append(req.History, llmclient.Turn{
 				Role: "assistant", Text: fmt.Sprintf("[调用工具 %s]", call.Name),
 			})
-			fact := a.executeAITool(ctx, m, call)
+			fact := a.executeAITool(ctx, m, call, plugins)
 			req.History = append(req.History, llmclient.Turn{
 				Role: "user", Text: "工具返回的事实（仅供准确作答，不得泄露内部标记）：\n" + fact,
 			})

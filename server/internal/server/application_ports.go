@@ -346,6 +346,8 @@ type CardsPort interface {
 	ListSaleRecords(context.Context, int64, int64, cardsapp.SaleListInput) (cardsapp.SalePage, error)
 	// ExportUnsold 导出 data 卡密组当前未售库存。
 	ExportUnsold(context.Context, int64, int64) (cardsapp.Export, error)
+	// ExportUnsoldCSV 导出 data 卡密组当前未售库存 CSV。
+	ExportUnsoldCSV(context.Context, int64, int64) (cardsapp.Export, error)
 	// ExportSold 导出卡密组的售出记录 CSV。
 	ExportSold(context.Context, int64, int64) (cardsapp.Export, error)
 	// SaleRecordsByOrder 读取某账号某订单已发出的卡密；调用方必须先确认订单归属。

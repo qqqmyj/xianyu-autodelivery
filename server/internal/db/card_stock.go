@@ -50,3 +50,40 @@ func (cards *Cards) AvailableDataStock(ctx context.Context, userID int64) (int64
 	}
 	return stock, nil
 }
+
+// DataCardStock 是单个数据卡密组当前剩余库存行数。
+type DataCardStock struct {
+	CardID    int64
+	Name      string
+	Remaining int64
+}
+
+// DataCardStocks 返回用户所有启用的数据卡密组剩余库存行数，不返回卡密正文。
+func (cards *Cards) DataCardStocks(ctx context.Context, userID int64) ([]DataCardStock, error) {
+	if cards == nil || cards.DB == nil {
+		return nil, errors.New("卡密库存仓储未初始化")
+	}
+	rows, queryErr := cards.DB.QueryContext(ctx,
+		`SELECT id, name, data_content FROM cards WHERE user_id=? AND type='data' AND enabled=1`, userID)
+	if queryErr != nil {
+		return nil, queryErr
+	}
+	defer rows.Close()
+	out := []DataCardStock{}
+	for rows.Next() {
+		var id int64
+		var name string
+		var dataContent sql.NullString
+		if scanErr := rows.Scan(&id, &name, &dataContent); scanErr != nil {
+			return nil, scanErr
+		}
+		var remaining int64
+		for _, line := range strings.Split(strings.ReplaceAll(dataContent.String, "\r\n", "\n"), "\n") {
+			if strings.TrimSpace(line) != "" {
+				remaining++
+			}
+		}
+		out = append(out, DataCardStock{CardID: id, Name: name, Remaining: remaining})
+	}
+	return out, rows.Err()
+}

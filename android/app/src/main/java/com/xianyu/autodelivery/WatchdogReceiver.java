@@ -54,6 +54,7 @@ public class WatchdogReceiver extends BroadcastReceiver {
                     return;
                 }
                 int streak = appSp.getInt("watchdog_fail_streak", 0);
+                if (streak == 0) KeepAliveStats.recordKill(app);
                 if (streak < 3) {
                     try {
                         Intent svc = new Intent(app, ServerService.class);
@@ -62,6 +63,7 @@ public class WatchdogReceiver extends BroadcastReceiver {
                         Thread.sleep(4000);
                         if (healthOk()) {
                             appSp.edit().putInt("watchdog_fail_streak", 0).apply();
+                            KeepAliveStats.recordPull(app);
                             dismissDeadNotification(app);
                             return;
                         }

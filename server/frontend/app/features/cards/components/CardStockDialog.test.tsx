@@ -9,6 +9,8 @@ import { CardStockDialog } from './CardStockDialog';
 vi.mock('../api', /* stockApiMockFactory 提供库存记录弹窗的确定性 API 替身。 */ () => ({
   getCardSaleRecords: vi.fn(),
   exportCard: vi.fn(),
+  getCardStockThreshold: vi.fn(() => Promise.resolve(0)),
+  setCardStockThreshold: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('../../../../shared/browser/download', /* downloadMockFactory 屏蔽真实浏览器下载。 */ () => ({ downloadBlob: vi.fn() }));
 

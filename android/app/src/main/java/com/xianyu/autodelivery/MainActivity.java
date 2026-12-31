@@ -8,10 +8,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -29,6 +32,7 @@ import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -37,7 +41,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -79,6 +85,8 @@ public class MainActivity extends Activity {
     /** videoCompatTries 记录当前视频已尝试自动转码的次数，避免解码失败时无限循环。 */
     private int videoCompatTries = 0;
     private TextView loading;
+    private LinearLayout topBar;
+    private LinearLayout statusPill;
     private TextView statusLine;
     private TextView alertBar;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -88,6 +96,16 @@ public class MainActivity extends Activity {
     private boolean pageError = false;
     /** pendingReloadToast 表示顶部「刷新」触发的页面重载尚未完成，加载结束后给出完成提示。 */
     private boolean pendingReloadToast = false;
+    /** rootFrame 是最外层容器，Apple 风格的 HUD 浮层挂在这里，覆盖 WebView 与顶栏。 */
+    private FrameLayout rootFrame;
+    /** hudView 是 Apple 风格的玻璃 HUD，替代系统 Toast 的圆角黑框与 App 图标。 */
+    private LinearLayout hudView;
+    /** hudTextView 显示 HUD 文案（正在刷新 / 已刷新 / 刷新失败）。 */
+    private TextView hudTextView;
+    /** hudSpinner 是 HUD 左侧的白色加载指示器，完成态隐藏。 */
+    private ProgressBar hudSpinner;
+    /** hudHideRunnable 是 HUD 自动淡出的延时任务，新提示到来时取消旧任务。 */
+    private Runnable hudHideRunnable;
     private Runnable pendingAfterStorage = null;
     private Runnable statusTicker = null;
     private long pausedAt = 0;
@@ -110,6 +128,7 @@ public class MainActivity extends Activity {
         askNotificationPermission();
         AlertCenter.ensureChannels(this);
         WatchdogReceiver.schedule(this);
+        AutoBackup.schedule(this);
         startServer();
         pollUntilReady(0);
         startStatusTicker();
@@ -120,6 +139,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        AutoBackup.checkAndRun(this);
         if (LockManager.isEnabled(this)) {
             long now = System.currentTimeMillis();
             boolean immediate = getSharedPreferences("app", MODE_PRIVATE).getBoolean("lock_immediately", false);
@@ -142,6 +162,9 @@ public class MainActivity extends Activity {
         }
         if (webView != null && pageLoaded) WallpaperPrefs.inject(this, webView);
         XianyuWidget.refresh(this);
+        // 启动/回到前台时按 12 小时节流静默检查更新，发现新版只刷新红点与提示，不打断使用。
+        refreshUpdateBadge();
+        UpdateChecker.silentCheck(this);
     }
 
     @Override
@@ -163,8 +186,180 @@ public class MainActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
     }
 
+    private GradientDrawable roundedBg(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    /** 让系统状态栏与 iOS 导航栏同色，消除顶部深色硬边。 */
+    private void applyIosStatusBar() {
+        boolean dark = ThemeUtil.isDark(this);
+        int barColor = Color.parseColor(dark ? "#1C1C1E" : "#FFFFFF");
+        Window w = getWindow();
+        w.setStatusBarColor(barColor);
+        w.setNavigationBarColor(barColor);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            View decor = w.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            decor.setSystemUiVisibility(flags);
+        }
+    }
+
+    /** 主题切换时重建顶栏，使原生标题栏与深浅外观同步。 */
+    private void rebuildTopBar() {
+        if (root == null || topBar == null) return;
+        int idx = root.indexOfChild(topBar);
+        if (idx < 0) return;
+        applyIosStatusBar();
+        root.removeViewAt(idx);
+        topBar = buildTopBar();
+        root.addView(topBar, idx, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        updateStatusUi();
+    }
+
+    private void setStatusTone(int textColor, int pillBg) {
+        if (statusLine != null) statusLine.setTextColor(textColor);
+        if (statusPill != null) statusPill.setBackground(roundedBg(pillBg, dp(7)));
+    }
+
+    /** iOS 原生导航栏：图标 + 标题 / 成组操作按钮，下行状态胶囊 + 作者署名。 */
+    private LinearLayout buildTopBar() {
+        final boolean dark = ThemeUtil.isDark(this);
+        final int navBg = Color.parseColor(dark ? "#1C1C1E" : "#FFFFFF");
+        final int navAccent = Color.parseColor(dark ? "#0A84FF" : "#007AFF");
+        final int navTitle = Color.parseColor(dark ? "#FFFFFF" : "#000000");
+        final int navMuted = Color.parseColor(dark ? "#98989D" : "#8E8E93");
+        final int groupBg = Color.parseColor(dark ? "#2C2C2E" : "#F2F2F7");
+        final int groupLine = Color.parseColor(dark ? "#3A3A3C" : "#E5E5EA");
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackgroundColor(navBg);
+
+        LinearLayout navRow = new LinearLayout(this);
+        navRow.setOrientation(LinearLayout.HORIZONTAL);
+        navRow.setGravity(Gravity.CENTER_VERTICAL);
+        navRow.setPadding(dp(16), dp(8), dp(12), dp(4));
+        bar.addView(navRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        ImageView appIcon = new ImageView(this);
+        appIcon.setImageResource(R.drawable.splash_logo);
+        appIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        appIcon.setPadding(dp(2), dp(2), dp(2), dp(2));
+        appIcon.setBackground(roundedBg(groupBg, dp(8)));
+        navRow.addView(appIcon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+
+        TextView title = new TextView(this);
+        title.setText("闲鱼自动发货");
+        title.setTextColor(navTitle);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setPadding(dp(10), 0, 0, 0);
+        navRow.addView(title, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.setBackground(roundedBg(groupBg, dp(10)));
+        actions.setPadding(dp(2), dp(2), dp(2), dp(2));
+        navRow.addView(actions, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        addNavAction(actions, "刷新", navAccent, v -> {
+            if (maintaining) {
+                showHud("配置维护中…", false, 1300);
+                return;
+            }
+            if (webView != null && pageLoaded) {
+                showHud("正在刷新…", true, 0);
+                pendingReloadToast = true;
+                webView.reload();
+            } else {
+                showLoading("正在启动服务…");
+                pollUntilReady(0);
+            }
+        });
+
+        LinearLayout subRow = new LinearLayout(this);
+        subRow.setOrientation(LinearLayout.HORIZONTAL);
+        subRow.setGravity(Gravity.CENTER_VERTICAL);
+        subRow.setPadding(dp(16), 0, dp(12), dp(9));
+        bar.addView(subRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final boolean statusDark = dark;
+        statusPill = new LinearLayout(this);
+        statusPill.setOrientation(LinearLayout.HORIZONTAL);
+        statusPill.setBackground(roundedBg(Color.parseColor(statusDark ? "#3A2A12" : "#FFF4E5"), dp(7)));
+        statusPill.setPadding(dp(7), dp(2), dp(8), dp(3));
+        statusLine = new TextView(this);
+        statusLine.setText("○ 连接中…");
+        statusLine.setTextColor(Color.parseColor(statusDark ? "#FF9F0A" : "#B25000"));
+        statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        statusPill.addView(statusLine);
+        subRow.addView(statusPill, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView authorLine = new TextView(this);
+        authorLine.setText("作者闲鱼：" + AUTHOR_XIANYU);
+        authorLine.setTextColor(navMuted);
+        authorLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        authorLine.setPadding(dp(8), 0, 0, 0);
+        authorLine.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("author", AUTHOR_XIANYU));
+            Toast.makeText(this, "已复制作者闲鱼号：" + AUTHOR_XIANYU, Toast.LENGTH_SHORT).show();
+        });
+        subRow.addView(authorLine, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return bar;
+    }
+
+    private void addNavAction(LinearLayout group, String label, int color, View.OnClickListener click) {
+        TextView btn = new TextView(this);
+        btn.setText(label);
+        btn.setTextColor(color);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        btn.setTypeface(null, Typeface.BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(11), dp(7), dp(11), dp(7));
+        btn.setOnClickListener(click);
+        group.addView(btn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** refreshUpdateBadge 把静默检查缓存的新版本号同步给网页底栏「更多」抽屉，用于显示更新提示。 */
+    public void refreshUpdateBadge() {
+        if (webView == null) return;
+        final String available = UpdateChecker.availableVersion(this);
+        mainHandler.post(() -> {
+            if (webView == null) return;
+            try {
+                webView.evaluateJavascript(
+                        "try{window.XianyuToolsUpdate&&XianyuToolsUpdate(" + JSONObject.quote(available) + ");}catch(e){}", null);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private void addNavActionDivider(LinearLayout group, int color) {
+        View d = new View(this);
+        d.setBackgroundColor(color);
+        group.addView(d, new LinearLayout.LayoutParams(1, dp(16)));
+    }
+
     private void buildUi() {
         FrameLayout outer = new FrameLayout(this);
+        rootFrame = outer;
         outer.setBackgroundColor(ThemeUtil.bg(this));
         // 原生视频壁纸层放在最底层，WebView 与卡片浮在其上；彻底不使用页面内 <video> 元素。
         videoBg = new TextureView(this);
@@ -190,80 +385,19 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(ThemeUtil.bg(this));
 
-        // 顶部栏
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setBackgroundColor(Color.parseColor("#0F172A"));
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(10), 0, dp(4), 0);
-
-        LinearLayout titleBox = new LinearLayout(this);
-        titleBox.setOrientation(LinearLayout.VERTICAL);
-        titleBox.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("闲鱼自动发货");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        titleBox.addView(title);
-
-        TextView authorLine = new TextView(this);
-        authorLine.setText("作者闲鱼：" + AUTHOR_XIANYU);
-        authorLine.setTextColor(Color.parseColor("#94A3B8"));
-        authorLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        titleBox.addView(authorLine);
-
-        statusLine = new TextView(this);
-        statusLine.setText("○ 连接中…");
-        statusLine.setTextColor(Color.parseColor("#FBBF24"));
-        statusLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        titleBox.addView(statusLine);
-        topBar.addView(titleBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView tool = new TextView(this);
-        tool.setText("工具");
-        tool.setTextColor(Color.parseColor("#38BDF8"));
-        tool.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tool.setPadding(dp(8), dp(10), dp(8), dp(10));
-        tool.setOnClickListener(v -> showToolMenu());
-        topBar.addView(tool);
-
-        TextView backup = new TextView(this);
-        backup.setText("备份");
-        backup.setTextColor(Color.parseColor("#38BDF8"));
-        backup.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        backup.setPadding(dp(7), dp(10), dp(7), dp(10));
-        backup.setOnClickListener(v -> showBackupMenu());
-        topBar.addView(backup);
-
-        TextView refresh = new TextView(this);
-        refresh.setText("刷新");
-        refresh.setTextColor(Color.parseColor("#38BDF8"));
-        refresh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        refresh.setPadding(dp(8), dp(10), dp(8), dp(10));
-        refresh.setOnClickListener(v -> {
-            if (maintaining) {
-                Toast.makeText(this, "配置维护中，请稍候…", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (webView != null && pageLoaded) {
-                Toast.makeText(this, "正在刷新…", Toast.LENGTH_SHORT).show();
-                pendingReloadToast = true;
-                webView.reload();
-            } else {
-                showLoading("正在启动服务…");
-                pollUntilReady(0);
-            }
-        });
-        topBar.addView(refresh);
-
-        root.addView(topBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(62)));
+        // 顶部栏：iOS 原生导航栏，状态栏同色、图标+标题分层、操作按钮成组、状态胶囊。
+        applyIosStatusBar();
+        topBar = buildTopBar();
+        root.addView(topBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        View topDivider = new View(this);
+        topDivider.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#38383A" : "#E5E5EA"));
+        root.addView(topDivider, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
 
         // 异常 / 暂停 提示条（仅在有异常或暂停时显示，点击进入看板）
         alertBar = new TextView(this);
-        alertBar.setTextColor(Color.parseColor("#FDE68A"));
-        alertBar.setBackgroundColor(Color.parseColor("#78350F"));
+        alertBar.setTextColor(Color.parseColor("#B25000"));
+        alertBar.setBackgroundColor(Color.parseColor("#FFF4E5"));
         alertBar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         alertBar.setPadding(dp(12), dp(6), dp(12), dp(6));
         alertBar.setVisibility(View.GONE);
@@ -290,6 +424,7 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(WallpaperPrefs.load(this).enabled && (WallpaperPrefs.imageFile(this) != null || WallpaperPrefs.videoFile(this) != null) ? Color.TRANSPARENT : ThemeUtil.bg(this));
         webView.addJavascriptInterface(new StatusBridge(), "XianyuStatus");
         webView.addJavascriptInterface(new WallpaperBridge(), "XianyuWallpaper");
+        webView.addJavascriptInterface(new ToolsBridge(), "XianyuTools");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -310,7 +445,7 @@ public class MainActivity extends Activity {
                 WallpaperPrefs.inject(MainActivity.this, view);
                 if (pendingReloadToast) {
                     pendingReloadToast = false;
-                    Toast.makeText(MainActivity.this, "已刷新", Toast.LENGTH_SHORT).show();
+                    showHud("已刷新", false, 900);
                 }
             }
 
@@ -320,7 +455,7 @@ public class MainActivity extends Activity {
                     pageError = true;
                     if (pendingReloadToast) {
                         pendingReloadToast = false;
-                        Toast.makeText(MainActivity.this, "刷新失败，等待服务恢复…", Toast.LENGTH_SHORT).show();
+                        showHud("刷新失败，等待服务恢复…", false, 1600);
                     }
                     showLoading("服务暂时不可用，恢复后会自动重新加载\n也可点右上角「刷新」");
                 }
@@ -356,72 +491,212 @@ public class MainActivity extends Activity {
         splashOverlay = SplashOverlay.attach(this, outer);
     }
 
-    private void showToolMenu() {
-        MenuSheet.show(this, "工具", new MenuSheet.Item[]{
-                new MenuSheet.Item("板", "今日看板", "订单 / 金额 / 近7天趋势 / 异常", "#0EA5E9"),
-                new MenuSheet.Item("单", "发货明细", "订单号 / 金额 / 状态 / 一键复制", "#14B8A6"),
-                new MenuSheet.Item("盾", "发货防坑自检", "敏感词扫描 / 一键安全凭证", "#8B5CF6"),
-                new MenuSheet.Item("停", "紧急暂停 / 恢复", "暂停所有账号自动发货与自动回复", "#F59E0B"),
-                new MenuSheet.Item("更", "更多设置与工具", "主题 / 安全锁 / 日志 / 诊断", "#64748B")
-        }, which -> {
-            if (which == 0) startActivity(new Intent(this, DashboardActivity.class));
-            else if (which == 1) startActivity(new Intent(this, OrdersActivity.class));
-            else if (which == 2) startActivity(new Intent(this, DeliverySafetyActivity.class));
-            else if (which == 3) emergencyPauseDialog();
-            else if (which == 4) showMoreMenu();
-        });
+    /** ensureHud 懒创建 Apple 风格 HUD：半透明深色圆角胶囊 + 可选白色转圈，不带 App 图标与描边。 */
+    private void ensureHud() {
+        if (hudView != null || rootFrame == null) return;
+        hudView = new LinearLayout(this);
+        hudView.setOrientation(LinearLayout.HORIZONTAL);
+        hudView.setGravity(Gravity.CENTER);
+        hudView.setPadding(dp(18), dp(13), dp(20), dp(13));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(18));
+        bg.setColor(Color.parseColor("#D91C1C1E"));
+        hudView.setBackground(bg);
+        hudView.setElevation(dp(10));
+        hudView.setVisibility(View.GONE);
+        hudView.setAlpha(0f);
+
+        hudSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        hudSpinner.setIndeterminate(true);
+        hudSpinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
+        LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        spinnerLp.rightMargin = dp(8);
+        hudView.addView(hudSpinner, spinnerLp);
+
+        hudTextView = new TextView(this);
+        hudTextView.setTextColor(Color.WHITE);
+        hudTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        hudTextView.setTypeface(null, Typeface.BOLD);
+        hudTextView.setSingleLine(true);
+        hudView.addView(hudTextView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        rootFrame.addView(hudView, lp);
     }
 
-    private void showMoreMenu() {
-        MenuSheet.show(this, "更多设置与工具", new MenuSheet.Item[]{
-                new MenuSheet.Item("挂", "挂机设置", "夜间静默 / 自动重启 / 唤醒 / 库存", "#0EA5E9"),
-                new MenuSheet.Item("电", "防杀后台设置", "省电白名单 / 自启动跳转指引", "#F59E0B"),
-                new MenuSheet.Item("色", "外观主题", "当前：" + ThemeUtil.modeName(this), "#8B5CF6"),
-                new MenuSheet.Item("屏", "开屏样式", "当前：" + SplashOverlay.currentStyle(this).name + " · 下次打开生效", "#EC4899"),
-                new MenuSheet.Item("锁", "安全锁", "App 密码 / 指纹保护", "#EF4444"),
-                new MenuSheet.Item("志", "服务日志", "查看 / 筛选 / 复制 / 重启", "#14B8A6"),
-                new MenuSheet.Item("话", "常用话术", "一键复制 / 编辑", "#6366F1"),
-                new MenuSheet.Item("诊", "导出诊断包", "版本 / 机型 / 日志，发给作者排查", "#22C55E"),
-                new MenuSheet.Item("查", "检测更新", "对接 GitHub Releases，发现新版直接下载", "#22C55E"),
-                new MenuSheet.Item("版", "更新说明", "查看各版本更新了什么", "#64748B"),
-                new MenuSheet.Item("关", "关于 · 独立版", "作者闲鱼：爱哭小鬼 / 开源许可", "#0EA5E9")
-        }, which -> {
-            if (which == 0) showHangSettings();
-            else if (which == 1) BatteryGuide.show(this);
-            else if (which == 2) showThemeMenu();
-            else if (which == 3) showSplashStyleMenu();
-            else if (which == 4) LockManager.showManage(this);
-            else if (which == 5) startActivity(new Intent(this, LogActivity.class));
-            else if (which == 6) startActivity(new Intent(this, PhrasesActivity.class));
-            else if (which == 7) exportDiagnostics();
-            else if (which == 8) UpdateChecker.check(this);
-            else if (which == 9) startActivity(new Intent(this, ChangelogActivity.class));
-            else if (which == 10) showAbout();
-        });
-    }
-
-    /** showSplashStyleMenu 提供三种开屏风格选择，保存后下次冷启动生效。 */
-    private void showSplashStyleMenu() {
-        SplashOverlay.Style cur = SplashOverlay.currentStyle(this);
-        SplashOverlay.Style[] styles = SplashOverlay.Style.values();
-        MenuSheet.Item[] items = new MenuSheet.Item[styles.length];
-        for (int i = 0; i < styles.length; i++) {
-            items[i] = new MenuSheet.Item(String.valueOf(i + 1), styles[i].name, styles[i].desc,
-                    "#EC4899", cur == styles[i] ? "当前" : null);
+    /** showHud 显示一条 HUD；autoHideMs 大于 0 时到时自动淡出，转圈状态不自动隐藏。 */
+    private void showHud(String text, boolean spinner, long autoHideMs) {
+        if (rootFrame == null) return;
+        ensureHud();
+        if (hudHideRunnable != null) {
+            mainHandler.removeCallbacks(hudHideRunnable);
+            hudHideRunnable = null;
         }
-        MenuSheet.show(this, "开屏样式 · 爱哭小鬼出品", items, which -> {
-            if (which < 0 || which >= styles.length) return;
-            SplashOverlay.saveStyle(this, styles[which]);
-            Toast.makeText(this, "已切换为「" + styles[which].name + "」，下次打开生效", Toast.LENGTH_SHORT).show();
+        hudTextView.setText(text);
+        hudSpinner.setVisibility(spinner ? View.VISIBLE : View.GONE);
+        if (hudView.getVisibility() != View.VISIBLE) {
+            hudView.setVisibility(View.VISIBLE);
+            hudView.setAlpha(0f);
+        }
+        hudView.animate().cancel();
+        hudView.animate().alpha(1f).setDuration(160).start();
+        if (autoHideMs > 0) {
+            hudHideRunnable = () -> {
+                hudHideRunnable = null;
+                hideHud();
+            };
+            mainHandler.postDelayed(hudHideRunnable, autoHideMs);
+        }
+    }
+
+    /** hideHud 淡出并隐藏 HUD，避免残留遮挡页面。 */
+    private void hideHud() {
+        if (hudView == null) return;
+        hudView.animate().cancel();
+        hudView.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+            if (hudView != null) hudView.setVisibility(View.GONE);
+        }).start();
+    }
+
+    /**
+     * handleNativeTool 供网页底栏「更多」抽屉调用：按标识打开原生工具、备份或设置页面。
+     * 所有入口统一收口在这里，顶栏不再单独放「工具 / 备份」按钮。
+     */
+    private void handleNativeTool(String key) {
+        if (key == null) return;
+        switch (key) {
+            case "dashboard":
+                startActivity(new Intent(this, DashboardActivity.class));
+                break;
+            case "orders":
+                startActivity(new Intent(this, OrdersActivity.class));
+                break;
+            case "safety":
+                startActivity(new Intent(this, DeliverySafetyActivity.class));
+                break;
+            case "pause":
+                emergencyPauseDialog();
+                break;
+            case "backup":
+                runConfigAction(this::doBackup);
+                break;
+            case "restore":
+                runConfigAction(this::confirmRestore);
+                break;
+            case "autobackup":
+                showAutoBackupDialog();
+                break;
+            case "hang":
+                showHangSettings();
+                break;
+            case "battery":
+                BatteryGuide.show(this);
+                break;
+            case "splash":
+                showSplashSettingsMenu();
+                break;
+            case "lock":
+                LockManager.showManage(this);
+                break;
+            case "widget":
+                showWidgetSettingsDialog();
+                break;
+            case "keepalive":
+                showKeepAliveHealthDialog();
+                break;
+            case "phrases":
+                startActivity(new Intent(this, PhrasesActivity.class));
+                break;
+            case "log":
+                startActivity(new Intent(this, LogActivity.class));
+                break;
+            case "diagnostics":
+                exportDiagnostics();
+                break;
+            case "update":
+                UpdateChecker.check(this);
+                break;
+            case "changelog":
+                startActivity(new Intent(this, ChangelogActivity.class));
+                break;
+            case "about":
+                showAbout();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** runConfigAction 备份 / 恢复前检查是否正处于配置维护中，避免并发打断服务。 */
+    private void runConfigAction(Runnable action) {
+        if (maintaining) {
+            Toast.makeText(this, "配置维护中，请稍候…", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        action.run();
+    }
+
+    /** showAutoBackupDialog 打开自动备份底部卡片（开关、周期、备份条件与立即备份）。 */
+    private void showAutoBackupDialog() {
+        FeatureSheets.showAutoBackup(this);
+    }
+
+    /** showKeepAliveHealthDialog 打开保活健康底部卡片（7 天统计磁贴与最近记录）。 */
+    private void showKeepAliveHealthDialog() {
+        FeatureSheets.showKeepAliveHealth(this);
+    }
+
+    /** showWidgetSettingsDialog 打开桌面小组件底部卡片（显示项与点击目标）。 */
+    private void showWidgetSettingsDialog() {
+        FeatureSheets.showWidgetSettings(this);
+    }
+
+    /** showSplashSettingsMenu 在同一页分组展示开屏样式与持续时间，保存后下次冷启动生效。 */
+    private void showSplashSettingsMenu() {
+        SplashOverlay.Style curStyle = SplashOverlay.currentStyle(this);
+        SplashOverlay.Style[] styles = SplashOverlay.Style.values();
+        long curDuration = SplashOverlay.currentDurationMs(this);
+        long[] options = SplashOverlay.durationOptions();
+        String[] titles = {"跟随启动", "2 秒", "3 秒", "5 秒"};
+        String[] descs = {"服务就绪即淡出（最短 1.1 秒）", "开屏 logo 至少停留 2 秒",
+                "开屏 logo 至少停留 3 秒", "开屏 logo 至少停留 5 秒"};
+        int styleStart = 1;
+        int durationHeader = styleStart + styles.length;
+        int durationStart = durationHeader + 1;
+        MenuSheet.Item[] items = new MenuSheet.Item[durationStart + options.length];
+        int idx = 0;
+        items[idx++] = MenuSheet.Item.header("开屏样式 · 爱哭小鬼出品");
+        for (int i = 0; i < styles.length; i++) {
+            items[idx++] = new MenuSheet.Item(String.valueOf(i + 1), styles[i].name, styles[i].desc,
+                    "#EC4899", curStyle == styles[i] ? "当前" : null);
+        }
+        items[idx++] = MenuSheet.Item.header("开屏持续时间");
+        for (int i = 0; i < options.length; i++) {
+            items[idx++] = new MenuSheet.Item(String.valueOf(i + 1), titles[i], descs[i],
+                    "#FF9F0A", curDuration == options[i] ? "当前" : null);
+        }
+        MenuSheet.show(this, "开屏设置", items, which -> {
+            if (which >= styleStart && which < durationHeader) {
+                SplashOverlay.Style chosen = styles[which - styleStart];
+                SplashOverlay.saveStyle(this, chosen);
+                Toast.makeText(this, "已切换为「" + chosen.name + "」，下次打开生效", Toast.LENGTH_SHORT).show();
+            } else if (which >= durationStart && which < items.length) {
+                int pos = which - durationStart;
+                SplashOverlay.saveDurationMs(this, options[pos]);
+                Toast.makeText(this, "已设为「" + titles[pos] + "」，下次打开生效", Toast.LENGTH_SHORT).show();
+            }
         });
     }
 
     private void showThemeMenu() {
         int cur = ThemeUtil.mode(this);
         MenuSheet.show(this, "外观主题 · 原生页与后台同步", new MenuSheet.Item[]{
-                new MenuSheet.Item("系", "跟随系统", "随手机系统浅色 / 深色自动切换", "#0EA5E9", cur == 0 ? "当前" : null),
-                new MenuSheet.Item("亮", "浅色", "始终使用浅色界面", "#F59E0B", cur == 1 ? "当前" : null),
-                new MenuSheet.Item("暗", "深色", "始终使用深色界面，夜间更柔和", "#6366F1", cur == 2 ? "当前" : null)
+                new MenuSheet.Item("系", "跟随系统", "随手机系统浅色 / 深色自动切换", "#0088FF", cur == 0 ? "当前" : null),
+                new MenuSheet.Item("亮", "浅色", "始终使用浅色界面", "#FF9F0A", cur == 1 ? "当前" : null),
+                new MenuSheet.Item("暗", "深色", "始终使用深色界面，夜间更柔和", "#5E5CE6", cur == 2 ? "当前" : null)
         }, which -> {
             ThemeUtil.setMode(this, which);
             lastThemeDark = ThemeUtil.isDark(this);
@@ -431,6 +706,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyThemeUi() {
+        applyIosStatusBar();
+        rebuildTopBar();
         if (loading != null) {
             loading.setTextColor(ThemeUtil.text(this));
             loading.setBackgroundColor(ThemeUtil.bg(this));
@@ -518,10 +795,10 @@ public class MainActivity extends Activity {
                 .format(new java.util.Date(until * 1000))
                 : "当前正常自动发货中";
         MenuSheet.show(this, "紧急暂停 · " + state, new MenuSheet.Item[]{
-                new MenuSheet.Item("半", "暂停 30 分钟", "临时改规则或处理订单", "#F59E0B"),
-                new MenuSheet.Item("时", "暂停 2 小时", "短暂离开手机", "#F97316"),
-                new MenuSheet.Item("天", "暂停 24 小时", "最长暂停时长", "#EF4444"),
-                new MenuSheet.Item("复", "立即恢复自动发货", "积压订单会在恢复后继续处理", "#22C55E")
+                new MenuSheet.Item("半", "暂停 30 分钟", "临时改规则或处理订单", "#FF9F0A"),
+                new MenuSheet.Item("时", "暂停 2 小时", "短暂离开手机", "#FF8D28"),
+                new MenuSheet.Item("天", "暂停 24 小时", "最长暂停时长", "#FF3B30"),
+                new MenuSheet.Item("复", "立即恢复自动发货", "积压订单会在恢复后继续处理", "#34C759")
         }, which -> {
             int[] minutes = {30, 120, 1440, 0};
             if (minutes[which] == 0 && !paused) {
@@ -561,10 +838,10 @@ public class MainActivity extends Activity {
         String[] on = {"开", "开", "开", "开"};
         for (int i = 0; i < keys.length; i++) if (!sp.getBoolean(keys[i], true)) on[i] = "关";
         MenuSheet.show(this, "挂机设置", new MenuSheet.Item[]{
-                new MenuSheet.Item("静", "夜间免打扰", "0:00–7:00 异常提醒不响铃", "#6366F1", on[0]),
-                new MenuSheet.Item("重", "每日自动重启", "凌晨 4 点重启服务清内存", "#0EA5E9", on[1]),
-                new MenuSheet.Item("醒", "保持 CPU 唤醒", "防息屏断连，略耗电", "#F59E0B", on[2]),
-                new MenuSheet.Item("库", "卡密库存提醒", "剩余 ≤5 条时通知补货", "#22C55E", on[3])
+                new MenuSheet.Item("静", "夜间免打扰", "0:00–7:00 异常提醒不响铃", "#5E5CE6", on[0]),
+                new MenuSheet.Item("重", "每日自动重启", "凌晨 4 点重启服务清内存", "#0088FF", on[1]),
+                new MenuSheet.Item("醒", "保持 CPU 唤醒", "防息屏断连，略耗电", "#FF9F0A", on[2]),
+                new MenuSheet.Item("库", "卡密库存提醒", "剩余 ≤5 条时通知补货", "#34C759", on[3])
         }, which -> {
             boolean cur = sp.getBoolean(keys[which], true);
             sp.edit().putBoolean(keys[which], !cur).apply();
@@ -893,6 +1170,13 @@ public class MainActivity extends Activity {
             return appVersionName();
         }
 
+        /** 供网页「跟随壁纸」主题读取壁纸明暗建议：1 深色、0 浅色、-1 无可用壁纸。 */
+        @JavascriptInterface
+        public int wallpaperDark() {
+            Boolean dark = WallpaperPrefs.wallpaperDark(MainActivity.this);
+            return dark == null ? -1 : (dark ? 1 : 0);
+        }
+
         /** 网页登录勾选「记住账号密码」后同步给原生本地服务客户端，避免后台改密后原生功能 401。 */
         @JavascriptInterface
         public void onAdminCredentials(final String username, final String pass) {
@@ -911,6 +1195,7 @@ public class MainActivity extends Activity {
             int mode;
             if ("light".equals(pref)) mode = 1;
             else if ("dark".equals(pref)) mode = 2;
+            else if ("wallpaper".equals(pref)) mode = 3;
             else mode = 0;
             runOnUiThread(() -> {
                 if (ThemeUtil.mode(MainActivity.this) == mode) return;
@@ -960,7 +1245,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean switchMedia(final String media) {
             boolean ok = WallpaperPrefs.switchMedia(MainActivity.this, media);
-            if (ok) runOnUiThread(() -> applyWallpaper());
+            if (ok) runOnUiThread(() -> {
+                applyWallpaper();
+                if (ThemeUtil.mode(MainActivity.this) == 3) applyThemeUi();
+            });
             return ok;
         }
 
@@ -968,13 +1256,43 @@ public class MainActivity extends Activity {
         public void setConfig(final String json) {
             WallpaperPrefs.Config c = WallpaperPrefs.Config.fromJson(json);
             WallpaperPrefs.save(MainActivity.this, c);
-            runOnUiThread(() -> applyWallpaper());
+            runOnUiThread(() -> {
+                applyWallpaper();
+                if (ThemeUtil.mode(MainActivity.this) == 3) applyThemeUi();
+            });
         }
 
         @JavascriptInterface
         public void clear() {
             WallpaperPrefs.clear(MainActivity.this);
-            runOnUiThread(() -> applyWallpaper());
+            runOnUiThread(() -> {
+                applyWallpaper();
+                if (ThemeUtil.mode(MainActivity.this) == 3) applyThemeUi();
+            });
+        }
+    }
+
+    /** 供网页底栏「更多」抽屉调用：原生工具入口、自动备份状态与新版提示。 */
+    public class ToolsBridge {
+        /** updateAvailable 返回静默检查缓存的新版本号，无新版时返回空字符串。 */
+        @JavascriptInterface
+        public String updateAvailable() {
+            return UpdateChecker.availableVersion(MainActivity.this);
+        }
+
+        /** backupState 返回自动备份当前配置的 JSON，供抽屉展示开启状态与上次备份时间。 */
+        @JavascriptInterface
+        public String backupState() {
+            boolean enabled = AutoBackup.isEnabled(MainActivity.this);
+            int days = AutoBackup.intervalDays(MainActivity.this);
+            long lastAt = AutoBackup.lastBackupAt(MainActivity.this);
+            return "{\"enabled\":" + enabled + ",\"days\":" + days + ",\"lastAt\":" + lastAt + "}";
+        }
+
+        /** open 按入口标识打开对应的原生页面或弹窗，必须在主线程执行。 */
+        @JavascriptInterface
+        public void open(final String key) {
+            runOnUiThread(() -> handleNativeTool(key));
         }
     }
 
@@ -1150,18 +1468,23 @@ public class MainActivity extends Activity {
         int issues = sp.getInt("issue_count", 0);
         boolean paused = sp.getLong("paused_until", 0) > System.currentTimeMillis() / 1000;
         boolean compacting = new File(new File(getFilesDir(), "data"), "xianyu_data.db.compacting").exists();
+        final boolean dark = ThemeUtil.isDark(this);
         if (maintaining) {
             statusLine.setText("○ 配置维护中 · 服务稍后自动恢复");
-            statusLine.setTextColor(Color.parseColor("#FBBF24"));
+            setStatusTone(Color.parseColor(dark ? "#FF9F0A" : "#B25000"),
+                    Color.parseColor(dark ? "#3A2A12" : "#FFF4E5"));
         } else if (compacting) {
             statusLine.setText("○ 正在清理数据库 · 首次可能需要几分钟");
-            statusLine.setTextColor(Color.parseColor("#FBBF24"));
+            setStatusTone(Color.parseColor(dark ? "#FF9F0A" : "#B25000"),
+                    Color.parseColor(dark ? "#3A2A12" : "#FFF4E5"));
         } else if (serviceOnline) {
             statusLine.setText("● 在线 · 今日 " + count + " 单");
-            statusLine.setTextColor(Color.parseColor("#4ADE80"));
+            setStatusTone(Color.parseColor(dark ? "#30D158" : "#248A3D"),
+                    Color.parseColor(dark ? "#123322" : "#E9F8EF"));
         } else {
             statusLine.setText("○ 本地服务未响应 · 正在重启");
-            statusLine.setTextColor(Color.parseColor("#F87171"));
+            setStatusTone(Color.parseColor(dark ? "#FF453A" : "#D70015"),
+                    Color.parseColor(dark ? "#3A1C1A" : "#FFEBE9"));
         }
         if (alertBar != null) {
             StringBuilder ab = new StringBuilder();
@@ -1191,8 +1514,8 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         MenuSheet.show(this, "关于 · 独立版 v" + ver, new MenuSheet.Item[]{
-                new MenuSheet.Item("鱼", "闲鱼：爱哭小鬼", "作者联系方式 · 点此复制闲鱼号", "#0EA5E9"),
-                new MenuSheet.Item("源", "开源许可", "基于 xiaohuangyu-assistant（Apache-2.0）", "#64748B")
+                new MenuSheet.Item("鱼", "闲鱼：爱哭小鬼", "作者联系方式 · 点此复制闲鱼号", "#0088FF"),
+                new MenuSheet.Item("源", "开源许可", "基于 xiaohuangyu-assistant（Apache-2.0）", "#8E8E93")
         }, which -> {
             if (which == 0) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1205,20 +1528,6 @@ public class MainActivity extends Activity {
                         .setPositiveButton("知道了", null)
                         .show();
             }
-        });
-    }
-
-    private void showBackupMenu() {
-        if (maintaining) {
-            Toast.makeText(this, "配置维护中，请稍候…", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        MenuSheet.show(this, "配置管理", new MenuSheet.Item[]{
-                new MenuSheet.Item("备", "一键备份配置", "打包账号 / 库存 / 规则到「下载」目录", "#0EA5E9"),
-                new MenuSheet.Item("复", "一键恢复配置", "导入备份，恢复前自动留一份快照", "#22C55E")
-        }, which -> {
-            if (which == 0) doBackup();
-            else if (which == 1) confirmRestore();
         });
     }
 

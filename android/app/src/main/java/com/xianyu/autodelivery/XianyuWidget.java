@@ -49,6 +49,12 @@ public class XianyuWidget extends AppWidgetProvider {
             int issues = sp.getInt("issue_count", 0);
             boolean paused = sp.getLong("paused_until", 0) > System.currentTimeMillis() / 1000;
 
+            SharedPreferences wp = ctx.getSharedPreferences("widget_prefs", Context.MODE_PRIVATE);
+            boolean showCount = wp.getBoolean("show_count", true);
+            boolean showAmount = wp.getBoolean("show_amount", true);
+            boolean showIssues = wp.getBoolean("show_issues", true);
+            String target = wp.getString("click_target", "main");
+
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_layout);
             String text;
             int color;
@@ -56,12 +62,15 @@ public class XianyuWidget extends AppWidgetProvider {
                 text = "○ 本地服务未响应 · 点此恢复";
                 color = 0xFFF87171;
             } else if (paused) {
-                text = "⏸ 已暂停发货 · 今日 " + count + " 单";
+                text = "⏸ 已暂停发货";
+                if (showCount) text += " · 今日 " + count + " 单";
                 color = 0xFFFBBF24;
             } else {
-                text = "● 在线 · 今日 " + count + " 单 · ¥" + amount;
-                if (issues > 0) text += " · 异常 " + issues;
-                color = issues > 0 ? 0xFFFBBF24 : 0xFF4ADE80;
+                text = "● 在线";
+                if (showCount) text += " · 今日 " + count + " 单";
+                if (showAmount) text += " · ¥" + amount;
+                if (showIssues && issues > 0) text += " · 异常 " + issues;
+                color = showIssues && issues > 0 ? 0xFFFBBF24 : 0xFF4ADE80;
             }
             views.setTextViewText(R.id.widget_status, text);
             views.setTextColor(R.id.widget_status, color);
@@ -69,7 +78,10 @@ public class XianyuWidget extends AppWidgetProvider {
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
 
-            Intent open = new Intent(ctx, MainActivity.class);
+            Class<?> targetClass = MainActivity.class;
+            if ("dashboard".equals(target)) targetClass = DashboardActivity.class;
+            else if ("orders".equals(target)) targetClass = OrdersActivity.class;
+            Intent open = new Intent(ctx, targetClass);
             open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx, 6001, open, flags));
 

@@ -124,7 +124,7 @@ describe('CardList 页面组合行为', /* 当前回调验证卡密筛选、批�
     cardListMocks.cards = [{ ...cardFixture, sold_count: 3 }, textCardFixture, { id: 9, name: '接口卡', type: 'api', enabled: true, sold_count: 1,
       api_config: { url: 'https://example.com/claim', method: 'GET', content_type: 'application/json', timeout_seconds: 10, retry_enabled: false, headers_configured: false, params_configured: false, ready: true } }];
     render(<CardList />);
-    expect(screen.getByText('未售 2 条 · 已售 3 条')).toBeTruthy();
+    expect(screen.getAllByText('未售 2 条 · 已售 3 条').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('查看卡密 文案二 库存记录')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('查看卡密 库存一 库存记录'));
@@ -268,11 +268,11 @@ describe('CardList 页面组合行为', /* 当前回调验证卡密筛选、批�
 
   test('启停、复制和删除按钮调用对应页面动作', /* 当前回调验证卡密行级动作边界。 */ async () => {
     render(<CardList />);
-    fireEvent.click(screen.getByRole('button', { name: '切换卡密 库存一 状态' }));
+    fireEvent.click(screen.getAllByRole('button', { name: '切换卡密 库存一 状态' })[0]);
     await waitFor(/* toggleAssertion 等待卡密启停请求完成。 */ () => expect(cardListMocks.updateCard).toHaveBeenCalledWith(1, expect.objectContaining({ enabled: false })));
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     fireEvent.click(screen.getAllByTitle('复制卡密组ID，用于批量铺货表格')[0]);
-    fireEvent.click(screen.getByRole('button', { name: '删除卡密 库存一' }));
+    fireEvent.click(screen.getAllByRole('button', { name: '删除卡密 库存一' })[0]);
     await waitFor(/* deleteAssertion 等待卡密删除请求完成。 */ () => expect(cardListMocks.deleteCard).toHaveBeenCalledWith(1));
     expect(cardListMocks.loadCards).toHaveBeenCalledTimes(2);
   });

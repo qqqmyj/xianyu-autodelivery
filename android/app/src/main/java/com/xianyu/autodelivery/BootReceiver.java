@@ -18,7 +18,9 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         try {
+            KeepAliveStats.recordBoot(context);
             WatchdogReceiver.schedule(context);
+            AutoBackup.schedule(context);
             Intent service = new Intent(context, ServerService.class);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(service);

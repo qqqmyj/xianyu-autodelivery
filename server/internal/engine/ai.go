@@ -196,6 +196,7 @@ func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult,
 	}
 	if a.dailyBudgetReached(ctx, cfg) {
 		a.logger.WarnContext(ctx, "AI 今日调用预算已用尽，本轮跳过模型调用")
+		recordAIReplyAudit(ctx, a.store, a.cookieID, m, &ReplyResult{Source: "AI"}, "blocked", "今日 AI 调用已达上限")
 		return nil, nil
 	}
 

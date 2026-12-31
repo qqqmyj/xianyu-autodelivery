@@ -71,6 +71,23 @@ describe('useThemePreference', /* 当前测试组验证主题 Hook 对存储、�
 		expect(query.listeners.size).toBe(0);
 	});
 
+	test('selectPreference 可自由选择浅色、深色与跟随壁纸', /* 当前回调验证分段控件直接写入偏好。 */ () => {
+		const host = window as unknown as { XianyuStatus?: { wallpaperDark?: () => number } };
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟深色壁纸。 */ () => 1 };
+		const { result } = renderHook(/* 当前回调渲染被测 Hook。 */ () => useThemePreference());
+		act(/* 选择深色。 */ () => result.current.selectPreference('dark'));
+		expect(result.current.preference).toBe('dark');
+		expect(document.documentElement.dataset.theme).toBe('dark');
+		act(/* 选择跟随壁纸。 */ () => result.current.selectPreference('wallpaper'));
+		expect(result.current.preference).toBe('wallpaper');
+		expect(window.localStorage.getItem(themeStorageKey)).toBe('wallpaper');
+		expect(document.documentElement.dataset.theme).toBe('dark');
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟浅色壁纸。 */ () => 0 };
+		act(/* 壁纸更换事件触发后重新解析。 */ () => { window.dispatchEvent(new Event('xiaohuangyu:wallpaper-theme-changed')); });
+		expect(document.documentElement.dataset.theme).toBe('light');
+		delete host.XianyuStatus;
+	});
+
 	test('不支持 matchMedia 的环境视为浅色', /* 当前回调覆盖降级分支。 */ () => {
 		// legacyWindow 是去掉 matchMedia 类型约束的 window 视图，用于模拟旧浏览器；matchMedia 置空覆盖不支持该 API 的环境。
 		const legacyWindow = window as { /** matchMedia 是可被置空的媒体查询入口。 */ matchMedia?: unknown };

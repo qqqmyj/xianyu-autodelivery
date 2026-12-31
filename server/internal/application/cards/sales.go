@@ -157,6 +157,38 @@ func (s *Service) ExportUnsold(ctx context.Context, userID, cardID int64) (Expor
 	return Export{Filename: exportFilename(card.Name, "未售", "txt"), ContentType: "text/plain; charset=utf-8", Body: body.Bytes()}, nil
 }
 
+// ExportUnsoldCSV 将 data 卡密组当前未售库存导出为 CSV（序号、卡密），便于用表格软件继续管理。
+func (s *Service) ExportUnsoldCSV(ctx context.Context, userID, cardID int64) (Export, error) {
+	if err := s.validateUser(userID); err != nil {
+		return Export{}, err
+	}
+	card, err := s.ownedCard(ctx, userID, cardID)
+	if err != nil {
+		return Export{}, err
+	}
+	if card.Type != "data" {
+		return Export{}, ErrNotDataType
+	}
+	var buf bytes.Buffer
+	buf.Write([]byte{0xEF, 0xBB, 0xBF})
+	writer := csv.NewWriter(&buf)
+	_ = writer.Write([]string{"序号", "卡密"})
+	index := 0
+	for _, line := range strings.Split(strings.ReplaceAll(card.DataContent, "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		index++
+		_ = writer.Write([]string{strconv.Itoa(index), trimmed})
+	}
+	writer.Flush()
+	if writeErr := writer.Error(); writeErr != nil {
+		return Export{}, writeErr
+	}
+	return Export{Filename: exportFilename(card.Name, "剩余库存", "csv"), ContentType: "text/csv; charset=utf-8", Body: buf.Bytes()}, nil
+}
+
 // ExportSold 导出卡密组的全部售出记录为 CSV；API 与 data 类型都支持。
 func (s *Service) ExportSold(ctx context.Context, userID, cardID int64) (Export, error) {
 	// err 保存用户校验错误，用户非法时拒绝导出。

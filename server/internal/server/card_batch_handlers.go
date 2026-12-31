@@ -127,7 +127,21 @@ func (s *Server) batchCreateCards(w http.ResponseWriter, r *http.Request) {
 		case "text":
 			draft.TextContent = content
 		case "data":
-			draft.DataContent = content
+			// 数据卡密按行去重，避免导入表格里同一卡密重复出现。
+			seenLines := make(map[string]struct{})
+			uniqueLines := make([]string, 0)
+			for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
+				trimmed := strings.TrimSpace(line)
+				if trimmed == "" {
+					continue
+				}
+				if _, exists := seenLines[trimmed]; exists {
+					continue
+				}
+				seenLines[trimmed] = struct{}{}
+				uniqueLines = append(uniqueLines, trimmed)
+			}
+			draft.DataContent = strings.Join(uniqueLines, "\n")
 		case "api":
 			draft.APIConfig = content
 		case "image":

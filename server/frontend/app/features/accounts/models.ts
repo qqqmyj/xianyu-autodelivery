@@ -66,10 +66,18 @@ export interface AccountDetail {
   runtime_updated_at?: string;
   /** 定时续期被平台要求安全验证且尚未完成；为真时账号卡片展示“完成安全验证”入口。 */
   verification_pending?: boolean;
+  /** 当前平台会话令牌的预计过期时间（ISO 时间）。 */
+  token_expires_at?: string;
+  /** 最近一次令牌续期时间（ISO 时间）。 */
+  token_refresh_at?: string;
+  /** 令牌续期的非敏感状态标签。 */
+  token_refresh_status?: string;
+  /** 当前令牌剩余有效秒数。 */
+  token_remaining_seconds?: number;
   // AI设置
   /** 是否启用账号 AI 回复。 */
   ai_enabled?: boolean;
-  /** AI 回复工作模式：仅砍价或全场景客服。 */
+  /** AI 回复工作模式：仅砍价或全能 AI（full_service 为历史兼容值，统一按全能 AI 处理）。 */
   ai_mode?: 'bargain_only' | 'full_service';
   /** 是否开启全能 AI：全部买家消息优先直连大模型。 */
   ai_omni_enabled?: boolean;

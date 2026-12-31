@@ -1,7 +1,7 @@
 import { useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import type { AccountDetail } from './api';
 import { getAccountDetails,getAccountRuntimeStatuses,getAllAISettings } from './api';
-import { mergeAccountRuntimeStatuses } from './runtime';
+import { mergeAccountRuntimeStatuses, notifyExpiringTokens } from './runtime';
 import type { AccountAISettingsState } from './types';
 
 // AccountsDataResult 暴露账号列表、加载状态和可复用的刷新动作。
@@ -26,6 +26,8 @@ export const mergeAccountAISettings = (
     ...account,
     ai_enabled: allAISettings[account.id]?.ai_enabled ?? false,
     ai_mode: allAISettings[account.id]?.ai_mode ?? 'bargain_only',
+    // 全能 AI 标记必须参与合并，否则账号卡片只能显示旧的模式标签；历史 full_service 等同全能 AI。
+    ai_omni_enabled: allAISettings[account.id]?.ai_omni_enabled === true || allAISettings[account.id]?.ai_mode === 'full_service',
     auto_adjust_price_enabled: allAISettings[account.id]?.auto_adjust_price_enabled ?? false,
     max_discount_percent: allAISettings[account.id]?.max_discount_percent ?? 10,
     max_discount_amount: allAISettings[account.id]?.max_discount_amount ?? 100,
@@ -99,7 +101,11 @@ export const useAccountsData = (): AccountsDataResult => {
         if (!cancelled) {
           setAccounts(
             // current 是运行状态轮询开始前的最新账号列表。
-            current => mergeAccountRuntimeStatuses(current, statuses),
+            current => {
+              const merged = mergeAccountRuntimeStatuses(current, statuses);
+              notifyExpiringTokens(merged);
+              return merged;
+            },
           );
         }
       } catch (error /* 运行状态轮询错误 */) {

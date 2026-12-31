@@ -38,6 +38,17 @@ public final class UpdateChecker {
     public static final String DEFAULT_REPO = "qqqmyj/xianyu-autodelivery";
     private static final String PREF_NAME = "xianyu_update_prefs";
     private static final String KEY_REPO = "github_repo";
+    /** KEY_LAST_SILENT 记录上一次启动静默检查的时间（毫秒），用于节流。 */
+    private static final String KEY_LAST_SILENT = "last_silent_check_at";
+    /** KEY_AVAILABLE_* 缓存静默检查发现的可用新版本信息，供「工具」红点与菜单展示。 */
+    private static final String KEY_AVAILABLE_VERSION = "available_version";
+    private static final String KEY_AVAILABLE_APK = "available_apk_url";
+    private static final String KEY_AVAILABLE_HTML = "available_html_url";
+    private static final String KEY_AVAILABLE_NOTES = "available_notes";
+    /** KEY_NOTIFIED_VERSION 记录已经通过 Toast 提醒过的版本，避免每次启动重复打扰。 */
+    private static final String KEY_NOTIFIED_VERSION = "notified_version";
+    /** SILENT_INTERVAL_MS 是两次启动静默检查的最小间隔。 */
+    private static final long SILENT_INTERVAL_MS = 12L * 60L * 60L * 1000L;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -74,6 +85,103 @@ public final class UpdateChecker {
             Result result = fetch(repo);
             MAIN.post(() -> showResult(act, result));
         });
+    }
+
+    /** 读取当前安装包的版本名，失败时返回空串。 */
+    private static String currentVersion(Context ctx) {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** 缓存静默检查发现的可用新版本信息。 */
+    private static void saveAvailable(SharedPreferences p, Result r) {
+        p.edit()
+                .putString(KEY_AVAILABLE_VERSION, r.version == null ? "" : r.version.trim())
+                .putString(KEY_AVAILABLE_APK, r.apkUrl == null ? "" : r.apkUrl)
+                .putString(KEY_AVAILABLE_HTML, r.htmlUrl == null ? "" : r.htmlUrl)
+                .putString(KEY_AVAILABLE_NOTES, r.notes == null ? "" : r.notes)
+                .apply();
+    }
+
+    /** 清除已缓存的可用新版本信息。 */
+    private static void clearAvailable(SharedPreferences p) {
+        p.edit()
+                .remove(KEY_AVAILABLE_VERSION)
+                .remove(KEY_AVAILABLE_APK)
+                .remove(KEY_AVAILABLE_HTML)
+                .remove(KEY_AVAILABLE_NOTES)
+                .apply();
+    }
+
+    /**
+     * 返回静默检查缓存且确实高于当前安装版本的新版本号；没有时返回空串。
+     * 已升级到缓存版本或更高版本时会顺手清理过期缓存，避免红点残留。
+     */
+    public static String availableVersion(Context ctx) {
+        if (ctx == null) return "";
+        SharedPreferences p = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String saved = p.getString(KEY_AVAILABLE_VERSION, "");
+        if (saved == null || saved.trim().isEmpty()) return "";
+        if (!newer(saved, "v" + currentVersion(ctx))) {
+            clearAvailable(p);
+            return "";
+        }
+        return saved.trim();
+    }
+
+    /**
+     * 启动后的静默检查：按 12 小时节流查询 GitHub Releases，
+     * 发现更高版本时缓存到本地并回调 MainActivity 刷新「工具」入口红点，同一版本只提示一次。
+     */
+    public static void silentCheck(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final Context app = act.getApplicationContext();
+        final String repo = repo(app);
+        if (repo.isEmpty()) return;
+        final SharedPreferences p = app.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (now - p.getLong(KEY_LAST_SILENT, 0) < SILENT_INTERVAL_MS) return;
+        p.edit().putLong(KEY_LAST_SILENT, now).apply();
+        IO.execute(() -> {
+            final Result r = fetch(repo);
+            boolean found = r.error == null && r.version != null && !r.version.trim().isEmpty();
+            boolean hasNewer = found && newer(r.version, "v" + currentVersion(app));
+            if (found) {
+                if (hasNewer) saveAvailable(p, r);
+                else clearAvailable(p);
+            }
+            MAIN.post(() -> {
+                if (act instanceof MainActivity && !act.isFinishing()) {
+                    ((MainActivity) act).refreshUpdateBadge();
+                }
+                if (!hasNewer) return;
+                String notified = p.getString(KEY_NOTIFIED_VERSION, "");
+                if (!r.version.trim().equals(notified)) {
+                    p.edit().putString(KEY_NOTIFIED_VERSION, r.version.trim()).apply();
+                    toast(app, "发现新版本 " + r.version.trim() + "，点右上角「工具」查看", Toast.LENGTH_LONG);
+                }
+            });
+        });
+    }
+
+    /** 展示静默检查已发现的新版本对话框；没有缓存版本时给出提示。 */
+    public static void showAvailable(Activity act) {
+        if (act == null || act.isFinishing()) return;
+        SharedPreferences p = act.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String version = availableVersion(act);
+        if (version.isEmpty()) {
+            toast(act, "当前已是最新版本", Toast.LENGTH_SHORT);
+            return;
+        }
+        Result r = new Result();
+        r.version = version;
+        r.apkUrl = p.getString(KEY_AVAILABLE_APK, "");
+        r.htmlUrl = p.getString(KEY_AVAILABLE_HTML, "");
+        r.notes = p.getString(KEY_AVAILABLE_NOTES, "");
+        showResult(act, r);
     }
 
     private static final class Result {
@@ -143,6 +251,13 @@ public final class UpdateChecker {
         } catch (Exception ignored) {
         }
         final String current = "v" + versionName;
+        // 手动检查结果与静默缓存保持一致：发现新版写入缓存供红点使用，确认最新则清理过期缓存。
+        SharedPreferences prefs = act.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        if (r.error == null) {
+            if (newer(r.version, current)) saveAvailable(prefs, r);
+            else clearAvailable(prefs);
+            if (act instanceof MainActivity) ((MainActivity) act).refreshUpdateBadge();
+        }
         if (r.error != null) {
             ThemeUtil.dialogBuilder(act)
                     .setTitle("检测更新失败")

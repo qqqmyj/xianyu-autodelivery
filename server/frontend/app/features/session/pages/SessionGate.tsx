@@ -108,10 +108,10 @@ export const SessionGate: React.FC = () => {
         <img
           src="/static/logo-mark.svg"
           alt="小皇鱼助手"
-          className="h-14 w-14 rounded-2xl shadow-md"
+          className="h-16 w-16 rounded-[18px] shadow-sm"
         />
-        <div className="flex items-center gap-2 text-[13px] font-medium text-muted">
-          <Loader2 className="h-4 w-4 animate-spin text-ink" />
+        <div className="flex items-center gap-2 text-[15px] font-medium text-muted">
+          <Loader2 className="h-4 w-4 animate-spin text-brand" />
           <span>正在进入小皇鱼助手…</span>
         </div>
       </main>
@@ -119,33 +119,36 @@ export const SessionGate: React.FC = () => {
   }
 
   // heading 是当前认证流程的页面标题，保证初始化和登录表单使用一致视觉壳。
-  const heading = needsInit ? '首次设置管理员密码' : '小皇鱼助手';
+  const heading = needsInit ? '设置管理员密码' : '小皇鱼助手';
   // description 是当前认证流程的辅助说明，不泄露任何会话或账户敏感数据。
   const description = needsInit ? '设置完成后会自动进入系统，管理员账号为 admin。' : '开源多账号在线聊天 · AI 自动回复与自动发货工作台';
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4 font-sans">
-      <section className="w-full max-w-[440px] rounded-2xl border border-line bg-surface p-8 shadow-sm md:p-10">
-        <header className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex justify-center">
+      <section
+        className="ios-card w-full max-w-[420px] p-7 sm:p-9"
+        style={{ ['--r' as string]: '26px' } as React.CSSProperties}
+      >
+        <header className="mb-7 text-center">
+          <div className="mx-auto mb-4 flex justify-center">
             <img
               src="/static/logo.png"
               alt="小皇鱼助手"
-              className="h-20 w-20 rounded-[20px] object-cover shadow-md"
+              className="h-[76px] w-[76px] rounded-[18px] object-cover shadow-sm"
             />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{heading}</h1>
-          <p className="mt-2 text-xs font-medium text-muted">{description}</p>
+          <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[28px]">{heading}</h1>
+          <p className="mx-auto mt-1.5 max-w-[300px] text-[14px] leading-relaxed text-muted">{description}</p>
         </header>
 
         {needsInit ? (
-          <form className="space-y-5" onSubmit={handleInitialize}>
+          <form className="space-y-3.5" onSubmit={handleInitialize}>
             <label className="relative block">
               <span className="sr-only">设置管理员密码</span>
-              <Lock className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <Lock className="absolute left-4 top-1/2 h-[19px] w-[19px] -translate-y-1/2 text-slate-400" />
               <input
                 autoFocus
-                className="ios-input h-14 w-full rounded-xl py-4 pl-14 pr-6"
+                className="ios-input h-[52px] w-full rounded-[14px] py-3 pl-12 pr-4 text-[16px]"
                 onChange={/* initialPasswordChange 仅将本次密码输入保存在短暂表单状态。 */ (event /* event 是密码输入框的最新用户编辑事件。 */) => setInitialPassword(event.target.value)}
                 placeholder="设置管理员密码（至少 5 个字符）"
                 type="password"
@@ -154,9 +157,9 @@ export const SessionGate: React.FC = () => {
             </label>
             <label className="relative block">
               <span className="sr-only">确认管理员密码</span>
-              <ShieldCheck className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <ShieldCheck className="absolute left-4 top-1/2 h-[19px] w-[19px] -translate-y-1/2 text-slate-400" />
               <input
-                className="ios-input h-14 w-full rounded-xl py-4 pl-14 pr-6"
+                className="ios-input h-[52px] w-full rounded-[14px] py-3 pl-12 pr-4 text-[16px]"
                 onChange={/* initialPasswordConfirmChange 仅更新用于前端一致性校验的确认输入。 */ (event /* event 是确认密码输入框的最新用户编辑事件。 */) => setInitialPasswordConfirm(event.target.value)}
                 placeholder="再次输入密码"
                 type="password"
@@ -166,13 +169,13 @@ export const SessionGate: React.FC = () => {
             <SubmitButton submitting={isSubmitting} text="设置密码并进入系统" />
           </form>
         ) : (
-          <form className="space-y-5" onSubmit={handleLogin}>
+          <form className="space-y-3.5" onSubmit={handleLogin}>
             <label className="relative block">
               <span className="sr-only">管理员账号</span>
-              <User className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <User className="absolute left-4 top-1/2 h-[19px] w-[19px] -translate-y-1/2 text-slate-400" />
               <input
                 autoFocus
-                className="ios-input h-14 w-full rounded-xl py-4 pl-14 pr-6"
+                className="ios-input h-[52px] w-full rounded-[14px] py-3 pl-12 pr-4 text-[16px]"
                 onChange={/* usernameChange 保存管理员主动输入的登录名称。 */ (event /* event 是管理员账号输入框的最新用户编辑事件。 */) => setUsername(event.target.value)}
                 placeholder="管理员账号"
                 type="text"
@@ -181,9 +184,9 @@ export const SessionGate: React.FC = () => {
             </label>
             <label className="relative block">
               <span className="sr-only">管理员密码</span>
-              <Lock className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <Lock className="absolute left-4 top-1/2 h-[19px] w-[19px] -translate-y-1/2 text-slate-400" />
               <input
-                className="ios-input h-14 w-full rounded-xl py-4 pl-14 pr-6"
+                className="ios-input h-[52px] w-full rounded-[14px] py-3 pl-12 pr-4 text-[16px]"
                 onChange={/* passwordChange 只在当前表单生命周期中保存管理员密码。 */ (event /* event 是管理员密码输入框的最新用户编辑事件。 */) => setPassword(event.target.value)}
                 placeholder="密码"
                 type="password"
@@ -191,22 +194,23 @@ export const SessionGate: React.FC = () => {
               />
             </label>
             {isLocalLoopback() ? (
-              <label className="flex cursor-pointer items-center gap-2.5 px-1 text-xs font-medium text-muted">
+              <label className="flex cursor-pointer items-center gap-2.5 px-1 py-1 text-[13px] font-medium text-muted">
                 <input
                   checked={remember}
                   className="h-4 w-4 rounded"
                   onChange={/* rememberChange 只在本地切换是否记住管理员凭据。 */ event => setRemember(event.target.checked)}
-                  style={{ accentColor: 'rgb(var(--color-brand))' }}
                   type="checkbox"
                 />
                 <span>记住本机账号密码（仅存本机，退出后免重新输入）</span>
               </label>
             ) : null}
-            <SubmitButton submitting={isSubmitting} text="立即登录" />
+            <div className="pt-1.5">
+              <SubmitButton submitting={isSubmitting} text="立即登录" />
+            </div>
           </form>
         )}
 
-        {formError ? <p className="mt-5 rounded-xl bg-red-50 p-3 text-center text-sm font-medium text-red-600">{formError}</p> : null}
+        {formError ? <p className="mt-4 rounded-[12px] bg-danger-50 px-3 py-2.5 text-center text-[13px] font-medium text-danger-700" role="alert">{formError}</p> : null}
       </section>
     </main>
   );
@@ -214,7 +218,7 @@ export const SessionGate: React.FC = () => {
 
 /** SubmitButton 为认证表单提供固定尺寸的提交控件，避免加载状态改变布局。 */
 const SubmitButton: React.FC<{ /** submitting 表示认证请求是否仍在执行。 */ submitting: boolean; /** text 是按钮在空闲时显示的操作名称。 */ text: string }> = ({ submitting, text }) => (
-  <button className="ios-btn-primary flex h-14 w-full items-center justify-center gap-2 rounded-xl text-lg disabled:opacity-70" disabled={submitting} type="submit">
-    {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <><span>{text}</span><ArrowRight className="h-5 w-5" /></>}
+  <button className="ios-btn-primary flex h-[52px] w-full items-center justify-center gap-2 text-[17px] disabled:opacity-60" disabled={submitting} type="submit">
+    {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <><span>{text}</span><ArrowRight className="h-[18px] w-[18px]" /></>}
   </button>
 );

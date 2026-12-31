@@ -8,7 +8,7 @@ describe('online chat UI contract', () => {
 	test('uses account tabs above a two-column buyer/chat layout', () => {
 		const chat = source('app/features/chat/pages/Chat.tsx'); /* chat 表示chat。 */
 	expect(chat).toContain('role="tablist"');
-	expect(chat).toContain('lg:grid-cols-[320px_minmax(0,1fr)]');
+	expect(chat).toContain('lg:grid-cols-[312px_minmax(0,1fr)]');
 	expect(chat).toContain('useChatMobilePane');
 	expect(chat).toContain('chat-viewport');
 	expect(chat).toContain('aria-label="返回会话列表"');
@@ -20,7 +20,7 @@ describe('online chat UI contract', () => {
 
 	test('uses neutral user labels instead of assuming buyer role', () => {
 		const chat = source('app/features/chat/pages/Chat.tsx'); /* chat 表示chat。 */
-		expect(chat).toContain('用户 ID：');
+		expect(chat).toContain('ID: {selectedSession.peer_user_id}');
 		expect(chat).not.toContain('买家 ID：');
 		expect(chat).not.toContain('选择一个买家');
 	} /* 测试回调断言用户标签不误用买家角色。 */);
@@ -45,7 +45,7 @@ describe('online chat UI contract', () => {
 		expect(chat).toContain("message.message_type === 'audio'");
 		expect(chat).toContain('initialDuration={message.media_duration}');
 		expect(conversation).toContain('session.item_image_url');
-		expect(conversation).toContain('rounded-[4px]');
+		expect(conversation).toContain('rounded-[8px]');
 		expect(chat).toContain('<AudioMessage');
 		expect(chatHook).toContain('sendChatImage');
 	} /* 测试回调断言头像、图片、视频、语音及发送 API 的渲染能力。 */);
@@ -60,7 +60,7 @@ describe('online chat UI contract', () => {
 	test('preserves line breaks and wraps long chat text', () => {
 		const chat = source('app/features/chat/pages/Chat.tsx'); /* chat 表示聊天页源码，用于验证消息文本的换行样式不会回退。 */
 		expect(chat).toContain('max-w-[78%]');
-		expect(chat).toContain('max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2');
+		expect(chat).toContain('max-w-full whitespace-pre-wrap break-words rounded-[20px] px-3.5 py-2');
 		expect(chat).toContain('[overflow-wrap:anywhere]');
 	} /* 测试回调断言普通消息保留服务端换行、限制气泡宽度并避免长 URL 撑破布局。 */);
 
@@ -78,6 +78,6 @@ describe('online chat UI contract', () => {
 		const sidebar = source('shared/ui/Sidebar.tsx'); /* sidebar 表示sidebar。 */
 		expect(sidebar).toContain("id: 'chat'");
 		expect(sidebar).toContain('onToggleCollapsed');
-		expect(sidebar).toContain('collapsed ? \'w-16\' : \'w-64\'');
+		expect(sidebar).toContain("collapsed ? 'w-[72px]' : 'w-[240px]'");
 	} /* 测试回调断言侧边栏折叠控制和聊天主导航入口。 */);
 } /* 测试套件回调汇总聊天页面结构契约。 */);

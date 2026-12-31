@@ -15,6 +15,106 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.5.4", "versionCode 122 · 2027-01-01",
+                    "· 「显示」分段恢复为 跟随系统 / 浅色 / 深色 / 跟随壁纸 四项，跟随系统不再被误显示成跟随壁纸\\n"
+                    + "· 跟随壁纸在没有可用壁纸时改为先取原生系统深浅判定，避免部分机型 WebView 配色查询失灵而变浅\\n"
+                    + "· 排查修复：深色模式下选「跟随壁纸」变浅色的问题"},
+            {"v1.5.3", "versionCode 121 · 2027-01-01",
+                    "· 「更多」抽屉重新排版：原生工具收进同一张分组卡片，磁贴更紧凑，壁纸模式下不再透出背后文字\n"
+                    + "· 自动备份升级为底部卡片：状态卡 + 开关 + 7/14/30 天分段周期 + 充电 / WiFi 开关 + 立即备份\n"
+                    + "· 保活健康升级为底部卡片：三项 7 天统计磁贴、状态提示、最近记录与清零统计\n"
+                    + "· 桌面小组件升级为底部卡片：显示项开关与点击目标分段选择，修改后立即刷新"},
+            {"v1.5.2", "versionCode 120 · 2027-01-01",
+                    "· 顶栏只保留「刷新」，原「工具」「备份」全部并入底部导航栏的「更多」抽屉\n"
+                    + "· 「更多」新增原生工具分区：常用工具 / 备份与恢复 / 设置与诊断 三组磁贴排列\n"
+                    + "· 自动备份磁贴直接显示「每 N 天 · 开」或「已关闭」，点开即可切换与立即备份\n"
+                    + "· 发现新版本时在「更多」抽屉顶部显示更新横幅，检测更新磁贴同步亮起红点"},
+            {"v1.5.1", "versionCode 119 · 2027-01-01",
+                    "· 尝试把顶栏「工具」「备份」合并进顶栏「更多」按钮（已在 v1.5.2 调整为底部「更多」抽屉）"},
+            {"v1.5.0", "versionCode 118 · 2027-01-01",
+                    "· 账号卡片显示登录令牌剩余天数，3 天内到期每天提醒一次重新授权\\n"
+                    + "· 新增自动备份：默认每 7 天备份、保留最近 2 份，支持仅充电 / 仅 WiFi，也可完全关闭\\n"
+                    + "· 重试中心支持批量重试 / 批量忽略确定性失败，新增近 7 天失败趋势与操作历史\\n"
+                    + "· 卡密组支持单独低库存阈值、剩余库存 CSV 导出，导入与追加自动去重\\n"
+                    + "· AI 回复审计：可查看已发送 / 被拦截 / 转人工记录及每日上限提醒\\n"
+                    + "· 对账 CSV 按当前账号、状态与搜索词导出\\n"
+                    + "· 新增保活健康面板与桌面小组件显示项 / 点击目标设置\\n"
+                    + "· 同一异常 10 分钟内只提醒一次；横屏与大字体页面适配"},
+            {"v1.4.1", "versionCode 117 · 2027-01-01",
+                    "· 订单页「运营中心」升级为「发货失败重试中心」：按失败原因归类统计，支持一键立即重试与忽略\n"
+                    + "· 发货失败自动重试改为指数退避（1 分钟 / 4 分钟 / 10 分钟，最多 3 次），耗尽后转人工处理\n"
+                    + "· 敏感词风控、库存不足、规则停售等确定性失败不再自动重试，修复后由用户手动立即重试\n"
+                    + "· 启动后静默检查 GitHub 新版本（12 小时节流），顶栏「工具」显示红点，工具菜单顶部直达新版本下载"},
+            {"v1.2.6", "versionCode 102 · 2026-12-31",
+                    "· 会话列表未读数字徽标移到头像右上角，带白色描边，不再挤在消息末尾与商品图之间\n"
+                    + "· 未读徽标改用 iOS 系统红 #FF3B30，与整体配色一致"},
+            {"v1.2.5", "versionCode 101 · 2026-12-31",
+                    "· 重排聊天会话列表右侧：时间与删除按钮同排对齐，不再与商品缩略图重叠\n"
+                    + "· 删除按钮改为无边框轻量图标，移除常驻红色圆圈白底，点击更克制\n"
+                    + "· 聊天视口额外避让悬浮底栏，最后一条会话与输入区不再被底栏遮挡"},
+            {"v1.2.4", "versionCode 100 · 2026-12-31",
+                    "· 修复「更多」底部面板中主题切换行与其他行图标、文字和分隔线不对齐的问题\n"
+                    + "· 修复底部悬浮导航栏周围的灰色边缘，改为干净白色胶囊与柔和投影\n"
+                    + "· 玻璃功能层高光改为白色并减淡阴影，避免 Android WebView 下出现灰晕"},
+            {"v1.2.3", "versionCode 99 · 2026-12-31",
+                    "· 前端测试套件全量修复并通过（96 个测试文件 / 553 项用例，0 失败）\n"
+                    + "· 主题偏好默认恢复跟随系统；新建账号级付款发货规则不再默认授权全部商品，需显式确认\n"
+                    + "· 正则预检支持局部标志组 (?i:...) / (?-i:...)，不再误拦合法规则\n"
+                    + "· 语音互斥事件兼容新旧事件名；修复图片字段占位、按钮与卡密/账号页面文案\n"
+                    + "· 硬编码阴影色改为设计令牌，深色中性灰与高对比品牌蓝契约保持通过"},
+            {"v1.2.2", "versionCode 98 · 2026-12-31",
+                    "· 按 GitHub Apple design skill（2025+ HIG / Liquid Glass）整体重做前端后台与安卓原生壳\\n"
+                    + "· 统一 2025 系统蓝 #0088FF / #0091FF 与填充 #0A6FE0，连续圆角、分组表面与发丝分隔线\\n"
+                    + "· 玻璃仅用于导航栏、悬浮标签栏与弹窗；内容卡片改为不透明表面，保留壁纸透明度穿透\\n"
+                    + "· 原生底部菜单改 iOS Sheet（抓手 + 分组列表 + iOS 开关），原生二级页顶栏随深浅主题联动\\n"
+                    + "· 保留绿色勾选、全能 AI 紫色标签、开屏 logo、原菜单结构与全部功能"},
+            {"v1.2.1", "versionCode 97 · 2026-12-31",
+                    "· 精修 iOS 原生顶栏：状态栏与导航栏同色，消除顶部深色硬边\\n"
+                    + "· 标题行改为 App 小图标 + 17sp 标题 + 圆角成组操作按钮（工具 / 备份 / 刷新），不再散排\\n"
+                    + "· 状态改为浅绿胶囊并随在线 / 维护 / 异常自动换色，作者署名点击可复制闲鱼号；深浅主题同步切换"},
+            {"v1.2.0", "versionCode 96 · 2026-12-31",
+                    "· 参考 Apple HIG 全局换肤为 iOS 原生风格：systemBlue 主色、systemGroupedBackground 分组底色、\\n"
+                    + "  systemGreen/Orange/Red/Purple 状态色、发丝分隔线、更大圆角与 SF 字体栈\\n"
+                    + "· 原生顶栏改为浅底白导航栏 + 细分隔线 + 蓝色操作；底部标签栏选中态统一为系统蓝\\n"
+                    + "· 深浅色主题同步按 iOS 深色系统色重设；保留壁纸穿透、绿色勾选、原菜单与全部功能"},
+            {"v1.1.89", "versionCode 95 · 2026-12-31",
+                    "· 全能 AI 紫色标签与底部 AI 图标统一为同一紫色系，描边与阴影更柔和协调\\n"
+                    + "· 修复账号管理页卡片不随壁纸透明度变化的问题：移除强制 84% 不透明的可读性遮罩，卡片重新跟随壁纸滑块"},
+            {"v1.1.88", "versionCode 94 · 2026-12-31",
+                    "· 「AI·全能」标签改为专属紫色实心徽章，与普通「AI助手」浅蓝标签一眼区分\\n"
+                    + "· 账号管理页布局优化：窄屏搜索框与扫码添加按钮同行，账号卡片上移，首屏更紧凑\\n"
+                    + "· 自动发货统计圆点改为醒目绿色，统计卡片与账号卡片增加壁纸可读性保护"},
+            {"v1.1.87", "versionCode 93 · 2026-12-31",
+                    "· 修复账号卡片不显示「AI·全能」的问题：账号列表合并 AI 设置时遗漏 ai_omni_enabled，导致始终显示旧标签\n"
+                    + "· 移除与全能 AI 重复的「全场景客服」模式：工作模式只保留「仅砍价 / 全能 AI」\n"
+                    + "· 历史全场景客服账号自动升级为全能 AI，保留原有数据与配置；账号卡片统一显示「AI·全能」/「AI助手」"},
+            {"v1.1.86", "versionCode 92 · 2026-12-31",
+                    "· AI 插件中心预置插件扩充至 13 个：新增节假日与放假、单位换算、空气质量、日期与年龄计算、快递单号识别、文本处理、随机选择、进制与时间戳\n"
+                    + "· 节假日与单位换算默认开启，其余按需一键开启；老用户升级后自动补齐新插件，不影响原有启停与配置\n"
+                    + "· 插件中心新增「全部 / 已启用 / 预置 / 自定义」筛选；自定义插件独立保留 20 个名额，单次 AI 支持同时注册最多 24 个插件工具\n"
+                    + "· 所有新增插件免密钥、纯本地或公开免费接口，附带离线兜底与结果试运行"},
+            {"v1.1.85", "versionCode 91 · 2026-12-31",
+                    "· AI 新增插件中心：预置天气查询、当前时间、精确计算、汇率换算、网络归属地 5 个插件，天气/时间/计算默认开启，其余一键开启\n"
+                    + "· 支持自定义 HTTP 插件：填写接口地址、参数、请求头与 API Key，AI 需要时自动调用；插件中心可直接试运行看结果\n"
+                    + "· 插件执行强制公网访问、超时与响应体积限制，密钥加密存储且不回显，防止误配探测内网\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
+            {"v1.1.84", "versionCode 90 · 2026-12-30",
+                    "· 合并「开屏样式」与「开屏持续时间」为「工具 → 更多设置与工具 → 开屏设置」，同页分组选择样式与时长，无需来回切换弹窗\n"
+                    + "· 菜单项直接显示当前风格与时长；白底圆形 logo 与持续时间选项保持不变\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
+            {"v1.1.83", "versionCode 89 · 2026-12-30",
+                    "· 修复开屏 logo 圆形内的黑边/灰底：改用白色圆形底叠加小鬼图标，三种开屏风格下均干净清爽\n"
+                    + "· 保留 v1.1.82 的开屏持续时间设置（跟随启动 / 2 秒 / 3 秒 / 5 秒，默认 2 秒）\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
+            {"v1.1.82", "versionCode 88 · 2026-12-30",
+                    "· 修复开屏圆形 logo 不显示：改用独立 PNG 品牌图标，避开 Android 8+ 自适应图标 XML 无法解码为位图的问题\n"
+                    + "· 新增「开屏持续时间」设置：可选跟随启动 / 2 秒 / 3 秒 / 5 秒，默认 2 秒，让小鬼 logo 完整可见；点击跳过仍可随时关闭\n"
+                    + "· 三种开屏风格均正常显示圆形小鬼 logo，霓虹与暖阳风格保留描边与泪滴装饰\n"
+                    + "· 签名不变，覆盖安装保留账号、订单、卡密、规则、壁纸与全部配置\n"
+            },
             {"v1.1.81", "versionCode 87 · 2026-12-30",
                     "· 修复开屏居中：霓虹光效与暖阳简约的徽章和文字改为整组屏幕正中，底部加载提示独立贴底\n"
                     + "· 极简黑开屏补回圆形小鬼 logo，位于「爱哭小鬼出品」上方并整体居中\n"
@@ -437,6 +537,7 @@ public class ChangelogActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(ThemeUtil.bg(this));
@@ -445,11 +546,11 @@ public class ChangelogActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(8), 0, dp(12), 0);
-        bar.setBackgroundColor(Color.parseColor("#0F172A"));
+        bar.setBackgroundColor(ThemeUtil.bar(this));
 
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(ThemeUtil.tintText(this));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(12), dp(12));
         back.setOnClickListener(v -> finish());
@@ -457,8 +558,8 @@ public class ChangelogActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setText("更新说明 · 版本历史");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextColor(ThemeUtil.text(this));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(null, Typeface.BOLD);
         bar.addView(title);
         root.addView(bar, new LinearLayout.LayoutParams(
@@ -479,7 +580,7 @@ public class ChangelogActivity extends Activity {
         checkLp.bottomMargin = dp(10);
         TextView checkBtn = new TextView(this);
         checkBtn.setText("检测更新 · 对接 GitHub 获取最新版");
-        checkBtn.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#38BDF8" : "#0284C7"));
+        checkBtn.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3AA5FF" : "#0A6FE0"));
         checkBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         checkBtn.setTypeface(null, Typeface.BOLD);
         checkCard.addView(checkBtn);
@@ -497,7 +598,7 @@ public class ChangelogActivity extends Activity {
 
             TextView head = new TextView(this);
             head.setText(v[0] + "   " + v[1]);
-            head.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#38BDF8" : "#0284C7"));
+            head.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3AA5FF" : "#0A6FE0"));
             head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             head.setTypeface(null, Typeface.BOLD);
             card.addView(head);

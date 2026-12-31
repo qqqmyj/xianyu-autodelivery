@@ -231,7 +231,7 @@ export const useRuleActions = ({
     return {
       name: defaultRuleName(trigger, itemLabel), trigger_type: trigger, cookie_id: cookieID, item_id: itemID,
       item_title: item?.item_title || '', item_keyword: itemLabel, card_group_id: 0, priority: 100, enabled: true,
-      config_json: trigger === 'review_missing_timeout' ? buildReviewConfig() : (trigger === 'order_paid' && !itemID ? JSON.stringify({ allow_all_items: true }) : '{}'),
+      config_json: trigger === 'review_missing_timeout' ? buildReviewConfig() : '{}',
       actions: cardActionsForTrigger(trigger),
       variants: trigger === 'review_missing_timeout' || trigger === 'order_created' ? [] : [emptyVariant()],
     };

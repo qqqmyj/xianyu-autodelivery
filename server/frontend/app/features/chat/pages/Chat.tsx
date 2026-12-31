@@ -22,7 +22,7 @@ import type { NetworkInfo } from '../../../../shared/browser/network';
 import { showToast } from '../../../../shared/browser/toast';
 
 // composerIconButtonClass 统一输入栏图标按钮的移动端紧凑尺寸；桌面端保持舒适触控与阻尼按压手感。
-const composerIconButtonClass = 'flex h-9 w-9 items-center justify-center rounded-[9px] text-slate-500 transition-all duration-150 hover:bg-surface-subtle hover:text-ink  disabled:opacity-40 sm:h-10 sm:w-10';
+const composerIconButtonClass = 'ios-icon-btn h-9 w-9 rounded-full disabled:opacity-40 sm:h-10 sm:w-10';
 // composerIconClass 统一输入栏图标大小，避免移动端图标相对按钮显得过大。
 const composerIconClass = 'h-4 w-4 sm:h-[18px] sm:w-[18px]';
 
@@ -110,10 +110,10 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
   if (loading) return <div className="chat-viewport flex items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-ink/50" /></div>;
 
   return (
-    <section className="chat-viewport flex h-screen w-full min-w-0 flex-col overflow-hidden bg-surface">
+    <section className="chat-viewport flex h-screen w-full min-w-0 flex-col overflow-hidden bg-canvas">
       {/* 方案 1 极简单行顶栏：左侧分账号独立 Tab，右侧实时同步状态与通知 */}
-      <header className="flex h-[52px] shrink-0 items-center justify-between gap-4 border-b border-line bg-surface px-3 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" role="tablist" aria-label="聊天账号">
+      <header className="ios-chrome flex h-[54px] shrink-0 items-center justify-between gap-3 border-b border-line/60 px-3 sm:px-5">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full bg-surface-subtle p-1" role="tablist" aria-label="聊天账号">
           {accounts.map(/* 当前回调处理集合中的单个元素。 */ account => {
             const active = account.id === activeAccountID;
             const unread = unreadForAccount(account.id);
@@ -122,8 +122,8 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
             const reconnecting = account.runtime_state === 'reconnecting' || account.runtime_state === 'starting' || account.runtime_state === 'connecting';
             return (
               <button key={account.id} type="button" role="tab" aria-selected={active} onClick={/* 当前回调切换账号并回到移动端会话列表，避免把旧账号的消息面板带到新账号。 */ () => { setActiveAccountID(account.id); showList(); }}
-                className={`relative flex h-[52px] shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs transition-colors sm:gap-2 sm:text-[13px] ${active ? 'border-brand font-semibold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-emerald-500' : reconnecting ? 'bg-amber-500' : 'bg-slate-300'}`} />
+                className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] transition-colors sm:gap-2 sm:px-3.5 sm:text-[13px] ${active ? 'bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(var(--color-shadow)/0.08)]' : 'font-medium text-muted hover:text-ink'}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-success-500' : reconnecting ? 'bg-warning-500' : 'bg-neutral-300'}`} />
                 <span className="max-w-32 truncate">{account.nickname || account.remark || account.id}</span>
                 {unread > 0 && <span aria-label={`未读消息 ${unreadLabel} 条`} className={unreadBadgeClassName(unread)}>{unreadLabel}</span>}
               </button>
@@ -133,7 +133,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
         <div className="flex shrink-0 items-center gap-1.5">
           <BrowserNotificationToggle />
           <div className="flex items-center gap-1 rounded-full px-1.5 py-1 text-[11px] font-medium text-muted" title={liveState === 'online' ? '消息实时同步正常' : liveState === 'connecting' ? '消息同步连接中' : '消息同步已断开'}>
-            <span className={`h-1.5 w-1.5 rounded-full ${liveState === 'online' ? 'bg-emerald-500' : liveState === 'connecting' ? 'bg-amber-500' : 'bg-red-500'}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${liveState === 'online' ? 'bg-success-500' : liveState === 'connecting' ? 'bg-warning-500' : 'bg-danger-500'}`} />
             <span className="hidden sm:inline">{liveState === 'online' ? '实时同步' : liveState === 'connecting' ? '连接中' : '已断开'}</span>
           </div>
           <div className="flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2 py-1 text-[11px] font-medium text-muted" title="当前手机网络（WiFi / 移动流量）">
@@ -160,24 +160,24 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
               window.history.pushState({}, '', '/app/accounts');
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}
-            className="ios-btn-primary mt-5 inline-flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-[13px]"
+            className="ios-btn-primary mt-5 inline-flex h-10 items-center gap-2 px-5 text-[14px]"
           >
             前往账号管理 · 扫码加号
           </button>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 overflow-hidden grid-cols-1 lg:grid-cols-[312px_minmax(0,1fr)]">
-          <aside className={`${mobilePane === 'list' ? 'flex' : 'hidden lg:flex'} min-h-0 flex-col border-r border-line bg-canvas`}>
-            <div className="space-y-2 border-b border-line p-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <aside className={`${mobilePane === 'list' ? 'flex' : 'hidden lg:flex'} min-h-0 flex-col border-r border-line/60 bg-surface`}>
+            <div className="space-y-2 border-b border-line/60 p-3">
+              <div className="ios-search-wrap">
+                <Search className="ios-search-icon" aria-hidden="true" />
                 <input value={search} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setSearch(event.target.value)} placeholder="搜索用户、商品或消息"
-                  className="h-9 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10" />
+                  className="ios-input ios-search h-10 w-full text-[14px]" />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <div className="flex min-w-0 items-center gap-0.5">
                   <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setUnreadOnly(/* 当前回调处理用户交互或异步状态变化。 */ value => !value)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${unreadOnly ? 'bg-brand text-white shadow-xs' : 'text-muted hover:bg-surface-subtle hover:text-ink'}`}>
+                    className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${unreadOnly ? 'bg-brand-fill text-white shadow-sm' : 'text-muted hover:bg-surface-subtle hover:text-ink'}`}>
                     {unreadOnly ? '只看未读' : '全部会话'}
                   </button>
                   <button type="button" title="一键清理所有账号的未读小红点" aria-label="一键清理小红点" disabled={clearingUnread} onClick={/* 当前回调一次清理全部账号未读红点并同步闲鱼已读。 */ () => {
@@ -193,7 +193,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                         showToast('清理小红点失败，请重试', 'error');
                       },
                     );
-                  }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60">
+                  }} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60">
                     {clearingUnread ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />}
                     一键清红点
                   </button>
@@ -211,38 +211,38 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                       showToast('刷新会话失败，请重试', 'error');
                     },
                   );
-                }} className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-surface-subtle hover:text-ink    disabled:opacity-60">
+                }} className="ios-icon-btn h-8 w-8 rounded-full disabled:opacity-60">
                   <RefreshCw className={`h-3.5 w-3.5 ${sessionsRefreshing ? 'animate-spin' : ''}`} />
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="chat-list-scroll min-h-0 flex-1 overflow-y-auto">
               {filteredSessions.map(/* 当前回调处理集合中的单个元素。 */ session => (
 				<ConversationListItem key={session.chat_id} session={session} active={session.chat_id === activeChatID} formatClock={formatClock} onSelect={/* 当前回调选中会话并进入移动端消息面板。 */ () => { setActiveChatID(session.chat_id); openChat(); }} onDelete={/* 当前回调打开会话删除确认框且不触发选择按钮。 */ () => openDeleteDialog(session)} deleteDisabled={sending && session.chat_id === activeChatID} />
               ))}
               {filteredSessions.length === 0 && <div className="px-6 py-16 text-center text-sm text-slate-400">当前账号暂无匹配会话</div>}
               {hasMoreContacts && !search && !unreadOnly && <div className="flex justify-center p-4">
                 <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void loadMoreContacts()} disabled={contactsLoading}
-                  className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink  disabled:opacity-50">
+                  className="flex h-9 items-center gap-2 rounded-full bg-surface-subtle px-4 text-[13px] font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-50">
                   {contactsLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{contactsLoading ? '正在加载' : '加载更多历史联系人'}
                 </button>
               </div>}
             </div>
           </aside>
 
-          <div className={`relative ${mobilePane === 'list' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-surface-subtle`}>
+          <div className={`relative ${mobilePane === 'list' ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-canvas`}>
             {selectedSession ? (
               <>
-                <div className="flex h-[56px] shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:px-5">
-                  <button type="button" aria-label="返回会话列表" onClick={/* 当前回调在移动端从消息详情返回会话列表。 */ showList} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-slate-500 transition hover:bg-surface-subtle hover:text-ink  lg:hidden">
+                <div className="ios-chrome flex h-[54px] shrink-0 items-center gap-2 border-b border-line/60 px-3 sm:px-5">
+                  <button type="button" aria-label="返回会话列表" onClick={/* 当前回调在移动端从消息详情返回会话列表。 */ showList} className="ios-icon-btn h-9 w-9 shrink-0 rounded-full lg:hidden">
                     <ChevronLeft className="h-5 w-5" />
                   </button>
                   <div className="min-w-0 flex items-baseline gap-2">
                     <div className="truncate text-[14.5px] font-semibold tracking-tight text-ink">{selectedSession.peer_name || selectedSession.peer_user_id}</div>
                     <span className="hidden truncate font-mono text-[11px] text-muted sm:inline">ID: {selectedSession.peer_user_id}</span>
                   </div>
-                  <span className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${activeAccount?.runtime_state === 'online' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-line bg-surface-subtle text-slate-500'}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${activeAccount?.runtime_state === 'online' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                  <span className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${activeAccount?.runtime_state === 'online' ? 'bg-success-100 text-success-800' : 'bg-surface-subtle text-muted'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${activeAccount?.runtime_state === 'online' ? 'bg-success-500' : 'bg-neutral-400'}`} />
                     {activeAccount?.runtime_state === 'online' ? '账号在线' : '账号离线'}
                   </span>
                 </div>
@@ -309,7 +309,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                   {messagesLoading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-ink/50" /></div> : <>
                     {hasOlder && <div className="flex justify-center pb-1">
                       <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void loadOlderMessages()} disabled={olderLoading}
-                        className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-neutral-300 hover:text-ink  disabled:opacity-50">
+                        className="flex h-9 items-center gap-2 rounded-full bg-surface-subtle px-4 text-[13px] font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-50">
                         {olderLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{olderLoading ? '正在加载' : '加载更早消息'}
                       </button>
                     </div>}
@@ -323,7 +323,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                         <div key={message.message_key} className="flex justify-center py-1">
                           <div className="max-w-[calc(100%-1rem)] whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-center text-xs leading-5 text-slate-500 [overflow-wrap:anywhere] sm:max-w-[82%] sm:px-4">
                             {renderXianyuText(message.content)}
-                            <div className="mt-1 text-[10px] text-slate-400">{messageTime(message.sent_at)}</div>
+                            <div className="mt-1 text-[11px] text-slate-400">{messageTime(message.sent_at)}</div>
                           </div>
                         </div>
                       );
@@ -334,11 +334,11 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                           {selectedSession.peer_avatar_url ? <img src={selectedSession.peer_avatar_url} alt={selectedSession.peer_name || '用户'} className="h-full w-full object-cover" /> : <UserRound className="m-1.5 h-5 w-5 text-slate-500 sm:m-2" />}
                         </div>}
                         <div className={`flex min-w-0 max-w-[78%] flex-col ${outgoing ? 'items-end' : 'items-start'} sm:max-w-[72%]`}>
-                          <div className="mb-1 px-1 text-[10px] font-semibold text-slate-400">{outgoing ? (activeAccount?.nickname || activeAccount?.remark || '我') : (selectedSession.peer_name || message.sender_name || selectedSession.peer_user_id)}</div>
+                          <div className="mb-1 px-1 text-[11px] font-semibold text-slate-400">{outgoing ? (activeAccount?.nickname || activeAccount?.remark || '我') : (selectedSession.peer_name || message.sender_name || selectedSession.peer_user_id)}</div>
                           {message.message_type === 'item' ? (
                             <ItemMessageCard content={message.content} outgoing={outgoing} />
                           ) : message.message_type === 'image' ? (
-                            <button type="button" title="点击预览大图" onClick={openLightbox.bind(null, message.message_key)} className={`block cursor-zoom-in overflow-hidden rounded-2xl border bg-surface p-1 text-left shadow-xs transition hover:shadow-md ${outgoing ? 'rounded-br-md border-neutral-300' : 'rounded-bl-md border-line'}`}>
+                            <button type="button" title="点击预览大图" onClick={openLightbox.bind(null, message.message_key)} className={`block cursor-zoom-in overflow-hidden rounded-[20px] border border-line/60 bg-surface p-1 text-left shadow-sm transition hover:shadow-md ${outgoing ? 'rounded-br-[6px]' : 'rounded-bl-[6px]'}`}>
                               <img src={message.content} alt="聊天图片" className="max-h-80 max-w-full rounded-xl object-contain" />
                             </button>
                           ) : message.message_type === 'video' ? (
@@ -346,11 +346,11 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                           ) : message.message_type === 'audio' ? (
                             <AudioMessage messageKey={message.message_key} src={message.content} outgoing={outgoing} initialDuration={message.media_duration} />
                           ) : (
-                            <div className={`max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[13.5px] leading-5 [overflow-wrap:anywhere] sm:px-4 sm:py-2.5 sm:leading-6 ${outgoing ? 'rounded-br-md bg-brand text-white shadow-[0_2px_8px_rgba(0,0,0,0.12)]' : 'rounded-bl-md border border-line bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>{renderXianyuText(message.content)}</div>
+                            <div className={`max-w-full whitespace-pre-wrap break-words rounded-[20px] px-3.5 py-2 text-[15px] leading-[1.42] [overflow-wrap:anywhere] sm:px-4 sm:py-2.5 ${outgoing ? 'rounded-br-[6px] bg-brand-fill text-white' : 'rounded-bl-[6px] bg-surface text-ink shadow-[0_1px_2px_rgb(var(--color-shadow)/0.04)]'}`}>{renderXianyuText(message.content)}</div>
                           )}
-                          <div className="mt-1 flex items-center gap-1 text-[10px] tabular-nums text-slate-400">
+                          <div className="mt-1 flex items-center gap-1 text-[11px] tabular-nums text-muted">
                             {messageTime(message.sent_at)}
-                            {outgoing && (message.status === 'failed' ? <AlertCircle className="h-3 w-3 text-red-500" aria-label="发送失败" /> : message.read_status === 2 ? <CheckCheck className="h-3 w-3 text-emerald-500" aria-label="对方已读" /> : message.status === 'sent' ? <Check className="h-3 w-3 text-slate-400" aria-label="已发送未读" /> : <Check className="h-3 w-3 text-slate-300" aria-label="发送中" />)}
+                            {outgoing && (message.status === 'failed' ? <AlertCircle className="h-3 w-3 text-danger-500" aria-label="发送失败" /> : message.read_status === 2 ? <CheckCheck className="h-3 w-3 text-brand" aria-label="对方已读" /> : message.status === 'sent' ? <Check className="h-3 w-3 text-muted" aria-label="已发送未读" /> : <Check className="h-3 w-3 text-slate-400" aria-label="发送中" />)}
                           </div>
                         </div>
                         {outgoing && <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-neutral-200 ring-2 ring-white sm:h-9 sm:w-9">
@@ -363,12 +363,12 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                 </div>
                 {error && <div className="flex items-center justify-between gap-3 border-t border-red-100 bg-red-50 px-5 py-2 text-xs font-medium text-red-700"><span>{error}</span>{retryAvailable && <button type="button" className="font-bold underline" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void retrySend()}>重试发送</button>}</div>}
                 {sendNotice && <div className="border-t border-amber-100 bg-amber-50 px-5 py-2 text-xs font-medium text-amber-800">{sendNotice}</div>}
-                <div className="relative z-10 shrink-0 border-t border-slate-200 bg-white p-2 shadow-chat-input sm:p-4">
+                <div className="chat-composer ios-chrome relative z-10 shrink-0 border-t border-line/60 p-2.5 sm:p-4">
                   <div className="mb-1 flex items-center gap-0.5 sm:mb-2 sm:gap-1">
                     <div className="relative">
                       <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setEmojiOpen(/* 当前回调处理用户交互或异步状态变化。 */ value => !value)} disabled={sending || activeAccount?.runtime_state !== 'online'} className={composerIconButtonClass} title="闲鱼表情"><Smile className={composerIconClass} /></button>
                       {emojiOpen && <div className="absolute bottom-9 left-0 z-30 w-[min(360px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl sm:bottom-11">
-                        <div className="mb-2 text-xs font-bold text-slate-500">全部表情</div>
+                        <div className="mb-2 text-[13px] font-semibold text-muted">全部表情</div>
                         <div className="grid max-h-72 grid-cols-6 gap-1 overflow-y-auto sm:grid-cols-8">
                           {xianyuEmojis.map(/* 当前回调处理集合中的单个元素。 */ ([name, file]) => <button key={name} type="button" title={`[${name}]`} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => { setDraft(/* 当前回调处理用户交互或异步状态变化。 */ value => value + `[${name}]`); setEmojiOpen(false); }} className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-slate-100"><img src={emojiURL(file)} alt={`[${name}]`} className="h-8 w-8 object-contain" /></button>)}
                         </div>
@@ -382,7 +382,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                       {quickReplyPanelOpen ? <PanelRightClose className={composerIconClass} /> : <PanelRightOpen className={composerIconClass} />}
                     </button>
                   </div>
-                  <div className="flex items-end gap-2 rounded-xl border border-line bg-canvas p-1.5 transition focus-within:border-brand focus-within:bg-surface focus-within:ring-2 focus-within:ring-brand/10 sm:gap-2.5 sm:p-2">
+                  <div className="flex items-end gap-1.5 rounded-[24px] border border-line/70 bg-surface p-1.5 transition focus-within:border-tint focus-within:shadow-[0_0_0_3px_rgb(var(--color-tint)/0.18)] sm:gap-2 sm:p-2">
                     <textarea value={draft} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setDraft(event.target.value)} rows={1} maxLength={2000} enterKeyHint="send"
                       onKeyDown={/* 当前回调处理 Enter 发送，并跳过中文输入法组词确认阶段。 */ event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend(); } }}
                       onPaste={/* 当前回调识别剪贴板中的图片并进入预览流程。 */ event => {
@@ -397,7 +397,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
                       }}
                       disabled={activeAccount?.runtime_state !== 'online'} placeholder={activeAccount?.runtime_state === 'online' ? '输入消息… (Enter 发送，Shift+Enter 换行)' : '账号离线，暂时无法发送'} title="Enter 发送，Shift + Enter 换行，Ctrl + V 粘贴图片"
                       className="max-h-24 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-ink outline-none disabled:cursor-not-allowed sm:max-h-32 sm:min-h-11 sm:py-2 sm:leading-6" />
-                    <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleSend()} disabled={!draft.trim() || sending || activeAccount?.runtime_state !== 'online'} className="ios-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] sm:h-10 sm:w-10" aria-label="发送消息">
+                    <button type="button" onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void handleSend()} disabled={!draft.trim() || sending || activeAccount?.runtime_state !== 'online'} className="ios-btn-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label="发送消息">
                       {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     </button>
                   </div>
@@ -405,9 +405,11 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center text-center">
-                <MessageCircleMore className="h-12 w-12 text-slate-300" />
-                <h3 className="mt-4 font-black text-slate-700">选择一个用户开始聊天</h3>
-                <p className="mt-1 text-sm text-slate-400">该账号的新消息会实时出现在左侧列表。</p>
+                <div className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-surface text-muted shadow-sm">
+                  <MessageCircleMore className="h-7 w-7" strokeWidth={1.75} />
+                </div>
+                <h3 className="mt-4 text-[17px] font-semibold text-ink">选择一个用户开始聊天</h3>
+                <p className="mt-1 text-[14px] text-muted">该账号的新消息会实时出现在左侧列表。</p>
               </div>
             )}
           </div>

@@ -13,8 +13,8 @@ export const unreadBadgeClassName = (count: number): string => {
   // normalized 保存用于区分单数字与多数字徽标的规范未读数量。
   const normalized = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
   return normalized < 10
-    ? 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold leading-none text-white'
-    : 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-none text-white';
+    ? 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-danger-500 text-[11px] font-bold leading-none text-white'
+    : 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger-500 px-1.5 text-[11px] font-bold leading-none text-white';
 };
 
 /** 将可确认的普通入站消息转换为平台已读回执。 */

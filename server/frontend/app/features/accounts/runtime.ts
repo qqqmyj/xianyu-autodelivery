@@ -1,4 +1,5 @@
 import type { AccountDetail } from './api';
+import { showBrowserNotification } from '../../../shared/browser/browserNotifications';
 import type { AccountRuntimeStatus } from './api';
 import type { AccountRuntimePresentation } from './types';
 
@@ -29,6 +30,10 @@ export const mergeAccountRuntimeStatuses = (
     runtime_connected: status.connected,
     runtime_updated_at: status.updated_at,
     verification_pending: status.verification_pending === true,
+    token_expires_at: status.token_expires_at || account.token_expires_at,
+    token_refresh_at: status.token_refresh_at || account.token_refresh_at,
+    token_refresh_status: status.token_refresh_status || account.token_refresh_status,
+    token_remaining_seconds: status.token_remaining_seconds ?? account.token_remaining_seconds,
   };
   },
 );
@@ -57,5 +62,37 @@ export const accountRuntimePresentation = (account: AccountDetail): AccountRunti
       return { label: '运行异常', badge: 'bg-red-100 text-red-700', dot: 'bg-red-500' };
     default:
       return { label: '状态检测中', badge: 'bg-gray-100 text-gray-600', dot: 'bg-gray-400' };
+  }
+};
+
+// tokenRemainingDays 计算令牌剩余有效天数；无有效过期信息时返回 null。
+export const tokenRemainingDays = (account: AccountDetail): number | null => {
+  if (typeof account.token_remaining_seconds === 'number' && account.token_remaining_seconds > 0) {
+    return Math.ceil(account.token_remaining_seconds / 86400);
+  }
+  const expires = Date.parse(account.token_expires_at || '');
+  if (!Number.isFinite(expires) || new Date(expires).getFullYear() < 2000) return null;
+  return Math.ceil((expires - Date.now()) / 86400000);
+};
+
+// notifyExpiringTokens 在令牌剩余不超过 3 天时每天提醒一次，同一账号每天只弹一条。
+export const notifyExpiringTokens = (accounts: AccountDetail[]): void => {
+  const today = new Date().toISOString().slice(0, 10);
+  for (const account of accounts) {
+    const days = tokenRemainingDays(account);
+    if (days === null || days > 3) continue;
+    const key = `xiaohuangyu.token_expiry_notified.${account.id}`;
+    try {
+      if (window.localStorage.getItem(key) === today) continue;
+    } catch { /* 无法访问本地存储时仍尝试提醒。 */ }
+    const name = account.nickname || account.remark || account.id.slice(0, 6);
+    const ok = showBrowserNotification({
+      title: days <= 0 ? '账号令牌已过期' : `账号令牌还剩 ${days} 天`,
+      body: `账号「${name}」的登录令牌即将失效，请到账号页重新扫码授权，避免自动发货中断。`,
+      tag: `token-expiry-${account.id}`,
+    });
+    if (ok) {
+      try { window.localStorage.setItem(key, today); } catch { /* 忽略存储失败。 */ }
+    }
   }
 };

@@ -55,7 +55,7 @@ export const QuickStartDrawer: React.FC<QuickStartDrawerProps> = ({
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-ink" />
             <span className="text-[15px] font-semibold tracking-tight text-ink">3 分钟极速上手教程</span>
-            <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+            <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
               新手必看
             </span>
           </div>
@@ -122,7 +122,7 @@ export const QuickStartDrawer: React.FC<QuickStartDrawerProps> = ({
             </p>
             {/* 微缩示意 */}
             <div className="rounded-lg border border-line bg-surface p-3 text-[11.5px] space-y-1.5">
-              <div className="flex items-center justify-between text-[10.5px] text-muted">
+              <div className="flex items-center justify-between text-[11px] text-muted">
                 <span>示例：文本类型发货库存</span>
                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">无限次复用</span>
               </div>

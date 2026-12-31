@@ -137,7 +137,11 @@ func (s *Server) exportCard(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch r.URL.Query().Get("scope") {
 	case cardsapp.ExportScopeUnsold:
-		export, err = s.cardsApplication().ExportUnsold(r.Context(), sess.UserID, cardID)
+		if r.URL.Query().Get("format") == "csv" {
+			export, err = s.cardsApplication().ExportUnsoldCSV(r.Context(), sess.UserID, cardID)
+		} else {
+			export, err = s.cardsApplication().ExportUnsold(r.Context(), sess.UserID, cardID)
+		}
 	case cardsapp.ExportScopeSold:
 		export, err = s.cardsApplication().ExportSold(r.Context(), sess.UserID, cardID)
 	default:

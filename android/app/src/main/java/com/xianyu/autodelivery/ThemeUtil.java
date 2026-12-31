@@ -56,19 +56,19 @@ public class ThemeUtil {
     }
 
     public static int bg(Context ctx) {
-        return Color.parseColor(isDark(ctx) ? "#0F172A" : "#F8FAFC");
+        return Color.parseColor(isDark(ctx) ? "#000000" : "#F2F2F7");
     }
 
     public static int card(Context ctx) {
-        return Color.parseColor(isDark(ctx) ? "#1E293B" : "#FFFFFF");
+        return Color.parseColor(isDark(ctx) ? "#1C1C1E" : "#FFFFFF");
     }
 
     public static int text(Context ctx) {
-        return Color.parseColor(isDark(ctx) ? "#E2E8F0" : "#0F172A");
+        return Color.parseColor(isDark(ctx) ? "#FFFFFF" : "#000000");
     }
 
     public static int muted(Context ctx) {
-        return Color.parseColor(isDark(ctx) ? "#94A3B8" : "#64748B");
+        return Color.parseColor("#8E8E93");
     }
 
     /** 按当前外观构造系统弹窗：深色模式使用深底浅字，避免浅灰字落在白色弹窗上。 */

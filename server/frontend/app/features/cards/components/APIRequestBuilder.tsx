@@ -342,7 +342,7 @@ export const APIRequestBuilder = ({
       <div className="space-y-2 rounded-xl border border-dashed border-blue-200 bg-white/70 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="text-sm font-bold text-gray-800" htmlFor="api-curl-import">从 cURL 导入</label>
-          <button type="button" onClick={importCurl} className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-blue-700">解析并填充</button>
+          <button type="button" onClick={importCurl} className="ios-btn-primary px-3.5 py-2 text-xs">解析并填充</button>
         </div>
         <textarea
           id="api-curl-import"

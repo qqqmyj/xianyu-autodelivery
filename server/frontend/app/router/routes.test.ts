@@ -18,13 +18,13 @@ describe('应用路由映射', /* 路由映射测试覆盖地址解析、反向�
     expect(routeFromLocation()).toBe('rules');
   });
 
-  test('API 管理地址解析为独立业务页面', /* 当前回调验证普通登录用户可直接进入 API 令牌管理页。 */ () => {
+  test('已下线的 API 管理地址安全回退到账号管理', /* 当前回调验证旧书签不会进入不存在的页面。 */ () => {
     Object.defineProperty(globalThis, 'window', { value: { location: { pathname: '/app/api-access' } }, configurable: true });
-    expect(routeFromLocation()).toBe('api-access');
+    expect(routeFromLocation()).toBe('accounts');
   });
 
-  test('未知地址安全回退到仪表盘', /* 当前回调验证非法地址不会产生未定义路由。 */ () => {
+  test('未知地址安全回退到账号管理', /* 当前回调验证非法地址不会产生未定义路由。 */ () => {
     Object.defineProperty(globalThis, 'window', { value: { location: { pathname: '/unknown' } }, configurable: true });
-    expect(routeFromLocation()).toBe('dashboard');
+    expect(routeFromLocation()).toBe('accounts');
   });
 });

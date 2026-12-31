@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/engine"
 	"xianyu-go/internal/notify"
 	"xianyu-go/internal/server"
 )
@@ -193,6 +194,44 @@ func (a *AIOps) CheckStockAlerts(ctx context.Context, userID int64, threshold in
 		}
 	}
 	rows.Close()
+	// 读取每个数据卡密组的独立阈值；有配置时按卡密组分别预警，否则沿用全局聚合阈值。
+	thresholds := map[int64]int64{}
+	if a.store.CardStockThresholds != nil {
+		if list, listErr := a.store.CardStockThresholds.List(ctx, userID); listErr == nil {
+			thresholds = list
+		}
+	}
+	if len(thresholds) > 0 {
+		stocks, stocksErr := a.store.Cards.DataCardStocks(ctx, userID)
+		if stocksErr != nil {
+			return 0, stocksErr
+		}
+		count := 0
+		for _, card := range stocks {
+			effective := threshold
+			if custom, ok := thresholds[card.CardID]; ok && custom > 0 {
+				effective = custom
+			}
+			if card.Remaining > effective {
+				continue
+			}
+			for _, accountID := range accountIDs {
+				key := "card:" + strconv.FormatInt(card.CardID, 10)
+				should, alertErr := a.store.StockAlerts.ShouldAlert(ctx, userID, accountID, "card", key, card.Remaining, 3600)
+				if alertErr != nil || !should {
+					continue
+				}
+				day := time.Now().Format("2006-01-02")
+				count += a.enqueueAccountAlert(ctx, accountID, notify.EventManualInterventionRequired,
+					fmt.Sprintf("【库存预警】卡密组「%s」仅剩 %d 条（阈值 %d），请及时补充。", card.Name, card.Remaining, effective),
+					"stock-alert:"+accountID+":"+key+":"+day+":"+strconv.FormatInt(card.Remaining, 10))
+				if markErr := a.store.StockAlerts.MarkAlerted(ctx, userID, accountID, "card", key, card.Remaining); markErr != nil && a.logger != nil {
+					a.logger.WarnContext(ctx, "写入库存预警状态失败", "err", markErr)
+				}
+			}
+		}
+		return count, nil
+	}
 	stock, stockErr := a.store.Cards.AvailableDataStock(ctx, userID)
 	if stockErr != nil || stock > threshold {
 		return 0, nil
@@ -294,11 +333,16 @@ func parseOpsTime(value string) (time.Time, bool) {
 
 // ExportOrdersCSV 导出账号订单对账 CSV（UTF-8 BOM，便于手机与 Excel 打开）。
 func (a *AIOps) ExportOrdersCSV(ctx context.Context, userID int64, cookieID string) ([]byte, error) {
+	return a.ExportOrdersCSVFiltered(ctx, userID, db.OrderListFilter{CookieID: cookieID})
+}
+
+// ExportOrdersCSVFiltered 按筛选条件导出当前用户的订单对账 CSV。
+func (a *AIOps) ExportOrdersCSVFiltered(ctx context.Context, userID int64, filter db.OrderListFilter) ([]byte, error) {
 	if a == nil || a.store == nil {
 		return nil, errAIOpsNotReady
 	}
-	if cookieID != "" {
-		if err := a.ensureOwner(ctx, userID, cookieID); err != nil {
+	if filter.CookieID != "" {
+		if err := a.ensureOwner(ctx, userID, filter.CookieID); err != nil {
 			return nil, err
 		}
 	}
@@ -308,7 +352,11 @@ func (a *AIOps) ExportOrdersCSV(ctx context.Context, userID int64, cookieID stri
 	_ = writer.Write([]string{"订单号", "账号", "商品标题", "商品ID", "买家ID", "规格", "数量", "金额", "状态", "已自动发货", "创建时间", "付款时间", "发货时间"})
 	offset := 0
 	for {
-		rows, _, err := a.store.Orders.ListForUser(ctx, db.OrderListFilter{UserID: userID, CookieID: cookieID, Limit: 200, Offset: offset})
+		pageFilter := filter
+		pageFilter.UserID = userID
+		pageFilter.Limit = 200
+		pageFilter.Offset = offset
+		rows, _, err := a.store.Orders.ListForUser(ctx, pageFilter)
 		if err != nil {
 			return nil, err
 		}
@@ -328,6 +376,68 @@ func (a *AIOps) ExportOrdersCSV(ctx context.Context, userID int64, cookieID stri
 	}
 	writer.Flush()
 	return buf.Bytes(), writer.Error()
+}
+
+// ListPlugins 列出用户的全部预置与自定义 AI 插件。
+func (a *AIOps) ListPlugins(ctx context.Context, userID int64) ([]db.AIPluginRow, error) {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil {
+		return nil, errAIOpsNotReady
+	}
+	return a.store.AIPlugins.List(ctx, userID)
+}
+
+// GetPlugin 按主键读取一条 AI 插件，严格按用户隔离。
+func (a *AIOps) GetPlugin(ctx context.Context, userID, id int64) (*db.AIPluginRow, error) {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil {
+		return nil, errAIOpsNotReady
+	}
+	return a.store.AIPlugins.Get(ctx, userID, id)
+}
+
+// SavePlugin 新增或更新一条 AI 插件，禁止覆盖他人插件。
+func (a *AIOps) SavePlugin(ctx context.Context, row *db.AIPluginRow, clearKey bool) error {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil || row == nil {
+		return errAIOpsNotReady
+	}
+	clone := *row
+	clone.UserID = row.UserID
+	return a.store.AIPlugins.Save(ctx, &clone, clearKey)
+}
+
+// SetPluginEnabled 切换 AI 插件启用状态。
+func (a *AIOps) SetPluginEnabled(ctx context.Context, userID, id int64, enabled bool) error {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil {
+		return errAIOpsNotReady
+	}
+	return a.store.AIPlugins.SetEnabled(ctx, userID, id, enabled)
+}
+
+// DeletePlugin 删除用户的一条 AI 插件。
+func (a *AIOps) DeletePlugin(ctx context.Context, userID, id int64) error {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil {
+		return errAIOpsNotReady
+	}
+	return a.store.AIPlugins.Delete(ctx, userID, id)
+}
+
+// TestPlugin 试运行一条 AI 插件并返回紧凑 JSON 事实。
+func (a *AIOps) TestPlugin(ctx context.Context, userID int64, row *db.AIPluginRow, args map[string]any) (string, error) {
+	if a == nil || a.store == nil || a.store.AIPlugins == nil || row == nil {
+		return "", errAIOpsNotReady
+	}
+	plugin := *row
+	plugin.UserID = userID
+	if row.ID > 0 {
+		saved, err := a.store.AIPlugins.Get(ctx, userID, row.ID)
+		if err != nil {
+			return "", err
+		}
+		plugin = *saved
+		if strings.TrimSpace(row.APIKey) != "" {
+			plugin.APIKey = strings.TrimSpace(row.APIKey)
+		}
+	}
+	return engine.ExecuteAIPluginForTest(ctx, plugin, args), nil
 }
 
 var _ server.AIOpsPort = (*AIOps)(nil)

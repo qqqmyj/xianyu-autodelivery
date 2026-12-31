@@ -165,3 +165,33 @@ describe('showBrowserNotification 提示音', /* 当前测试组验证通知弹�
     vi.unstubAllGlobals();
   });
 });
+
+describe('独立 App 原生通知桥', /* 当前测试组验证 WebView 内铃铛开关改走原生系统通知。 */ () => {
+  afterEach(/* 当前回调清理原生桥与全局替身。 */ () => {
+    delete (window as unknown as { XianyuStatus?: unknown }).XianyuStatus;
+    vi.unstubAllGlobals();
+    testLocalStorage.clear();
+  });
+
+  test('WebView 没有 Notification API 时开关可用并转发原生通知', /* 当前回调验证铃铛不再因环境不支持而无反应。 */ async () => {
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: testLocalStorage });
+    testLocalStorage.clear();
+    vi.stubGlobal('Notification', undefined);
+    // onBrowserNotify 记录转发给原生系统的通知内容。
+    const onBrowserNotify = vi.fn();
+    (window as unknown as { XianyuStatus?: unknown }).XianyuStatus = { onBrowserNotify };
+
+    expect(getBrowserNotificationPermission()).toBe('granted');
+    // result 是开启通知偏好后的最终状态。
+    const result = await updateBrowserNotificationPreference(true);
+    expect(result).toEqual({ enabled: true, permission: 'granted' });
+    expect(readBrowserNotificationEnabled()).toBe(true);
+    expect(showBrowserNotification({ title: '买家A', body: '在吗' })).toBe(true);
+    expect(onBrowserNotify).toHaveBeenCalledWith('买家A', '在吗');
+
+    // hookResult 验证聊天页铃铛能显示为已开启且可操作。
+    const { result: hookResult } = renderHook(/* 当前回调渲染通知偏好 Hook。 */ () => useBrowserNotificationPreference());
+    expect(hookResult.current.supported).toBe(true);
+    expect(hookResult.current.enabled).toBe(true);
+  });
+});

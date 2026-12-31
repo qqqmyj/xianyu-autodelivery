@@ -19,7 +19,7 @@ interface AudioMessageProps {
 type AudioPlaybackState = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
 /** audioPlaybackEventName 是同页语音播放器之间广播互斥播放请求的事件名称。 */
-const audioPlaybackEventName = 'xiaohuangyu:chat-audio-play';
+const audioPlaybackEventNames = ['xiaohuangyu:chat-audio-play', 'ydisks:chat-audio-play'] as const;
 
 /** waveformBars 保存紧凑语音波形的相对高度，避免用随机布局造成每次渲染跳动。 */
 const waveformBars = [6, 10, 15, 8, 17, 12, 7, 16, 11, 6, 14, 9];
@@ -60,7 +60,9 @@ export function formatAudioTime(seconds: number): string {
 
 /** announceAudioPlayback 通知同一聊天页的其他语音暂停，messageKey 标识新取得播放权的消息。 */
 function announceAudioPlayback(messageKey: string): void {
-  window.dispatchEvent(new CustomEvent<string>(audioPlaybackEventName, { detail: messageKey }));
+  for (const eventName of audioPlaybackEventNames) {
+    window.dispatchEvent(new CustomEvent<string>(eventName, { detail: messageKey }));
+  }
 }
 
 /** AudioMessage 提供 AMR 延迟解码、播放/暂停、进度反馈、失败重试及组件卸载清理。 */
@@ -102,8 +104,10 @@ export const AudioMessage: React.FC<AudioMessageProps> = ({ messageKey, src, out
       const player = playerRef.current;
       if (activeMessageKey !== messageKey && player?.isPlaying()) player.pause();
     };
-    window.addEventListener(audioPlaybackEventName, pauseForOtherMessage);
-    return /* 当前清理回调移除播放器互斥事件监听。 */ () => window.removeEventListener(audioPlaybackEventName, pauseForOtherMessage);
+    for (const eventName of audioPlaybackEventNames) window.addEventListener(eventName, pauseForOtherMessage);
+    return /* 当前清理回调移除播放器互斥事件监听。 */ () => {
+      for (const eventName of audioPlaybackEventNames) window.removeEventListener(eventName, pauseForOtherMessage);
+    };
   }, [messageKey]);
 
   /** 播放期间轮询解码器进度；暂停、结束或卸载时立即清理定时器。 */

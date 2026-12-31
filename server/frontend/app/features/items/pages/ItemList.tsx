@@ -432,7 +432,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${accountFilter === '' ? 'bg-brand text-on-contrast shadow-xs' : 'wp-readable bg-surface text-ink border border-line/70'}`}
           >
             <span>全部账号</span>
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${accountFilter === '' ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{items.length}</span>
+            <span className={`rounded-md px-1.5 py-0.5 text-[11px] ${accountFilter === '' ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{items.length}</span>
           </button>
           {accounts.map(account => {
             const active = accountFilter === account.id;
@@ -449,7 +449,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 className={`inline-flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all ${active ? 'bg-brand text-on-contrast shadow-xs' : 'wp-readable bg-surface text-ink border border-line/70'}`}
               >
                 <span className="truncate">{label}</span>
-                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{count}</span>
+                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] ${active ? 'bg-white/20 text-on-contrast' : 'bg-surface-subtle text-ink/75'}`}>{count}</span>
               </button>
             );
           })}
@@ -560,16 +560,16 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                               <Box className="w-8 h-8" />
                           </div>
                       )}
-                      <div className="absolute top-1.5 left-1.5 bg-black/75 backdrop-blur-md text-pure-white text-xs font-extrabold px-2 py-0.5 rounded-md shadow-sm [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+                      <div className="absolute top-1.5 left-1.5 bg-black/75 backdrop-blur-md text-pure-white text-xs font-extrabold px-2 py-0.5 rounded-md shadow-sm ios-media-shadow">
                           {formatItemPrice(item.item_price)}
                       </div>
                   </div>
                   <h3 className="font-bold text-ink line-clamp-2 text-xs mb-1.5 h-8 leading-4">{item.item_title}</h3>
-                  <div className="mb-1.5 inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-extrabold text-brand" title={accountNickname(item.cookie_id)}>
+                  <div className="mb-1.5 inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-md bg-brand/10 px-2 py-0.5 text-[11px] font-extrabold text-brand" title={accountNickname(item.cookie_id)}>
                     <User className="h-3 w-3 shrink-0" />
                     <span className="min-w-0 truncate whitespace-nowrap">{accountNickname(item.cookie_id)}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[10px] text-muted mb-1">
+                  <div className="flex justify-between items-center text-[11px] text-muted mb-1">
                       <span className="bg-surface-subtle px-1.5 py-0.5 rounded truncate max-w-[88px]">ID: {item.item_id}</span>
                       <span className={`inline-flex items-center gap-1 font-bold ${hasRule ? 'text-emerald-600' : 'text-amber-600'}`}>
                         {hasRule ? <CheckCircle2 className="w-3 h-3" /> : <CircleDashed className="w-3 h-3" />}
@@ -577,7 +577,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                       </span>
                   </div>
                   {formatItemTime(item.created_at) && (
-                    <div className="mb-1.5 inline-flex items-center gap-1 text-[10px] text-muted/80">
+                    <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] text-muted/80">
                       <Clock className="h-3 w-3 shrink-0" />
                       <span>发布于 {formatItemTime(item.created_at)}</span>
                     </div>
@@ -674,7 +674,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 <h3 className="text-xl font-extrabold text-gray-900">编辑商品</h3>
                 <p className="text-xs text-gray-500 mt-1">ID: {selectedItem.item_id}</p>
               </div>
-              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowEditModal(false)} className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
+              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowEditModal(false)} className="ios-icon-btn h-10 w-10">
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
@@ -702,7 +702,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 <h3 className="text-xl font-extrabold text-gray-900">添加商品</h3>
                 <p className="text-xs text-gray-500 mt-1">手动建立商品与自动发货规则的关联</p>
               </div>
-              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowAddModal(false)} className="p-2 rounded-xl hover:bg-gray-100 transition-colors" title="关闭">
+              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowAddModal(false)} className="ios-icon-btn h-10 w-10" title="关闭">
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
@@ -751,7 +751,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 <h3 className="text-xl font-extrabold text-gray-900">发布商品到闲鱼</h3>
                 <p className="text-xs text-gray-500 mt-1">支持单规格和多规格；多规格按组合维护价格与库存。</p>
               </div>
-              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowPublishModal(false)} className="p-2 rounded-xl hover:bg-gray-100 transition-colors" title="关闭">
+              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowPublishModal(false)} className="ios-icon-btn h-10 w-10" title="关闭">
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
@@ -904,7 +904,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                 <h3 className="text-xl font-extrabold text-gray-900">批量铺货</h3>
                 <p className="text-xs text-gray-500 mt-1">上传商品表格和图片 zip，先预检，再逐条发布到闲鱼。</p>
               </div>
-              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void closeBatchModal()} className="p-2 rounded-xl hover:bg-gray-100 transition-colors" title="关闭">
+              <button onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void closeBatchModal()} className="ios-icon-btn h-10 w-10" title="关闭">
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
@@ -923,7 +923,7 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
                       <button
                         type="button"
                         onClick={downloadPublishTemplate}
-                        className="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-sm font-extrabold text-white hover:bg-blue-700"
+                        className="shrink-0 ios-btn-primary px-4 py-2.5 text-sm"
                       >
                         下载CSV模板
                       </button>

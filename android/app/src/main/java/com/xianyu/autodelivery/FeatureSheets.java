@@ -1,0 +1,503 @@
+package com.xianyu.autodelivery;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * 原生新增功能的底部卡片：自动备份、保活健康与桌面小组件。
+ * 统一为圆角底部卡片 + 分组列表 + 状态胶囊，替代系统默认的纯文字列表弹窗，与网页「更多」抽屉风格一致。
+ */
+public final class FeatureSheets {
+    private static final int COLOR_SUCCESS = Color.parseColor("#34C759");
+    private static final int COLOR_WARNING = Color.parseColor("#FF9F0A");
+    private static final int COLOR_DANGER = Color.parseColor("#FF3B30");
+    private static final int COLOR_GRAY = Color.parseColor("#8E8E93");
+
+    private FeatureSheets() {
+    }
+
+    private static int dp(Context ctx, float value) {
+        return (int) (value * ctx.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static GradientDrawable rounded(int color, float radius, Context ctx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    /** blend 按比例把前景色混到背景色上，生成柔和的浅色底。 */
+    private static int blend(int fg, int bg, double ratio) {
+        int r = (int) (Color.red(fg) * ratio + Color.red(bg) * (1 - ratio));
+        int g = (int) (Color.green(fg) * ratio + Color.green(bg) * (1 - ratio));
+        int b = (int) (Color.blue(fg) * ratio + Color.blue(bg) * (1 - ratio));
+        return Color.argb(Color.alpha(bg), r, g, b);
+    }
+
+    private static int brand(Activity act) {
+        return ThemeUtil.tintFill(act);
+    }
+
+    private static TextView label(Context ctx, CharSequence text, float sizeSp, int color, boolean bold) {
+        TextView tv = new TextView(ctx);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        tv.setTextColor(color);
+        if (bold) tv.setTypeface(null, Typeface.BOLD);
+        tv.setLineSpacing(0f, 1.15f);
+        return tv;
+    }
+
+    private static LinearLayout sheetRoot(Activity act) {
+        LinearLayout sheet = new LinearLayout(act);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setColor(ThemeUtil.card(act));
+        float r = dp(act, 28);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheet.setBackground(bg);
+        sheet.setPadding(dp(act, 20), dp(act, 8), dp(act, 20), dp(act, 24));
+        sheet.setElevation(dp(act, 14));
+        sheet.setClickable(true);
+        return sheet;
+    }
+
+    private static void addGrabber(Activity act, LinearLayout sheet) {
+        View grabber = new View(act);
+        grabber.setBackground(rounded(Color.parseColor("#668E8E93"), dp(act, 3), act));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(act, 36), dp(act, 5));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(act, 4);
+        lp.bottomMargin = dp(act, 8);
+        sheet.addView(grabber, lp);
+    }
+
+    /** header 渲染卡片头部：彩色圆角字标 + 标题 + 一句话说明。 */
+    private static void header(Activity act, LinearLayout sheet, String badge, int tint, String title, String subtitle) {
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowLp.bottomMargin = dp(act, 14);
+        sheet.addView(row, rowLp);
+
+        TextView icon = label(act, badge, 16, tint, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(rounded(blend(tint, ThemeUtil.card(act), 0.16), dp(act, 12), act));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(act, 40), dp(act, 40));
+        iconLp.rightMargin = dp(act, 12);
+        row.addView(icon, iconLp);
+
+        LinearLayout texts = new LinearLayout(act);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(label(act, title, 19, ThemeUtil.text(act), true));
+        TextView sub = label(act, subtitle, 12.5f, ThemeUtil.muted(act), false);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = dp(act, 2);
+        texts.addView(sub, subLp);
+        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    private static LinearLayout card(Activity act) {
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 18), act));
+        card.setPadding(dp(act, 16), dp(act, 4), dp(act, 16), dp(act, 4));
+        return card;
+    }
+
+    private static void divider(Activity act, LinearLayout card) {
+        View line = new View(act);
+        line.setBackgroundColor(blend(ThemeUtil.separator(act), ThemeUtil.subtle(act), 0.55));
+        card.addView(line, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(act, 0.7f))));
+    }
+
+    /** row 渲染一行设置项：左侧标题与可选说明，右侧留给开关、分段控件或取值。 */
+    private static LinearLayout row(Activity act, String title, String sub, View right) {
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(act, 52));
+        row.setPadding(0, dp(act, 10), 0, dp(act, 10));
+
+        LinearLayout texts = new LinearLayout(act);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(label(act, title, 15, ThemeUtil.text(act), false));
+        if (!TextUtils.isEmpty(sub)) {
+            TextView subView = label(act, sub, 11.5f, ThemeUtil.muted(act), false);
+            LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            subLp.topMargin = dp(act, 2);
+            texts.addView(subView, subLp);
+        }
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        textLp.rightMargin = dp(act, 10);
+        row.addView(texts, textLp);
+        if (right != null) row.addView(right);
+        return row;
+    }
+
+    private static TextView pill(Activity act, String text, int color) {
+        TextView p = label(act, text, 11.5f, color, true);
+        p.setPadding(dp(act, 10), dp(act, 5), dp(act, 10), dp(act, 5));
+        p.setBackground(rounded(blend(color, ThemeUtil.subtle(act), 0.16), dp(act, 20), act));
+        return p;
+    }
+
+    /** toggle 构建与品牌色一致的系统开关；先设状态再挂监听，避免初始化触发回调。 */
+    private static Switch toggle(Activity act, boolean checked, CompoundButton.OnCheckedChangeListener listener) {
+        Switch sw = new Switch(act);
+        sw.setChecked(checked);
+        sw.setOnCheckedChangeListener(listener);
+        int on = brand(act);
+        int off = Color.argb(70, 142, 142, 147);
+        int[][] states = new int[][]{{android.R.attr.state_checked}, {-android.R.attr.state_checked}};
+        sw.setTrackTintList(new ColorStateList(states, new int[]{on, off}));
+        sw.setThumbTintList(new ColorStateList(states, new int[]{Color.WHITE, Color.WHITE}));
+        sw.setShowText(false);
+        return sw;
+    }
+
+    /** segment 构建内联分段控件，选中项用浅色小胶囊突出。 */
+    private static LinearLayout segment(Activity act, String[] options, int selected,
+                                        java.util.function.IntConsumer onPick) {
+        LinearLayout seg = new LinearLayout(act);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setBackground(rounded(ThemeUtil.card(act), dp(act, 12), act));
+        seg.setPadding(dp(act, 3), dp(act, 3), dp(act, 3), dp(act, 3));
+        int selectedBg = ThemeUtil.isDark(act) ? Color.parseColor("#48484A") : Color.WHITE;
+        for (int i = 0; i < options.length; i++) {
+            final int index = i;
+            boolean active = i == selected;
+            TextView option = label(act, options[i], 12.5f,
+                    active ? ThemeUtil.text(act) : ThemeUtil.muted(act), active);
+            option.setGravity(Gravity.CENTER);
+            option.setSingleLine(true);
+            option.setPadding(dp(act, 4), dp(act, 7), dp(act, 4), dp(act, 7));
+            if (active) {
+                option.setBackground(rounded(selectedBg, dp(act, 9), act));
+            }
+            option.setOnClickListener(v -> onPick.accept(index));
+            seg.addView(option, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return seg;
+    }
+
+    private static TextView primaryButton(Activity act, String text, View.OnClickListener listener) {
+        TextView button = label(act, text, 16, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(0, dp(act, 14), 0, dp(act, 14));
+        button.setBackground(rounded(brand(act), dp(act, 15), act));
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private static void addTop(Activity act, LinearLayout parent, View child, float topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(act, topDp);
+        parent.addView(child, lp);
+    }
+
+    /** present 把卡片放到屏幕底部，点击卡片外或返回键收起。 */
+    private static void present(Activity act, Dialog dialog, LinearLayout sheet) {
+        FrameLayout root = new FrameLayout(act);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        root.setOnClickListener(v -> dialog.dismiss());
+        FrameLayout.LayoutParams sheetLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        root.addView(sheet, sheetLp);
+        dialog.setContentView(root);
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setWindowAnimations(R.style.SheetDialogAnim);
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.width = WindowManager.LayoutParams.MATCH_PARENT;
+            attrs.height = WindowManager.LayoutParams.MATCH_PARENT;
+            attrs.dimAmount = 0.5f;
+            attrs.gravity = Gravity.BOTTOM;
+            window.setAttributes(attrs);
+        }
+    }
+
+    private static String formatTime(long at) {
+        return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(at));
+    }
+
+    /** showAutoBackup 自动备份卡片：总开关、周期、充电 / WiFi 条件与立即备份。 */
+    public static void showAutoBackup(final Activity act) {
+        final boolean enabled = AutoBackup.isEnabled(act);
+        final int days = AutoBackup.intervalDays(act);
+        final boolean onlyCharging = AutoBackup.onlyCharging(act);
+        final boolean onlyWifi = AutoBackup.onlyWifi(act);
+        final long lastAt = AutoBackup.lastBackupAt(act);
+        final String err = AutoBackup.lastError(act);
+
+        final Dialog dialog = new Dialog(act, R.style.SheetDialog);
+        LinearLayout sheet = sheetRoot(act);
+        addGrabber(act, sheet);
+        header(act, sheet, "备", brand(act), "自动备份", "账号 / 库存 / 规则，可随时关闭");
+
+        // 状态卡：上次备份时间 + 开启胶囊 + 失败原因。
+        LinearLayout status = new LinearLayout(act);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 18), act));
+        status.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14));
+        LinearLayout statusTexts = new LinearLayout(act);
+        statusTexts.setOrientation(LinearLayout.VERTICAL);
+        statusTexts.addView(label(act, "上次备份", 12, ThemeUtil.muted(act), false));
+        TextView lastView = label(act, lastAt > 0 ? formatTime(lastAt) : "尚未自动备份", 16, ThemeUtil.text(act), true);
+        LinearLayout.LayoutParams lastLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lastLp.topMargin = dp(act, 3);
+        statusTexts.addView(lastView, lastLp);
+        if (err != null && !err.isEmpty()) {
+            TextView errView = label(act, "上次失败：" + err, 11.5f, COLOR_DANGER, false);
+            LinearLayout.LayoutParams errLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            errLp.topMargin = dp(act, 4);
+            statusTexts.addView(errView, errLp);
+        }
+        status.addView(statusTexts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        status.addView(pill(act, enabled ? "已开启" : "已关闭", enabled ? COLOR_SUCCESS : COLOR_GRAY));
+        addTop(act, sheet, status, 0);
+
+        // 设置卡：总开关 / 周期 / 仅充电 / 仅 WiFi。
+        LinearLayout settings = card(act);
+        settings.addView(row(act, "自动备份", "开启后按周期在后台自动打包", toggle(act, enabled, (button, checked) -> {
+            AutoBackup.setEnabled(act, checked);
+            dialog.dismiss();
+            showAutoBackup(act);
+        })));
+        divider(act, settings);
+
+        final int[] periodValues = {7, 14, 30};
+        int periodIndex = days == 7 ? 0 : days == 14 ? 1 : 2;
+        LinearLayout periodSeg = segment(act, new String[]{"7 天", "14 天", "30 天"}, periodIndex, index -> {
+            AutoBackup.setIntervalDays(act, periodValues[index]);
+            dialog.dismiss();
+            showAutoBackup(act);
+        });
+        LinearLayout periodRow = row(act, "备份周期", "每隔 " + days + " 天自动备份一次", periodSeg);
+        ViewGroup.LayoutParams periodSegLp = periodSeg.getLayoutParams();
+        if (periodSegLp instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) periodSegLp).width = dp(act, 146);
+        }
+        settings.addView(periodRow);
+        divider(act, settings);
+
+        settings.addView(row(act, "仅充电时备份", "未插电时不执行自动备份", toggle(act, onlyCharging, (button, checked) -> {
+            AutoBackup.setOnlyCharging(act, checked);
+            dialog.dismiss();
+            showAutoBackup(act);
+        })));
+        divider(act, settings);
+        settings.addView(row(act, "仅 WiFi 时备份", "使用移动网络时不备份", toggle(act, onlyWifi, (button, checked) -> {
+            AutoBackup.setOnlyWifi(act, checked);
+            dialog.dismiss();
+            showAutoBackup(act);
+        })));
+        addTop(act, sheet, settings, 12);
+
+        TextView backupNow = primaryButton(act, "立即备份一次", v -> {
+            dialog.dismiss();
+            Toast.makeText(act, "正在备份…", Toast.LENGTH_SHORT).show();
+            final Context app = act.getApplicationContext();
+            new Thread(() -> {
+                try {
+                    String name = ConfigBackup.backup(app, act.getFilesDir());
+                    act.runOnUiThread(() -> {
+                        if (!act.isFinishing()) Toast.makeText(act, "备份完成：" + name, Toast.LENGTH_LONG).show();
+                    });
+                } catch (Exception e) {
+                    act.runOnUiThread(() -> {
+                        if (!act.isFinishing()) Toast.makeText(act, "备份失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                    });
+                }
+            }, "auto-backup-manual").start();
+        });
+        addTop(act, sheet, backupNow, 14);
+
+        present(act, dialog, sheet);
+    }
+
+    /** showKeepAliveHealth 保活健康卡片：7 天三项计数磁贴 + 最近时间记录 + 清零。 */
+    public static void showKeepAliveHealth(final Activity act) {
+        final int[] counts = KeepAliveStats.counts(act);
+        final long[] times = KeepAliveStats.lastTimes(act);
+        final boolean healthy = counts[0] < 5;
+
+        final Dialog dialog = new Dialog(act, R.style.SheetDialog);
+        LinearLayout sheet = sheetRoot(act);
+        addGrabber(act, sheet);
+        header(act, sheet, "健", COLOR_SUCCESS, "保活健康", "最近 7 天服务运行与自动拉起记录");
+
+        // 状态横幅：运行良好 / 建议优化。
+        int tone = healthy ? COLOR_SUCCESS : COLOR_WARNING;
+        LinearLayout banner = new LinearLayout(act);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        banner.setBackground(rounded(blend(tone, ThemeUtil.card(act), 0.14), dp(act, 18), act));
+        banner.setPadding(dp(act, 16), dp(act, 13), dp(act, 16), dp(act, 13));
+        banner.addView(label(act, healthy ? "保活状态正常" : "建议优化保活设置", 14, tone, true));
+        TextView desc = label(act, healthy
+                ? "每 15 分钟巡检一次，检测到服务停止会自动尝试拉起。"
+                : "服务近期被系统清理较频繁，建议到「防杀后台设置」配置省电白名单与自启动。", 12, ThemeUtil.muted(act), false);
+        LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        descLp.topMargin = dp(act, 3);
+        banner.addView(desc, descLp);
+        addTop(act, sheet, banner, 0);
+
+        // 三个统计磁贴。
+        LinearLayout stats = new LinearLayout(act);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels = {"检测到停止", "自动拉起", "开机自启"};
+        int[] colors = {counts[0] > 0 ? COLOR_WARNING : ThemeUtil.text(act), COLOR_SUCCESS, brand(act)};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout tile = new LinearLayout(act);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER_HORIZONTAL);
+            tile.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 16), act));
+            tile.setPadding(dp(act, 6), dp(act, 13), dp(act, 6), dp(act, 12));
+            TextView number = label(act, String.valueOf(counts[i]), 23, colors[i], true);
+            tile.addView(number);
+            TextView caption = label(act, labels[i], 11, ThemeUtil.muted(act), false);
+            LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            capLp.topMargin = dp(act, 4);
+            tile.addView(caption, capLp);
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) tileLp.leftMargin = dp(act, 8);
+            stats.addView(tile, tileLp);
+        }
+        addTop(act, sheet, stats, 12);
+
+        // 最近时间记录。
+        LinearLayout details = card(act);
+        details.addView(row(act, "最近检测到停止", null, label(act,
+                times[0] > 0 ? formatTime(times[0]) : "无", 12.5f, ThemeUtil.muted(act), false)));
+        divider(act, details);
+        details.addView(row(act, "最近拉起时间", null, label(act,
+                times[1] > 0 ? formatTime(times[1]) : "无", 12.5f, ThemeUtil.muted(act), false)));
+        divider(act, details);
+        details.addView(row(act, "最近重启时间", null, label(act,
+                times[2] > 0 ? formatTime(times[2]) : "无", 12.5f, ThemeUtil.muted(act), false)));
+        addTop(act, sheet, details, 12);
+
+        TextView reset = label(act, "清零统计", 14, COLOR_DANGER, true);
+        reset.setGravity(Gravity.CENTER);
+        reset.setPadding(0, dp(act, 13), 0, dp(act, 13));
+        reset.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 15), act));
+        reset.setOnClickListener(v -> {
+            KeepAliveStats.reset(act);
+            dialog.dismiss();
+            showKeepAliveHealth(act);
+        });
+        addTop(act, sheet, reset, 12);
+
+        present(act, dialog, sheet);
+    }
+
+    /** showWidgetSettings 桌面小组件卡片：显示项开关与点击打开目标。 */
+    public static void showWidgetSettings(final Activity act) {
+        final SharedPreferences wp = act.getSharedPreferences("widget_prefs", Context.MODE_PRIVATE);
+        final boolean showCount = wp.getBoolean("show_count", true);
+        final boolean showAmount = wp.getBoolean("show_amount", true);
+        final boolean showIssues = wp.getBoolean("show_issues", true);
+        final String target = wp.getString("click_target", "main");
+        final int targetIndex = "dashboard".equals(target) ? 1 : "orders".equals(target) ? 2 : 0;
+
+        final Dialog dialog = new Dialog(act, R.style.SheetDialog);
+        LinearLayout sheet = sheetRoot(act);
+        addGrabber(act, sheet);
+        header(act, sheet, "件", COLOR_WARNING, "桌面小组件", "显示内容与点击后打开的页面");
+
+        LinearLayout display = card(act);
+        display.addView(row(act, "显示今日单量", "在小组件上展示今天的发货单数", toggle(act, showCount, (button, checked) -> {
+            wp.edit().putBoolean("show_count", checked).apply();
+            XianyuWidget.refresh(act);
+            dialog.dismiss();
+            showWidgetSettings(act);
+        })));
+        divider(act, display);
+        display.addView(row(act, "显示今日金额", "展示今天发货订单的总金额", toggle(act, showAmount, (button, checked) -> {
+            wp.edit().putBoolean("show_amount", checked).apply();
+            XianyuWidget.refresh(act);
+            dialog.dismiss();
+            showWidgetSettings(act);
+        })));
+        divider(act, display);
+        display.addView(row(act, "显示异常数量", "有待处理异常时在小组件上提醒", toggle(act, showIssues, (button, checked) -> {
+            wp.edit().putBoolean("show_issues", checked).apply();
+            XianyuWidget.refresh(act);
+            dialog.dismiss();
+            showWidgetSettings(act);
+        })));
+        addTop(act, sheet, display, 0);
+
+        LinearLayout clickCard = new LinearLayout(act);
+        clickCard.setOrientation(LinearLayout.VERTICAL);
+        clickCard.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 18), act));
+        clickCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14));
+        clickCard.addView(label(act, "点击小组件打开", 13, ThemeUtil.text(act), false));
+        TextView targetHint = label(act, "当前：" + new String[]{"主界面", "今日看板", "发货明细"}[targetIndex],
+                11.5f, ThemeUtil.muted(act), false);
+        LinearLayout.LayoutParams hintLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hintLp.topMargin = dp(act, 2);
+        clickCard.addView(targetHint, hintLp);
+        final String[] targets = {"main", "dashboard", "orders"};
+        LinearLayout targetSeg = segment(act, new String[]{"主界面", "今日看板", "发货明细"}, targetIndex, index -> {
+            wp.edit().putString("click_target", targets[index]).apply();
+            XianyuWidget.refresh(act);
+            dialog.dismiss();
+            showWidgetSettings(act);
+        });
+        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        segLp.topMargin = dp(act, 10);
+        clickCard.addView(targetSeg, segLp);
+        addTop(act, sheet, clickCard, 12);
+
+        TextView note = label(act, "修改后桌面小组件会立即刷新", 11.5f, ThemeUtil.muted(act), false);
+        note.setGravity(Gravity.CENTER);
+        addTop(act, sheet, note, 12);
+
+        present(act, dialog, sheet);
+    }
+}

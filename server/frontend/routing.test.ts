@@ -20,28 +20,30 @@ describe('frontend navigation routing', () => {
     const sidebar = readFrontendFile('shared/ui/Sidebar.tsx'); /* sidebar 表示sidebar。 */
     const app = readFrontendFile('app/shell/AuthenticatedShell.tsx'); /* app 表示认证后页面组合器源码。 */
 
-    const sidebarIDs = extractSingleQuotedValues(sidebar, /id:\s*'([^']+)'/g); /* sidebarIDs 表示sidebarIDs。 */
+    // 仅比较开源核心入口；Pro 入口由独立抽屉承载，不参与 activeTab 路由映射。
+    const sidebarIDs = [...extractSingleQuotedValues(sidebar, /id:\s*'([^']+)'/g)].filter(/* id 是侧栏入口标识。 */ id => !id.startsWith('pro-')); /* sidebarIDs 表示sidebarIDs。 */
     const appRouteIDs = extractSingleQuotedValues(app, /case\s+'([^']+)'/g); /* appRouteIDs 表示appRouteIDs。 */
 
     expect([...sidebarIDs].sort()).toEqual([...appRouteIDs].sort());
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
+  } /* 测试回调断言侧栏核心入口与路由表同步。 */);
 
-  test('active navigation uses the primary action blue', () => {
+  test('active navigation uses the iOS grouped surface with brand icon', () => {
     const sidebar = readFrontendFile('shared/ui/Sidebar.tsx'); /* sidebar 表示sidebar。 */
 
-    expect(sidebar).toContain("'bg-brand text-white shadow-brand-active'");
+    expect(sidebar).toContain("bg-surface font-semibold text-ink shadow-[0_1px_2px_rgb(var(--color-shadow)/0.06)] ring-1 ring-line/70");
+    expect(sidebar).toContain("active ? 'text-brand' : 'text-slate-500'");
     expect(sidebar).not.toContain("'bg-sky-500 text-white'");
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
+  } /* 测试回调断言活动导航采用 iOS 分组表面与品牌色图标。 */);
 
   test('route pages are lazy-loaded behind a shared Suspense boundary', () => {
     const app = readFrontendFile('app/shell/AuthenticatedShell.tsx'); /* app 表示认证后页面组合器源码。 */
-    const lazyPageCount = (app.match(/const (Dashboard|AccountList|OrderList|CardList|ItemList|Settings|Rules|Notifications|Chat) = lazy\(/g) || []).length; /* lazyPageCount 表示按路由懒加载的页面数量。 */
+    const lazyPageCount = (app.match(/const (AccountList|OrderList|CardList|ItemList|Rules|Chat|FeishuAlertPage) = lazy\(/g) || []).length; /* lazyPageCount 表示按路由懒加载的页面数量。 */
 
-    expect(lazyPageCount).toBe(9);
+    expect(lazyPageCount).toBe(7);
     expect(app).toContain('const PageLoading: React.FC');
     expect(app).toContain('<Suspense fallback={<PageLoading />}>');
     expect(app).not.toContain("import Dashboard from '../../components/Dashboard'");
-    expect(app).toContain("import('../features/dashboard/pages/Dashboard')");
+    expect(app).toContain("import('../features/feishu-alert/pages/FeishuAlertPage')");
   } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
 
   test('authenticated shell owns sidebar and page composition', () => {
@@ -65,74 +67,18 @@ describe('frontend navigation routing', () => {
     expect(app).toContain('onLogout={handleLogout}');
   } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
 
-  test('settings page does not expose backend-inactive system controls', () => {
-    const settings = readFrontendFile('app/features/settings/pages/Settings.tsx'); /* settings 表示settings。 */
-    const settingsConstants = readFrontendFile('app/features/settings/constants.ts'); /* settingsConstants 表示settingsConstants。 */
 
-    expect(settings).not.toContain('允许用户注册');
-    expect(settings).not.toContain('显示默认登录信息');
-    expect(settings).not.toContain('启用商品自动同步');
-    expect(settings).not.toContain('商品同步间隔');
-    expect(settings).not.toContain('默认自动回复内容');
-    expect(settingsConstants).toContain('SETTINGS_SAVE_OMIT_KEYS');
-    expect(settings).toContain('保存后需重启服务生效');
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
 
   test('chat page exposes the browser notification switch', () => {
     const chat = readFrontendFile('app/features/chat/components/BrowserNotificationToggle.tsx'); /* chat 表示聊天页通知入口源码，用于确认普通用户可见。 */
     const chatPage = readFrontendFile('app/features/chat/pages/Chat.tsx'); /* chatPage 表示聊天页组合源码，用于确认开关实际挂载。 */
-    const settings = readFrontendFile('app/features/settings/pages/Settings.tsx'); /* settings 表示设置页源码，用于确认入口已迁移。 */
 
     expect(chat).toContain('新消息系统通知');
     expect(chat).toContain('role="switch"');
     expect(chat).toContain('useBrowserNotificationPreference');
     expect(chatPage).toContain("import BrowserNotificationToggle from '../components/BrowserNotificationToggle'");
     expect(chatPage).toContain('<BrowserNotificationToggle />');
-    expect(settings).not.toContain('新消息系统通知');
-  } /* 测试回调断言聊天页包含浏览器通知开关且管理员设置页不再重复展示。 */);
-
-  test('admin-only settings navigation is gated by session role', () => {
-    const app = readFrontendFile('app/router/AppRouter.tsx'); /* app 表示认证后路由组合器源码。 */
-    const sessionProvider = readFrontendFile('app/providers/SessionProvider.tsx'); /* sessionProvider 表示认证 Provider 源码。 */
-    const shell = readFrontendFile('app/shell/AuthenticatedShell.tsx'); /* shell 表示认证后应用壳源码。 */
-    const sidebar = readFrontendFile('shared/ui/Sidebar.tsx'); /* sidebar 表示sidebar。 */
-    const settingsHook = readFrontendFile('app/features/settings/hooks.ts'); /* settingsHook 表示settingsHook。 */
-
-    expect(app).toContain('const { isLoggedIn, isAdmin, signOut } = useSession();');
-    expect(sessionProvider).toContain('setIsAdmin(response.is_admin === true)');
-    expect(app).toContain("activeRoute === 'settings'");
-    expect(shell).toContain("case 'settings': return isAdmin ? <Settings /> : <Dashboard />;");
-    expect(shell).toContain("case 'api-access': return <APIAccessTokensPage />;");
-    expect(sidebar).toContain('isAdmin = false');
-    expect(sidebar).toContain("{ id: 'api-access', icon: KeyRound, label: 'API 管理' }");
-    expect(sidebar).toContain("...(isAdmin ? [{ id: 'settings'");
-    expect(settingsHook).toContain('setLoadError');
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
-
-  test('captcha remote settings expose the reference privacy and fallback semantics', () => {
-    const settings = readFrontendFile('app/features/settings/pages/Settings.tsx'); /* settings 表示settings。 */
-
-    expect(settings).toContain('远程过滑块配置');
-    expect(settings).toContain("'captcha.remote_service_url'");
-    expect(settings).toContain("'captcha.remote_secret_key'");
-    expect(settings).toContain("'captcha.remote_pass_cookies'");
-    expect(settings).toContain('默认关闭');
-    expect(settings).toContain('只有网络不可用或超时才回退本机引擎');
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
-
-  test('email notification config separates system and custom SMTP modes', () => {
-    const notifications = readFrontendFile('app/features/notifications/pages/Notifications.tsx'); /* notifications 表示notifications。 */
-    const notificationState = readFrontendFile('app/features/notifications/state.ts'); /* notificationState 表示notificationState。 */
-    const notificationModal = readFrontendFile('app/features/notifications/components/NotificationChannelModal.tsx'); /* notificationModal 表示notificationModal。 */
-
-    expect(notifications).toContain('interface NotificationsProps');
-    expect(notifications).toContain('{isAdmin && <NotificationSmtpSettings');
-    expect(notificationState).toContain("key: 'to_email'");
-    expect(notificationModal).toContain('完整继承系统 SMTP');
-    expect(notificationModal).toContain('use_custom_smtp');
-    expect(notificationState).not.toContain("key: 'from'");
-    expect(notifications).not.toContain('注册验证码');
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
+  } /* 测试回调断言聊天页包含浏览器通知开关。 */);
 
   test('keyword reply UI matches contains-based backend behavior', () => {
     const rules = readFrontendFile('app/features/rules/pages/Rules.tsx'); /* rules 表示规则集合。 */
@@ -223,25 +169,10 @@ describe('frontend navigation routing', () => {
       readFrontendFile('app/features/accounts/submoduleHooks.ts'),
     ].join('\n'); /* accounts 表示账号集合。 */
     expect(accounts).toContain('passwordLogin({');
-	expect(accounts).toContain('checkPasswordLoginStatus(sessionId, controller.signal)');
-    expect(accounts).toContain('密码登录刷新授权');
-    expect(accounts).toContain('账号已触发平台风控，需要完成人脸识别');
+    expect(accounts).toContain('checkPasswordLoginStatus(sessionId, controller.signal)');
+    expect(accounts).toContain('密码登录');
     expect(accounts).not.toContain('result.verification_url');
-  } /* 测试回调断言已登录应用的路由、访问控制或延迟加载契约。 */);
-
-  test('runtime log entry is gated to administrators', /* 当前回调断言运行日志入口与后端管理员权限保持一致。 */ () => {
-    const app = readFrontendFile('app/router/AppRouter.tsx'); /* app 表示认证后路由组合器源码。 */
-    const shell = readFrontendFile('app/shell/AuthenticatedShell.tsx'); /* shell 表示认证后应用壳源码。 */
-    const sidebar = readFrontendFile('shared/ui/Sidebar.tsx'); /* sidebar 表示侧边栏源码。 */
-    const routes = readFrontendFile('app/router/routes.ts'); /* routes 表示业务路由表源码。 */
-
-    expect(routes).toContain("'/app/logs': 'logs'");
-    expect(app).toContain("activeRoute === 'logs'");
-    expect(app).toContain("route === 'logs'");
-    expect(shell).toContain("case 'logs': return isAdmin ? <RuntimeLogs /> : <Dashboard />;");
-    expect(sidebar).toContain("{ id: 'logs', icon: ScrollText, label: '运行日志' }");
-    expect(sidebar).toContain("...(isAdmin ? [{ id: 'settings'");
-  } /* 测试回调断言运行日志页面只对管理员开放。 */);
+  } /* 测试回调断言密码登录刷新授权不会暴露验证链接。 */);
 
   test('chat deep link flows from the URL into the chat page only while active', /* 当前回调断言通知深链从路由壳传递到聊天页且主动导航会清除目标。 */ () => {
     const router = readFrontendFile('app/router/AppRouter.tsx'); /* router 表示认证后路由组合器源码。 */

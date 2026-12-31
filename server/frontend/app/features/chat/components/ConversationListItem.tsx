@@ -21,28 +21,37 @@ export interface ConversationListItemProps {
 
 /** ConversationListItem 将会话选择按钮与悬停删除按钮并列，避免嵌套交互元素。 */
 export const ConversationListItem: React.FC<ConversationListItemProps> = ({ session, active, formatClock, onSelect, onDelete, deleteDisabled = false }) => (
-  <div className={`group relative border-b border-slate-100 transition-colors ${active ? 'bg-white shadow-chat-active' : 'hover:bg-white/80 focus-within:bg-white/80'}`}>
-    <button type="button" aria-label={`打开与${session.peer_name || `用户 ${session.peer_user_id}`}的会话`} aria-current={active ? 'true' : undefined} onClick={onSelect} className="flex w-full gap-2.5 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-300">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-slate-500">
-        {session.peer_avatar_url ? <img src={session.peer_avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" />}
+  <div className={`group relative transition-colors ${active ? 'bg-brand/[0.08]' : 'hover:bg-surface-subtle focus-within:bg-surface-subtle'}`}>
+    <button type="button" aria-label={`打开与${session.peer_name || `用户 ${session.peer_user_id}`}的会话`} aria-current={active ? 'true' : undefined} onClick={onSelect} className="flex w-full gap-3 border-b border-line/60 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/50">
+      <div className="relative h-11 w-11 shrink-0">
+        <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-slate-500">
+          {session.peer_avatar_url ? <img src={session.peer_avatar_url} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" strokeWidth={1.75} />}
+        </div>
+        {session.unread_count > 0 && (
+          <span
+            aria-label={`未读消息 ${unreadBadgeLabel(session.unread_count)} 条`}
+            className={`absolute -right-1 -top-1 ring-2 ring-surface ${unreadBadgeClassName(session.unread_count)}`}
+          >
+            {unreadBadgeLabel(session.unread_count)}
+          </span>
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[13.5px] font-bold text-slate-900">{session.peer_name || `用户 ${session.peer_user_id}`}</span>
+          <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{session.peer_name || `用户 ${session.peer_user_id}`}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-2">
-          <span className="truncate text-xs text-slate-500">{session.last_message || '暂无消息'}</span>
-          {session.unread_count > 0 && <span aria-label={`未读消息 ${unreadBadgeLabel(session.unread_count)} 条`} className={`ml-auto ${unreadBadgeClassName(session.unread_count)}`}>{unreadBadgeLabel(session.unread_count)}</span>}
+          <span className="truncate text-[13px] text-muted">{session.last_message || '暂无消息'}</span>
         </div>
-        {session.item_title && <div className="mt-1 truncate text-[10px] font-medium text-sky-700">商品 · {session.item_title}</div>}
+        {session.item_title && <div className="mt-1 truncate text-[12px] font-medium text-brand">商品 · {session.item_title}</div>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="conversation-delete-time text-[10px] font-medium text-slate-400 transition-transform duration-150 group-hover:-translate-x-6 group-focus-within:-translate-x-6 max-sm:-translate-x-6">{formatClock(session.last_message_at)}</span>
-        {session.item_image_url && <img src={session.item_image_url} alt="" className="h-8 w-10 rounded-[4px] border border-slate-200 object-cover" />}
+        <span className="conversation-delete-time flex h-8 items-center pr-9 text-[11px] font-medium tabular-nums text-muted">{formatClock(session.last_message_at)}</span>
+        {session.item_image_url && <img src={session.item_image_url} alt="" className="h-10 w-10 rounded-[8px] object-cover ring-1 ring-line/60" />}
       </div>
     </button>
-	<button type="button" title={deleteDisabled ? "消息发送中，暂不能删除" : "删除会话"} aria-label={`删除与${session.peer_name || `用户 ${session.peer_user_id}`}的会话`} onClick={onDelete} disabled={deleteDisabled} className="conversation-delete-action pointer-events-none absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-md border border-red-100 bg-white text-red-500 opacity-0 shadow-sm transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus:pointer-events-auto focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:border-slate-100 disabled:text-slate-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-sm:pointer-events-auto max-sm:opacity-100">
-      <Trash2 className="h-3 w-3" />
+    <button type="button" title={deleteDisabled ? "消息发送中，暂不能删除" : "删除会话"} aria-label={`删除与${session.peer_name || `用户 ${session.peer_user_id}`}的会话`} onClick={onDelete} disabled={deleteDisabled} className="conversation-delete-action pointer-events-none absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-danger-500/75 opacity-0 transition-colors hover:bg-danger-50 hover:text-danger-600 focus:pointer-events-auto focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-danger-100 disabled:cursor-not-allowed disabled:text-slate-300 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-sm:pointer-events-auto max-sm:opacity-100">
+      <Trash2 className="h-4 w-4" />
     </button>
   </div>
 );

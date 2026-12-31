@@ -336,14 +336,36 @@ func (s *Service) AppendData(ctx context.Context, userID, cardID int64, content 
 		return 0, &ValidationError{Message: "内容为空"}
 	}
 	// card、err 保存已通过当前用户归属校验的卡券组及读取错误。
-	card, err := s.ownedCard(ctx, userID, cardID)
+	card, err := s.ownedCardFull(ctx, userID, cardID)
 	if err != nil {
 		return 0, err
 	}
 	if card.Type != "data" {
 		return 0, ErrNotDataType
 	}
-	return s.repository.AppendData(ctx, cardID, content)
+	// 追加前按行查重：跳过已有库存与本次内容中的重复卡密，避免同一卡密被重复发放。
+	seen := make(map[string]struct{})
+	for _, line := range strings.Split(strings.ReplaceAll(card.DataContent, "\r\n", "\n"), "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			seen[trimmed] = struct{}{}
+		}
+	}
+	unique := make([]string, 0)
+	for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		if _, exists := seen[trimmed]; exists {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		unique = append(unique, trimmed)
+	}
+	if len(unique) == 0 {
+		return 0, nil
+	}
+	return s.repository.AppendData(ctx, cardID, strings.Join(unique, "\n"))
 }
 
 // validateUser 检查应用服务及用户身份是否具备执行卡券用例的条件。

@@ -1,4 +1,4 @@
-import { Loader2,QrCode } from 'lucide-react';
+import { Loader2,QrCode,Search } from 'lucide-react';
 import React,{ Suspense,useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccountDetail } from '../api';
@@ -227,75 +227,76 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
   const onlineRatio = accounts.length > 0 ? Math.round((onlineCount / accounts.length) * 100) : 0;
 
   return (
-    <div className="min-w-0 space-y-4 animate-fade-in">
-      <PageHeader title="账号管理" description="集中管理您的闲鱼授权店铺、在线心跳状态与自动化发货开关。">
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            value={accountSearch}
-            onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setAccountSearch(event.target.value)}
-            placeholder="搜索昵称 / 备注 / 账号ID"
-            className="ios-input px-3.5 py-2.5 rounded-[10px] text-sm w-full sm:w-64"
-          />
+    <div className="min-w-0 space-y-4 animate-fade-in sm:space-y-5">
+      <PageHeader title="账号管理" description="集中管理闲鱼授权店铺、在线心跳与自动化发货。">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="ios-search-wrap min-w-0 flex-1 sm:w-64 sm:flex-none">
+            <Search className="ios-search-icon" aria-hidden="true" />
+            <input
+              value={accountSearch}
+              onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setAccountSearch(event.target.value)}
+              placeholder="搜索昵称 / 备注 / ID"
+              aria-label="搜索账号"
+              className="ios-input ios-search h-10 w-full text-[15px]"
+            />
+          </div>
           <button
-            onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => startQRLogin()}
-            className="ios-btn-primary flex w-full items-center justify-center gap-2 px-5 py-2.5 rounded-[10px] text-sm sm:w-auto"
+            onClick={/* 当前回调启动扫码登录。 */ () => startQRLogin()}
+            className="ios-btn-primary flex h-10 shrink-0 items-center justify-center gap-1.5 px-4 text-[14px] sm:px-5"
           >
-            <QrCode className="w-4 h-4" />
+            <QrCode className="h-4 w-4" />
             扫码添加新账号
           </button>
         </div>
       </PageHeader>
 
-      {/* 极简实时运行状态可视化概览条：手机端三列紧凑排布，桌面端展开完整说明。 */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="ios-card px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-[11px] font-medium text-muted sm:text-[12px]">在线托管</span>
-            <span className="relative flex h-2 w-2 shrink-0">
-              {onlineCount > 0 && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />}
-              <span className={`relative inline-flex h-2 w-2 rounded-full ${onlineCount > 0 ? 'bg-emerald-500' : 'bg-neutral-300'}`} />
-            </span>
+      {/* 运行状态概览：同一分组表面的三列统计，而非三张割裂小卡片 */}
+      <div className="ios-stat-group">
+        <div className="ios-stat-cell">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${onlineCount > 0 ? 'bg-success-500' : 'bg-neutral-300'}`} />
+            <span className="truncate">在线托管</span>
           </div>
-          <div className="mt-1 flex items-baseline gap-1 tabular-nums sm:mt-1.5 sm:gap-1.5">
-            <span className="text-[18px] font-semibold tracking-tight text-ink sm:text-[22px]">{onlineCount}</span>
-            <span className="truncate text-[10px] text-muted sm:text-[12px]">/ {accounts.length} 店</span>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-[22px] font-semibold tracking-tight text-ink sm:text-[26px]">{onlineCount}</span>
+            <span className="truncate text-[12px] text-muted">/ {accounts.length} 店</span>
           </div>
-          <div className="mt-2.5 hidden h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle sm:block">
-            <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${onlineRatio}%` }} />
+          <div className="mt-2 hidden h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle sm:block">
+            <div className="h-full rounded-full bg-success-500 transition-all duration-500" style={{ width: `${onlineRatio}%` }} />
           </div>
         </div>
 
-        <div className="ios-card px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-[11px] font-medium text-muted sm:text-[12px]">待处理 / 异常</span>
-            <span className={`h-2 w-2 shrink-0 rounded-full ${attentionCount > 0 ? 'bg-amber-500' : 'bg-neutral-300'}`} />
+        <div className="ios-stat-cell">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${attentionCount > 0 ? 'bg-warning-500' : 'bg-neutral-300'}`} />
+            <span className="truncate">待处理 / 异常</span>
           </div>
-          <div className="mt-1 flex items-baseline gap-1 tabular-nums sm:mt-1.5 sm:gap-1.5">
-            <span className={`text-[18px] font-semibold tracking-tight sm:text-[22px] ${attentionCount > 0 ? 'text-amber-600' : 'text-ink'}`}>{attentionCount}</span>
-            <span className="hidden truncate text-[12px] text-muted sm:inline">{attentionCount > 0 ? '需扫码续期或验证' : '全部健康运行'}</span>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className={`text-[22px] font-semibold tracking-tight sm:text-[26px] ${attentionCount > 0 ? 'text-warning-700' : 'text-ink'}`}>{attentionCount}</span>
+            <span className="hidden truncate text-[12px] text-muted sm:inline">{attentionCount > 0 ? '需处理' : '全部健康'}</span>
           </div>
-          <p className="mt-2 hidden text-[11.5px] text-muted truncate sm:block">只显示 ID 时点卡片右侧刷新即可同步昵称</p>
+          <p className="mt-2 hidden truncate text-[12px] text-muted sm:block">只显示 ID 时点卡片刷新即可同步昵称</p>
         </div>
 
-        <div className="ios-card px-2.5 py-2.5 sm:px-4 sm:py-3.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-[11px] font-medium text-muted sm:text-[12px]">自动发货</span>
-            <span className="h-2 w-2 shrink-0 rounded-full bg-ink" />
+        <div className="ios-stat-cell">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${autoDeliverCount > 0 ? 'bg-success-500' : 'bg-neutral-300'}`} />
+            <span className="truncate">自动发货</span>
           </div>
-          <div className="mt-1 flex items-baseline gap-1 tabular-nums sm:mt-1.5 sm:gap-1.5">
-            <span className="text-[18px] font-semibold tracking-tight text-ink sm:text-[22px]">{autoDeliverCount}</span>
-            <span className="hidden truncate text-[12px] text-muted sm:inline">个店铺实时自动履约</span>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-[22px] font-semibold tracking-tight text-ink sm:text-[26px]">{autoDeliverCount}</span>
+            <span className="hidden truncate text-[12px] text-muted sm:inline">家店铺自动履约</span>
           </div>
-          <p className="mt-2 hidden text-[11.5px] text-muted truncate sm:block">当前筛选显示 {filteredAccounts.length} / {accounts.length} 个账号</p>
+          <p className="mt-2 hidden truncate text-[12px] text-muted sm:block">当前筛选显示 {filteredAccounts.length} / {accounts.length} 个账号</p>
         </div>
       </div>
 
       {accountSearch.trim() !== '' && (
-        <div className="text-xs font-medium text-muted">当前显示 {filteredAccounts.length} / {accounts.length} 个账号</div>
+        <div className="px-1 text-[13px] text-muted">当前显示 {filteredAccounts.length} / {accounts.length} 个账号</div>
       )}
 
       {/* Account Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-6">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4">
         {filteredAccounts.map(/* 当前回调处理集合中的单个元素。 */ account => (
           <AccountCard
             key={account.id}
@@ -315,50 +316,56 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
         ))}
 
         {accounts.length === 0 && (
-            <div className="ios-card px-6 py-12 text-center sm:px-10">
-                <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-on-accent shadow-md">
-                    <QrCode className="h-8 w-8" />
-                </div>
-                <h3 className="text-xl font-semibold tracking-tight text-ink">欢迎使用小皇鱼助手 · 3 步开启自动托管</h3>
-                <p className="mx-auto mt-2 max-w-md text-[13.5px] leading-relaxed text-muted">
-                    当前还没有接入闲鱼店铺。点击下方按钮用闲鱼 App 扫码登录，10 秒即可跑通在线聊天、自动回复与自动发货。
-                </p>
-
-                <div className="mx-auto mt-6 grid max-w-2xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
-                    <div className="rounded-xl border border-line bg-canvas p-3.5">
-                        <div className="text-[11px] font-semibold text-muted">STEP 01</div>
-                        <div className="mt-1 text-[13px] font-semibold text-ink">扫码接入闲鱼号</div>
-                        <p className="mt-0.5 text-[11.5px] text-muted">闲鱼 App 扫一扫，支持多店同时挂机</p>
-                    </div>
-                    <div className="rounded-xl border border-line bg-canvas p-3.5">
-                        <div className="text-[11px] font-semibold text-muted">STEP 02</div>
-                        <div className="mt-1 text-[13px] font-semibold text-ink">配置回复与发货</div>
-                        <p className="mt-0.5 text-[11.5px] text-muted">设置关键词秒回与付款自动发网盘/卡密</p>
-                    </div>
-                    <div className="rounded-xl border border-line bg-canvas p-3.5">
-                        <div className="text-[11px] font-semibold text-muted">STEP 03</div>
-                        <div className="mt-1 text-[13px] font-semibold text-ink">绑定消息提醒</div>
-                        <p className="mt-0.5 text-[11.5px] text-muted">新消息与退款首行直出，手机秒看</p>
-                    </div>
-                </div>
-
-                <div className="mt-7 flex justify-center">
-                    <button
-                        type="button"
-                        onClick={() => startQRLogin()}
-                        className="ios-btn-primary inline-flex items-center gap-2 rounded-[11px] px-7 py-3 text-[14px]"
-                    >
-                        <QrCode className="h-4 w-4" />
-                        立即扫码添加第一个闲鱼账号
-                    </button>
-                </div>
+          <div className="ios-card px-6 py-10 text-center sm:px-10 sm:py-12">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[18px] bg-brand-fill text-white shadow-sm">
+              <QrCode className="h-8 w-8" strokeWidth={1.75} />
             </div>
+            <h3 className="text-[22px] font-bold tracking-[-0.02em] text-ink">3 步开启自动托管</h3>
+            <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted">
+              还没有接入闲鱼店铺。用闲鱼 App 扫码登录，10 秒即可跑通在线聊天、自动回复与自动发货。
+            </p>
+
+            <div className="ios-group mx-auto mt-6 max-w-md text-left">
+              <div className="ios-row ios-row-has-icon">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[13px] font-semibold text-brand">1</span>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-ink">扫码接入闲鱼号</div>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted">闲鱼 App 扫一扫，支持多店同时挂机</p>
+                </div>
+              </div>
+              <div className="ios-row ios-row-has-icon">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[13px] font-semibold text-brand">2</span>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-ink">配置回复与发货</div>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted">设置关键词秒回与付款自动发网盘/卡密</p>
+                </div>
+              </div>
+              <div className="ios-row ios-row-has-icon">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[13px] font-semibold text-brand">3</span>
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-ink">绑定消息提醒</div>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted">新消息与退款首行直出，手机秒看</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => startQRLogin()}
+                className="ios-btn-primary inline-flex h-11 items-center gap-2 px-6 text-[15px]"
+              >
+                <QrCode className="h-4 w-4" />
+                立即扫码添加第一个闲鱼账号
+              </button>
+            </div>
+          </div>
         )}
         {accounts.length > 0 && filteredAccounts.length === 0 && (
-            <div className="ios-card p-12 text-center">
-                <h3 className="text-lg font-bold text-gray-900">没有匹配的账号</h3>
-                <p className="text-gray-500 mt-1">换一个关键词搜索昵称、备注或账号ID。</p>
-            </div>
+          <div className="ios-card p-10 text-center">
+            <h3 className="text-[17px] font-semibold text-ink">没有匹配的账号</h3>
+            <p className="mt-1 text-[14px] text-muted">换一个关键词搜索昵称、备注或账号 ID。</p>
+          </div>
         )}
       </div>
 

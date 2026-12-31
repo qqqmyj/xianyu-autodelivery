@@ -62,7 +62,7 @@ export const CardCreateDialog = ({ onClose, onCreated, libraryImageChooser }: Ca
             <h3 id="card-create-title" className="text-2xl font-extrabold text-gray-900">添加新卡密</h3>
             <p className="text-sm text-gray-500 mt-1">选择交付方式并录入自动发货内容</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 transition-colors flex-shrink-0" title="关闭">
+          <button onClick={onClose} className="ios-icon-btn h-10 w-10 flex-shrink-0" title="关闭">
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>

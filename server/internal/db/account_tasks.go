@@ -33,8 +33,8 @@ var ErrAccountTaskRetryLimit = errors.New("账号任务已达到最大重试次�
 
 // AccountTaskSettings 用于本次流程后续判断的账号任务设置
 type AccountTaskSettings struct {
-	CookieID          string `json:"account_id"`
-	AutoRateEnabled   bool   `json:"auto_rate_enabled"`
+	CookieID        string `json:"account_id"`
+	AutoRateEnabled bool   `json:"auto_rate_enabled"`
 	// AutoFlowerEnabled 表示是否自动向买家索要小红花。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
 	// AutoFlowerTrigger 表示求花时机：delivery（发货成功后立即）或 confirmed（买家确认收货后）。
@@ -44,13 +44,13 @@ type AccountTaskSettings struct {
 	// FlowerHintText 是发货成功后发送给买家的自定义求花提醒文案，空值使用默认文案。
 	FlowerHintText string `json:"flower_hint_text"`
 	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花（含批量补收）。
-	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
-	RateContent    string `json:"rate_content"`
-	AutoPolishEnabled bool   `json:"auto_polish_enabled"`
-	PolishTime        string `json:"polish_time"`
-	LastRateScanAt    int64  `json:"last_rate_scan_at"`
-	LastPolishDate    string `json:"last_polish_date"`
-	LastPolishAt      int64  `json:"last_polish_at"`
+	AutoReceiveFlowerEnabled bool   `json:"auto_receive_flower_enabled"`
+	RateContent              string `json:"rate_content"`
+	AutoPolishEnabled        bool   `json:"auto_polish_enabled"`
+	PolishTime               string `json:"polish_time"`
+	LastRateScanAt           int64  `json:"last_rate_scan_at"`
+	LastPolishDate           string `json:"last_polish_date"`
+	LastPolishAt             int64  `json:"last_polish_at"`
 }
 
 // AccountTaskRun 用于本次流程后续判断的账号任务运行
@@ -124,10 +124,10 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 		(cookie_id,auto_rate_enabled,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
 		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
-		"auto_flower_trigger": "EXCLUDED.auto_flower_trigger",
+		"auto_flower_trigger":       "EXCLUDED.auto_flower_trigger",
 		"auto_flower_delivery_hint": "EXCLUDED.auto_flower_delivery_hint", "auto_receive_flower_enabled": "EXCLUDED.auto_receive_flower_enabled",
-		"flower_hint_text": "EXCLUDED.flower_hint_text",
-		"rate_content": "EXCLUDED.rate_content",
+		"flower_hint_text":    "EXCLUDED.flower_hint_text",
+		"rate_content":        "EXCLUDED.rate_content",
 		"auto_polish_enabled": "EXCLUDED.auto_polish_enabled", "polish_time": "EXCLUDED.polish_time",
 		"updated_at": "EXCLUDED.updated_at",
 	})

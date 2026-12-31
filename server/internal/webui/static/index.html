@@ -10,19 +10,70 @@
         var pref = localStorage.getItem('xiaohuangyu.theme.v1');
         document.documentElement.dataset.theme = pref === 'dark' ? 'dark' : 'light';
       } catch (e) {}
+      /* 首帧前应用玻璃模式；首次打开默认液态玻璃。 */
+      try {
+        var glass = localStorage.getItem('xiaohuangyu.liquid-glass.v1');
+        document.documentElement.dataset.liquidGlass =
+          glass === 'plain' || glass === 'frosted' ? glass : 'liquid';
+      } catch (e) {}
+      /* 首帧前应用已保存的液态玻璃参数，避免底栏先闪一下默认样式。 */
+      try {
+        var rawLg = localStorage.getItem('xiaohuangyu.liquid-glass.params.v1');
+        if (rawLg) {
+          var lg = JSON.parse(rawLg) || {};
+          var clampLg = function (v, lo, hi, fb) {
+            var n = Number(v);
+            return isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+          };
+          var lgT = clampLg(lg.transparency, 0, 100, 65);
+          var lgB = clampLg(lg.blur, 0, 24, 10);
+          var lgS = clampLg(lg.speed, 0, 100, 50);
+          var lgH = clampLg(lg.sheen, 0, 100, 65);
+          var lgRoot = document.documentElement.style;
+          lgRoot.setProperty('--lg-alpha', (0.02 + (100 - lgT) * 0.003).toFixed(3));
+          lgRoot.setProperty('--lg-blur', lgB + 'px');
+          lgRoot.setProperty('--lg-saturate', (120 + lgT) + '%');
+          lgRoot.setProperty('--lg-flow', (28 - lgS * 0.24).toFixed(1) + 's');
+          lgRoot.setProperty('--lg-sheen', (0.2 + lgH * 0.0123).toFixed(2));
+        }
+      } catch (e) {}
+      /* 首帧前应用已保存的磨砂玻璃参数，与液态参数分开存储，避免切换时闪烁。 */
+      try {
+        var rawFg = localStorage.getItem('xiaohuangyu.frosted-glass.params.v1');
+        if (rawFg) {
+          var fg = JSON.parse(rawFg) || {};
+          var clampFg = function (v, lo, hi, fb) {
+            var n = Number(v);
+            return isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+          };
+          var fgFrost = clampFg(fg.frost, 0, 100, 55);
+          var fgBlur = clampFg(fg.blur, 6, 44, 38);
+          var fgGrain = clampFg(fg.grain, 0, 100, 65);
+          var fgDensity = clampFg(fg.density, 0, 100, 60);
+          var fgRoot = document.documentElement.style;
+          fgRoot.setProperty('--fg-alpha', (0.05 + fgFrost * 0.0071).toFixed(3));
+          fgRoot.setProperty('--fg-blur', fgBlur + 'px');
+          fgRoot.setProperty('--fg-grain-size', Math.round(120 - fgDensity * 0.8) + 'px');
+          fgRoot.setProperty('--fg-grain-opacity', (0.1 + fgGrain * 0.0086).toFixed(2));
+          fgRoot.setProperty('--fg-grain-contrast', (1 + fgGrain * 0.0154).toFixed(2));
+          fgRoot.setProperty('--fg-grain-soft-opacity', (0.02 + fgGrain * 0.0025).toFixed(2));
+          fgRoot.setProperty('--fg-grain-soft-contrast', (0.9 + fgGrain * 0.0123).toFixed(2));
+        }
+      } catch (e) {}
     </script>
     <title>小皇鱼助手 · Open Source</title>
     <meta name="description" content="小皇鱼助手 - 开源多账号在线聊天、AI自动回复与自动发货一体化桌面工作台" />
-    <script type="module" crossorigin src="/static/assets/index-RCm0j2Mv.js"></script>
+    <script type="module" crossorigin src="/static/assets/index-BQ8rDgzo.js"></script>
     <link rel="modulepreload" crossorigin href="/static/assets/react-vendor-As0-Twcc.js">
     <link rel="modulepreload" crossorigin href="/static/assets/vendor-BYNunRlB.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-api-BITWpkGP.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/icons-vendor-Do9Ec-2c.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-items-Py-OUmYk.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-metadata-BWTH9gfa.js">
-    <link rel="modulepreload" crossorigin href="/static/assets/chat-runtime-DgGohiOD.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-api-D3wx9ht_.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/icons-vendor-CwgSuiZb.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/orders-ops-I2giwcmv.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-items--aerAiwS.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-metadata-Cok_4f27.js">
+    <link rel="modulepreload" crossorigin href="/static/assets/chat-runtime-1ptFYEgz.js">
     <link rel="stylesheet" crossorigin href="/static/assets/vendor-DUblxfbA.css">
-    <link rel="stylesheet" crossorigin href="/static/assets/index-DAMo82VU.css">
+    <link rel="stylesheet" crossorigin href="/static/assets/index-zbRg9s1z.css">
   </head>
   <body>
     <div id="root"></div>

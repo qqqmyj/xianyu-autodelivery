@@ -39,8 +39,11 @@ type OrderListFilter struct {
 	CookieID string
 	Status   string
 	Search   string
-	Limit    int
-	Offset   int
+	// CreatedFrom 与 CreatedTo 是订单创建时间的字符串范围（含边界），为空表示不限。
+	CreatedFrom string
+	CreatedTo   string
+	Limit       int
+	Offset      int
 }
 
 // ListForUser 按用户隔离分页查询订单，并带出商品标题/详情。
@@ -78,6 +81,14 @@ func (o *Orders) ListForUser(ctx context.Context, f OrderListFilter) ([]OrderRow
 		i := 0; i < 6; i++ {
 			args = append(args, pattern)
 		}
+	}
+	if f.CreatedFrom != "" {
+		where = append(where, "o.created_at >= ?")
+		args = append(args, f.CreatedFrom)
+	}
+	if f.CreatedTo != "" {
+		where = append(where, "o.created_at <= ?")
+		args = append(args, f.CreatedTo)
 	}
 	// whereSQL 用于本次流程后续判断的whereSQL
 	whereSQL := strings.Join(where, " AND ")

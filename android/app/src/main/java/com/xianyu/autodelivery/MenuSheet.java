@@ -22,17 +22,28 @@ public class MenuSheet {
     }
 
     public static class Item {
+        final boolean header;
         final String badge;
         final String title;
         final String sub;
         final String accent;
         final String state;
 
+        /** header 创建不可点击的分组标题行，不占用选项索引。 */
+        public static Item header(String title) {
+            return new Item(true, "", title, null, null, null);
+        }
+
         public Item(String badge, String title, String sub, String accent) {
-            this(badge, title, sub, accent, null);
+            this(false, badge, title, sub, accent, null);
         }
 
         public Item(String badge, String title, String sub, String accent, String state) {
+            this(false, badge, title, sub, accent, state);
+        }
+
+        private Item(boolean header, String badge, String title, String sub, String accent, String state) {
+            this.header = header;
             this.badge = badge;
             this.title = title;
             this.sub = sub;
@@ -199,12 +210,18 @@ public class MenuSheet {
         final int cardBg = ThemeUtil.card(act);
         final int textColor = ThemeUtil.text(act);
         final int muted = ThemeUtil.muted(act);
-        final int border = Color.parseColor(dark ? "#334155" : "#E2E8F0");
-        final int accentMain = Color.parseColor(dark ? "#38BDF8" : "#0284C7");
+        final int border = Color.parseColor(dark ? "#38383A" : "#D8D8DC");
+        final int accentMain = Color.parseColor(dark ? "#0A84FF" : "#007AFF");
 
         StringBuilder rows = new StringBuilder();
         for (int i = 0; i < items.length; i++) {
             Item item = items[i];
+            if (item.header) {
+                rows.append("<div class='group' style='color:").append(hex(muted))
+                        .append(";border-top:").append(i == 0 ? "none" : "1px solid " + hex(border))
+                        .append("'>").append(esc(item.title)).append("</div>");
+                continue;
+            }
             int accent;
             try {
                 accent = Color.parseColor(item.accent);
@@ -216,7 +233,7 @@ public class MenuSheet {
             String stateHtml = "";
             if (item.state != null && !item.state.isEmpty()) {
                 int stateColor = muted;
-                if ("开".equals(item.state)) stateColor = Color.parseColor("#16A34A");
+                if ("开".equals(item.state)) stateColor = Color.parseColor("#34C759");
                 else if ("当前".equals(item.state)) stateColor = accentMain;
                 stateHtml = "<span class='state' style='color:" + hex(stateColor) + ";background:"
                         + hex(mix(stateColor, cardBg, 0.13f)) + "'>" + esc(item.state) + "</span>";
@@ -273,6 +290,7 @@ public class MenuSheet {
             + ".title{flex:1;font-size:15px;font-weight:700}"
             + ".close{font-size:18px;padding:2px 8px;cursor:pointer}"
             + "#list{overflow-y:auto;max-height:66vh}"
+            + ".group{font-size:11px;font-weight:700;letter-spacing:.4px;padding:11px 14px 5px}"
             + ".item{display:flex;align-items:center;min-height:56px;padding:8px 14px;gap:12px;cursor:pointer}"
             + ".item:active{background:var(--press)}"
             + ".badge{width:34px;height:34px;border-radius:10px;flex:none;display:flex;"

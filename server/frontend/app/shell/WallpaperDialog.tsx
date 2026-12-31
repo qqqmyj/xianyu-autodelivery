@@ -6,6 +6,7 @@ import {
   saveWallpaperConfig, switchWallpaperMedia,
 } from '../../shared/browser/wallpaper';
 import type { WallpaperConfig } from '../../shared/browser/wallpaper';
+import { WALLPAPER_THEME_EVENT } from '../../shared/browser/themePreference';
 
 /** WallpaperDialogProps 描述壁纸设置弹窗的关闭回调。 */
 export interface WallpaperDialogProps {
@@ -54,11 +55,11 @@ const WallpaperSlider: React.FC<WallpaperSliderProps> = ({
       max={max}
       min={min}
       onChange={/* sliderChange 把滑块值回传给父组件并实时应用。 */ event => onChange(Number(event.target.value))}
-      style={{ accentColor: 'rgb(var(--color-brand))' }}
+      style={{ accentColor: 'rgb(var(--color-success-500))' }}
       type="range"
       value={value}
     />
-    <span className="mt-1 block text-[10px] leading-4 text-muted">{hint}</span>
+    <span className="mt-1 block text-[11px] leading-4 text-muted">{hint}</span>
   </label>
 );
 
@@ -75,6 +76,8 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
     const off = onWallpaperPicked(() => {
       setConfig(readWallpaperConfig() || DEFAULT_WALLPAPER_CONFIG);
       setPreviewBroken(false);
+      // 更换壁纸后通知「跟随壁纸」主题重新取明暗建议。
+      window.dispatchEvent(new Event(WALLPAPER_THEME_EVENT));
     });
     return /* cleanup 解除原生回调，避免弹窗关闭后继续更新状态。 */ () => off();
   }, []);
@@ -92,6 +95,8 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
     const next = { ...config, ...patch };
     setConfig(next);
     saveWallpaperConfig(next);
+    // 壁纸开关、媒体切换或参数变化后，让「跟随壁纸」主题立即重新评估。
+    window.dispatchEvent(new Event(WALLPAPER_THEME_EVENT));
   };
 
   /** handlePickImage 调起系统相册选择静态壁纸。 */
@@ -151,12 +156,12 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
       <div className="wp-solid relative flex max-h-[90dvh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/60 px-4 py-3.5">
           <div className="min-w-0">
-            <h3 id="wallpaper-dialog-title" className="text-base font-bold text-ink">自定义壁纸</h3>
-            <p className="mt-0.5 text-[11px] text-muted">支持图片或动态视频，随一键备份一起保存</p>
+            <h3 id="wallpaper-dialog-title" className="text-xl font-bold tracking-tight text-ink">自定义壁纸</h3>
+            <p className="mt-0.5 text-xs text-muted">支持图片或动态视频，随一键备份一起保存</p>
           </div>
           <button
             aria-label="关闭壁纸设置"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-subtle hover:text-ink"
+            className="ios-icon-btn h-10 w-10 shrink-0"
             onClick={onClose}
             type="button"
           >
@@ -203,12 +208,12 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
                 <div className="text-xs font-bold text-ink">
                   {usable ? (isVideo ? '已上传动态视频' : '已上传壁纸图片') : '尚未上传壁纸'}
                 </div>
-                <div className="mt-0.5 text-[10px] leading-4 text-muted">
+                <div className="mt-0.5 text-[11px] leading-4 text-muted">
                   {usable ? '点缩略图可重新选择，壁纸仅存本机' : '上传图片或 20MB 内 mp4 / webm 视频'}
                 </div>
                 <div className="mt-2 flex gap-1.5">
                   <button
-                    className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold ${!isVideo && usable ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
+                    className={`ios-btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs ${!isVideo && usable ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
                     onClick={handlePickImage}
                     type="button"
                   >
@@ -216,7 +221,7 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
                     {config.hasImage ? '更换图片' : '上传图片'}
                   </button>
                   <button
-                    className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold ${isVideo ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
+                    className={`ios-btn-secondary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3 text-xs ${isVideo ? 'ios-btn-primary' : 'ios-btn-secondary'}`}
                     onClick={handlePickVideo}
                     type="button"
                   >
@@ -227,13 +232,13 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
               </div>
             </div>
             {bothMedia && (
-              <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+              <div className="mt-3 ios-segmented grid w-full grid-cols-2">
                 {(['image', 'video'] as const).map(media => (
                   <button
                     key={media}
                     type="button"
                     onClick={/* mediaClick 切换已上传的图片或视频壁纸。 */ () => handleSwitchMedia(media)}
-                    className={`min-h-[30px] rounded-lg text-[11px] font-bold ${config.media === media ? 'ios-btn-primary' : 'text-muted'}`}
+                    className={`ios-segment ${config.media === media ? 'is-active' : ''}`}
                   >
                     {media === 'image' ? '静态图片' : '动态视频'}
                   </button>
@@ -250,7 +255,7 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
                 className="h-4 w-4"
                 disabled={!usable}
                 onChange={/* toggleEnabled 切换壁纸显示开关。 */ event => update({ enabled: event.target.checked })}
-                style={{ accentColor: 'rgb(var(--color-brand))' }}
+                style={{ accentColor: 'rgb(var(--color-success-500))' }}
                 type="checkbox"
               />
             </label>
@@ -333,7 +338,7 @@ const WallpaperDialog: React.FC<WallpaperDialogProps> = ({ onClose }) => {
             </div>
           </section>
 
-          {notice ? <p className="px-1 text-[11px] text-muted" role="status">{notice}</p> : null}
+          {notice ? <p className="px-1 text-xs text-muted" role="status">{notice}</p> : null}
         </div>
 
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/60 px-4 py-3">

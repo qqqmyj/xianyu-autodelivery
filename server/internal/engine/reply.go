@@ -410,10 +410,12 @@ func (r *ReplyService) Handle(ctx context.Context, m ChatMessage) error {
 	if r.manualTakeover != nil && r.manualTakeover.isPaused(m.ChatID, gate.window) && (gate.scopeAll || res.Source == "AI") {
 		// 等待合并或生成期间人工可能已经回复；发送前对全部自动回复再次检查，彻底杜绝与真人抢答。
 		r.logger.InfoContext(ctx, "回复发送前检测到人工介入，放弃发送", "reply_source", res.Source, "reply_skipped", "manual_takeover")
+		r.auditReply(ctx, m, res, "blocked", "发送前检测到人工介入，放弃发送")
 		return nil
 	}
 	if strings.TrimSpace(res.Text) != "" && r.hasDuplicateRecentOutgoing(ctx, m.ChatID, res.Text) {
 		r.logger.InfoContext(ctx, "同会话近3分钟内刚发送过相同回复，防复读机拦截跳过", "reply_source", res.Source, "reply_skipped", "duplicate_recent")
+		r.auditReply(ctx, m, res, "blocked", "同会话近 3 分钟重复回复，防复读机拦截")
 		return nil
 	}
 	if res.Skip {
@@ -440,9 +442,15 @@ func (r *ReplyService) Handle(ctx context.Context, m ChatMessage) error {
 	started := time.Now()
 	// err 是本次回复投递失败的原因，非空时不输出成功摘要。
 	if err := r.deliver(sendCtx, m, res); err != nil {
+		r.auditReply(ctx, m, res, "error", "发送失败："+err.Error())
 		return err
 	}
 	r.logger.InfoContext(ctx, "自动回复已发送", "reply_source", res.Source, "duration", time.Since(started).Round(time.Millisecond))
+	if res.NotifyManual {
+		r.auditReply(ctx, m, res, "manual", "命中要求转人工的关键词")
+	} else {
+		r.auditReply(ctx, m, res, "sent", "")
+	}
 	return nil
 }
 
@@ -638,6 +646,7 @@ func (r *ReplyService) resolveWithGate(ctx context.Context, m ChatMessage, gate 
 	}
 	if gate.skipGenerative() {
 		r.logger.DebugContext(ctx, "会话处于人工介入暂停窗口，跳过 Agent 与 AI 回复", "reply_skipped", "manual_takeover")
+		r.auditReply(ctx, m, &ReplyResult{Source: "AI"}, "blocked", "会话处于人工介入暂停窗口")
 		return r.defaultReply(ctx, m)
 	}
 

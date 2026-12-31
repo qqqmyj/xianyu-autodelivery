@@ -74,30 +74,30 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               onClick={batchState.openBatchModal}
-              className="ios-btn-secondary flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 text-[13px] sm:flex-none sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+              className="ios-btn-secondary flex flex-1 items-center justify-center gap-1.5 px-4 py-2.5 text-sm sm:flex-none sm:gap-2 sm:px-5"
             >
               <Upload className="w-4 h-4" />
               批量导入
             </button>
             <button
               onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setShowAddModal(true)}
-              className="ios-btn-primary flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 text-[13px] sm:flex-none sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
+              className="ios-btn-primary flex flex-1 items-center justify-center gap-1.5 px-4 py-2.5 text-sm sm:flex-none sm:gap-2 sm:px-5"
             >
               <Plus className="w-4 h-4" />
-              添加发货库存
+              添加新卡密
             </button>
           </div>
         ) : null}
       </PageHeader>
 
-      <div className="grid w-full grid-cols-2 gap-1.5 rounded-xl bg-gray-100/60 p-1.5 sm:flex sm:w-fit sm:gap-2 sm:rounded-2xl sm:p-2">
+      <div className="ios-segmented w-full grid-cols-2 sm:flex sm:w-fit">
         <button
           type="button"
           onClick={() => setActiveSection('cards')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-all sm:gap-2 sm:rounded-xl sm:px-5 sm:py-2.5 sm:text-sm ${
+          className={`ios-segment w-full sm:w-auto ${
             activeSection === 'cards'
-              ? 'bg-brand text-white shadow-sm'
-              : 'bg-white text-gray-600 hover:text-ink hover:bg-gray-50'
+              ? 'is-active'
+              : ''
           }`}
         >
           <Package className="w-4 h-4 shrink-0" />
@@ -106,10 +106,10 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
         <button
           type="button"
           onClick={() => setActiveSection('templates')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-bold transition-all sm:gap-2 sm:rounded-xl sm:px-5 sm:py-2.5 sm:text-sm ${
+          className={`ios-segment w-full sm:w-auto ${
             activeSection === 'templates'
-              ? 'bg-brand text-white shadow-sm'
-              : 'bg-white text-gray-600 hover:text-ink hover:bg-gray-50'
+              ? 'is-active'
+              : ''
           }`}
         >
           <FileStack className="w-4 h-4 shrink-0" />
@@ -129,7 +129,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                 aria-label="按卡密类型筛选"
                 value={typeFilter}
                 onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setTypeFilter(event.target.value as Card['type'] | '')}
-                className="ios-input w-full rounded-xl border-none bg-white py-2 pl-9 pr-6 text-[13px] shadow-sm sm:py-2.5 sm:pl-10 sm:pr-9 sm:text-sm"
+                className="ios-input w-full rounded-xl border-none bg-white py-2 pl-9 pr-6 text-sm sm:py-2.5 sm:pl-10 sm:pr-9"
               >
                 <option value="">全部类型</option>
                 <option value="data">批量卡密</option>
@@ -146,7 +146,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                 placeholder="搜索卡密名称..."
                 value={nameSearch}
                 onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setNameSearch(event.target.value)}
-                className="ios-input w-full rounded-xl border-none bg-white py-2 pl-9 pr-3 text-[13px] shadow-sm sm:py-2.5 sm:pl-10 sm:pr-4 sm:text-sm"
+                className="ios-input w-full rounded-xl border-none bg-white py-2 pl-9 pr-3 text-sm sm:py-2.5 sm:pl-10 sm:pr-4"
               />
             </div>
           </div>
@@ -193,7 +193,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                       </button>
                     </td>
                     <td className="px-2 py-5">
-                      <span className={`inline-flex rounded-md px-2 py-1 text-[11px] font-bold ${
+                      <span className={`tag-pill ${
                         card.type === 'text' ? 'bg-blue-50 text-blue-600' :
                         card.type === 'data' ? 'bg-purple-50 text-purple-600' :
                         card.type === 'api' ? 'bg-blue-50 text-blue-600' :
@@ -221,14 +221,9 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                       <button
                         onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => toggleCardStatus(card)}
                         aria-label={`切换卡密 ${card.name} 状态`}
-                        className={`w-12 h-8 rounded-full relative transition-colors ${
-                          card.enabled ? 'bg-green-500' : 'bg-gray-300'
-                        }`}
-                      >
-                        <div className={`absolute top-1 w-6 h-6 bg-on-accent rounded-full shadow-sm transition-transform ${
-                          card.enabled ? 'left-5' : 'left-1'
-                        }`}></div>
-                      </button>
+                        className="ios-switch"
+                        aria-checked={card.enabled}
+                      ></button>
                     </td>
                     <td className="px-3 py-5">
                       <div className="flex items-center justify-end gap-0.5">
@@ -236,7 +231,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                           <button
                             onClick={/* 打开该卡密组的库存记录弹窗。 */ () => setStockCard(card)}
                             aria-label={`查看卡密 ${card.name} 库存记录`}
-                            className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-ink"
+                            className="ios-icon-btn h-9 w-9"
                             title="库存记录"
                           >
                             <ClipboardList className="w-4 h-4" />
@@ -244,7 +239,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                         )}
                         <button
                           onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleEdit(card)}
-                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-ink"
+                          className="ios-icon-btn h-9 w-9"
                           title="编辑"
                         >
                           <Edit className="w-4 h-4" />
@@ -252,7 +247,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                         <button
                           onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleDelete(card.id)}
                           aria-label={`删除卡密 ${card.name}`}
-                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                          className="ios-icon-btn h-9 w-9 hover:text-danger-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -278,7 +273,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="min-w-0 truncate text-sm font-bold text-gray-900" title={card.name}>{card.name}</span>
-                      <span className={`shrink-0 inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      <span className={`tag-pill shrink-0 ${
                         card.type === 'text' ? 'bg-blue-50 text-blue-600' :
                         card.type === 'data' ? 'bg-purple-50 text-purple-600' :
                         card.type === 'api' ? 'bg-blue-50 text-blue-600' :
@@ -297,14 +292,9 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                   <button
                     onClick={() => toggleCardStatus(card)}
                     aria-label={`切换卡密 ${card.name} 状态`}
-                    className={`mt-0.5 h-8 w-12 shrink-0 rounded-full relative transition-colors ${
-                      card.enabled ? 'bg-green-500' : 'bg-gray-300'
-                    }`}
-                  >
-                    <div className={`absolute top-1 h-6 w-6 rounded-full bg-on-accent shadow-sm transition-transform ${
-                      card.enabled ? 'left-5' : 'left-1'
-                    }`} />
-                  </button>
+                    className="ios-switch mt-0.5"
+                    aria-checked={card.enabled}
+                  ></button>
                 </div>
                 <div className="rounded-xl bg-gray-50 px-3 py-2.5">
                   <div className="text-[11px] font-bold text-gray-400">内容 / 库存</div>
@@ -322,7 +312,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                     {(card.type === 'data' || card.type === 'api') && (
                       <button
                         onClick={() => setStockCard(card)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-bold text-gray-600"
+                        className="ios-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs"
                       >
                         <ClipboardList className="h-3.5 w-3.5" />
                         库存记录
@@ -330,7 +320,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                     )}
                     <button
                       onClick={() => handleEdit(card)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-bold text-gray-600"
+                      className="ios-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs"
                     >
                       <Edit className="h-3.5 w-3.5" />
                       编辑
@@ -338,7 +328,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                     <button
                       onClick={() => handleDelete(card.id)}
                       aria-label={`删除卡密 ${card.name}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-500"
+                      className="ios-btn-danger inline-flex items-center gap-1.5 px-3 py-2 text-xs"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       删除
@@ -371,7 +361,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
               <h3 className="text-2xl font-extrabold text-gray-900">编辑卡密</h3>
               <button
                 onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => closeEdit()}
-                className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                className="ios-icon-btn h-10 w-10"
               >
                 <X className="w-5 h-5 text-gray-500" />
               </button>
@@ -389,7 +379,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                       type="text"
                       value={editForm.name || ''}
                       onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, name: e.target.value })}
-                      className="w-full ios-input px-4 py-3 rounded-xl"
+                      className="w-full ios-input px-4 py-3"
                       placeholder="例如：游戏点卡、会员卡等"
                     />
                   </div>
@@ -398,7 +388,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                     <select
                       value={editForm.type || 'text'}
                       onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, type: e.target.value as any })}
-                      className="w-full ios-input px-4 py-3 rounded-xl"
+                      className="w-full ios-input px-4 py-3"
                     >
                       <option value="">请选择类型</option>
                       <option value="data">批量库存</option>
@@ -431,14 +421,14 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
 
                 {/* 固定文字配置 */}
                 {editForm.type === 'text' && (
-                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                  <div className="ios-form-group">
                     <h3 className="font-bold text-gray-900 mb-3">固定文字配置</h3>
                     <div>
                       <label className="block text-sm font-bold text-gray-700 mb-2">文字内容</label>
                       <textarea
                         value={editForm.text_content || ''}
                         onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, text_content: e.target.value })}
-                        className="w-full ios-input px-4 py-3 rounded-xl h-32 resize-none"
+                        className="w-full ios-input px-4 py-3 h-32 resize-none"
                         placeholder="请输入要发送的固定文字内容..."
                       />
                     </div>
@@ -447,14 +437,14 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
 
                 {/* 批量数据配置 */}
                 {editForm.type === 'data' && (
-                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                  <div className="ios-form-group">
                     <h3 className="font-bold text-gray-900 mb-3">批量数据配置</h3>
                     <div>
                       <label className="block text-sm font-bold text-gray-700 mb-2">数据内容（一行一个）</label>
                       <textarea
                         value={editForm.data_content || ''}
                         onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, data_content: e.target.value })}
-                        className="w-full ios-input px-4 py-3 rounded-xl h-80 resize-none font-mono text-sm"
+                        className="w-full ios-input px-4 py-3 h-80 resize-none font-mono text-sm"
                         placeholder="请输入数据，每行一个：&#10;卡号1:密码1&#10;卡号2:密码2&#10;或者&#10;兑换码1&#10;兑换码2"
                       />
                       <p className="text-xs text-gray-500 mt-2">支持格式：卡号:密码 或 单独的兑换码</p>
@@ -467,7 +457,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
 
                 {/* 图片配置 */}
                 {editForm.type === 'image' && (
-                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                  <div className="ios-form-group">
                     <h3 className="font-bold text-gray-900 mb-3">图片配置</h3>
                     <div>
                       <label className="block text-sm font-bold text-gray-700 mb-2">卡密图片</label>
@@ -490,7 +480,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                       type="number"
                       value={editForm.delay_seconds || 0}
                       onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, delay_seconds: parseInt(e.target.value) || 0 })}
-                      className="flex-1 ios-input px-4 py-3 rounded-xl"
+                      className="flex-1 ios-input px-4 py-3"
                       min="0"
                       max="3600"
                       placeholder="0"
@@ -506,27 +496,20 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
                   <textarea
                     value={editForm.description || ''}
                     onChange={/* 当前回调处理用户交互或异步状态变化。 */ (e) => setEditForm({ ...editForm, description: e.target.value })}
-                    className="w-full ios-input px-4 py-3 rounded-xl h-40 resize-none"
+                    className="w-full ios-input px-4 py-3 h-40 resize-none"
                     placeholder="可选的备注信息"
                   />
                 </div>
 
                 {/* 启用状态 */}
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div className="flex items-center justify-between ios-form-group">
                   <span className="font-bold text-gray-900">启用状态</span>
                   <button
                     type="button"
                     onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => setEditForm({ ...editForm, enabled: !editForm.enabled })}
-                    className={`w-14 h-8 rounded-full transition-colors duration-300 relative ${
-                      editForm.enabled ? 'bg-emerald-500' : 'bg-gray-300'
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-1 w-6 h-6 bg-on-accent rounded-full shadow-md transition-transform duration-300 block ${
-                        editForm.enabled ? 'translate-x-7' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
+                    className="ios-switch"
+                    aria-checked={Boolean(editForm.enabled)}
+                  ></button>
                 </div>
               </fieldset>
             </div>
@@ -535,14 +518,14 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
               <div className="flex gap-3 w-full">
                 <button
                   onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => closeEdit()}
-                  className="flex-1 px-6 py-3 rounded-xl font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                  className="flex-1 ios-btn-secondary px-6 py-3"
                 >
                   取消
                 </button>
                 <button
                   onClick={handleSaveEdit}
                   disabled={editLoading || !!editError}
-                  className="flex-1 ios-btn-primary px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2"
+                  className="flex-1 ios-btn-primary px-6 py-3 flex items-center justify-center gap-2"
                 >
                   <Save className="w-4 h-4" />
                   保存更改

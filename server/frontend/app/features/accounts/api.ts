@@ -127,6 +127,10 @@ export interface AccountRuntimeStatus {
   /** failures 表示失败次数。 */ failures: number;
   /** updated_at 表示最后更新时间。 */ updated_at: string;
   /** verification_pending 表示定时续期被平台要求安全验证且尚未完成。 */ verification_pending?: boolean;
+  /** token_expires_at 表示当前平台会话令牌的预计过期时间。 */ token_expires_at?: string;
+  /** token_refresh_at 表示最近一次令牌续期时间。 */ token_refresh_at?: string;
+  /** token_refresh_status 表示令牌续期的非敏感状态标签。 */ token_refresh_status?: string;
+  /** token_remaining_seconds 表示当前令牌剩余有效秒数。 */ token_remaining_seconds?: number;
 }
 
 // getAccountRuntimeStatuses 读取账号运行状态。
@@ -517,6 +521,77 @@ export interface DeliveryExceptionRow {
   created_at: number;
 }
 
+export interface DeliveryRetryCategoryCount {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface DeliveryRetryRow {
+  run_id: number;
+  cookie_id: string;
+  order_id: string;
+  item_id: string;
+  item_title: string;
+  status: string;
+  category: string;
+  category_label: string;
+  error_message: string;
+  attempts: number;
+  max_attempts: number;
+  next_retry_at: number;
+  sent_count: number;
+  allowed: string[];
+  updated_at: string;
+}
+
+export interface DeliveryRetryStats {
+  total: number;
+  retrying: number;
+  exhausted: number;
+  needs_review: number;
+  deterministic: number;
+  by_category: DeliveryRetryCategoryCount[];
+}
+
+export interface DeliveryRetryEvent {
+  id: number;
+  run_id: number;
+  cookie_id: string;
+  order_id: string;
+  action: string;
+  note: string;
+  created_at: number;
+}
+
+export interface DeliveryRetryTrendDay {
+  day: string;
+  count: number;
+}
+
+export interface DeliveryRetryCenter {
+  max_attempts: number;
+  stats: DeliveryRetryStats;
+  rows: DeliveryRetryRow[];
+  events?: DeliveryRetryEvent[];
+  trend?: DeliveryRetryTrendDay[];
+  batch?: { retryable: number; deterministic: number };
+}
+
+export interface AIReplyAuditRow {
+  id: number;
+  cookie_id: string;
+  chat_id: string;
+  buyer_id: string;
+  item_id: string;
+  user_text: string;
+  reply_text: string;
+  status: string;
+  source: string;
+  reason: string;
+  created_at: number;
+}
+
 // previewAIReplyStream 逐段回调模型输出，返回完整试问回复。
 export const previewAIReplyStream = async (cookieId: string, question: string, onDelta?: (delta: string) => void): Promise<string> => {
   const response = await fetch('/api/v1/ai-reply-preview-stream', {
@@ -570,8 +645,109 @@ export const saveAIKnowledge = (body: { id?: number; cookie_id: string; item_id?
 export const deleteAIKnowledge = (id: number, cookieId: string) =>
   opsRequest<{ success: boolean }>(`/api/v1/ai-item-knowledge/${id}?cookie_id=${encodeURIComponent(cookieId)}`, { method: 'DELETE' });
 
+// AIPluginParam 描述 AI 插件的一个工具参数。
+export interface AIPluginParam {
+  name: string;
+  type: string;
+  description: string;
+  required: boolean;
+}
+
+// AIPluginRow 描述一条预置或自定义 AI 插件（密钥永不返回明文）。
+export interface AIPluginRow {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  icon: string;
+  kind: string;
+  builtin_key: string;
+  endpoint: string;
+  method: string;
+  headers: Record<string, string>;
+  params: AIPluginParam[];
+  result_path: string;
+  api_key_configured: boolean;
+  enabled: boolean;
+  is_builtin: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export const listAIPlugins = () =>
+  opsRequest<{ rows: AIPluginRow[] }>('/api/v1/ai-plugins');
+
+export const saveAIPlugin = (body: {
+  id?: number; code: string; name: string; description: string; icon?: string;
+  endpoint?: string; method?: string; headers?: Record<string, string>;
+  params?: AIPluginParam[]; result_path?: string; api_key?: string;
+  clear_key?: boolean; enabled?: boolean;
+}) => opsRequest<{ success: boolean; row: AIPluginRow }>('/api/v1/ai-plugins', {
+  method: 'POST', body: JSON.stringify(body),
+});
+
+export const toggleAIPlugin = (id: number, enabled: boolean) =>
+  opsRequest<{ success: boolean }>(`/api/v1/ai-plugins/${id}/enabled`, {
+    method: 'PUT', body: JSON.stringify({ enabled }),
+  });
+
+export const deleteAIPlugin = (id: number) =>
+  opsRequest<{ success: boolean }>(`/api/v1/ai-plugins/${id}`, { method: 'DELETE' });
+
+export const testAIPlugin = (body: {
+  id?: number; code?: string; name?: string; description?: string; icon?: string;
+  endpoint?: string; method?: string; headers?: Record<string, string>;
+  params?: AIPluginParam[]; result_path?: string; api_key?: string;
+  args: Record<string, string>;
+}) => opsRequest<{ fact: string; result: unknown }>('/api/v1/ai-plugins/test', {
+  method: 'POST', body: JSON.stringify(body),
+});
+
 export const listDeliveryExceptions = () =>
   opsRequest<{ rows: DeliveryExceptionRow[] }>('/api/v1/delivery-exceptions');
+
+// opsAction 发送会返回统一错误对象的写操作请求，优先展示服务端的中文 message。
+const opsAction = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await fetch(path, {
+    credentials: 'same-origin',
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+  });
+  if (!response.ok) {
+    let message = `请求失败 (${response.status})`;
+    try {
+      const body = await response.json() as { message?: string; error?: string };
+      message = body.message || body.error || message;
+    } catch {
+      // 响应体不是 JSON 时保留状态码提示。
+    }
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+};
+
+export const getDeliveryRetryCenter = () =>
+  opsRequest<DeliveryRetryCenter>('/api/v1/delivery-retry-center');
+
+export const retryDeliveryRun = (runId: number) =>
+  opsAction<{ success: boolean }>(`/api/v1/delivery-retry-center/${runId}/retry`, { method: 'POST' });
+
+export const ignoreDeliveryRun = (runId: number) =>
+  opsAction<{ success: boolean }>(`/api/v1/delivery-retry-center/${runId}/ignore`, { method: 'POST' });
+
+export const retryAllDeliveryRuns = () =>
+  opsAction<{ success: boolean; retried: number; skipped: number }>('/api/v1/delivery-retry-center/retry-all', { method: 'POST' });
+
+export const ignoreAllDeterministicRuns = () =>
+  opsAction<{ success: boolean; ignored: number; skipped: number }>('/api/v1/delivery-retry-center/ignore-all-deterministic', { method: 'POST' });
+
+export const listAIReplyAudits = (cookieId = '', status = '', limit = 50) => {
+  const params = new URLSearchParams();
+  if (cookieId) params.set('cookie_id', cookieId);
+  if (status) params.set('status', status);
+  params.set('limit', String(limit));
+  return opsRequest<{ success: boolean; rows: AIReplyAuditRow[] }>(`/api/v1/ai-reply-audits?${params.toString()}`);
+};
 
 export const checkStockAlerts = (threshold = 5) =>
   opsRequest<{ sent: number }>(`/api/v1/stock-alerts/check?threshold=${threshold}`, { method: 'POST' });
@@ -579,5 +755,16 @@ export const checkStockAlerts = (threshold = 5) =>
 export const checkOpsReminders = () =>
   opsRequest<{ sent: number }>('/api/v1/ops-reminders/check', { method: 'POST' });
 
-export const ordersExportCSVUrl = (cookieId = '') =>
-  `/api/v1/orders/export.csv${cookieId ? `?cookie_id=${encodeURIComponent(cookieId)}` : ''}`;
+export const ordersExportCSVUrl = (
+  cookieId = '',
+  filters: { status?: string; q?: string; from?: string; to?: string } = {},
+) => {
+  const params = new URLSearchParams();
+  if (cookieId) params.set('cookie_id', cookieId);
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+  if (filters.q && filters.q.trim()) params.set('q', filters.q.trim());
+  if (filters.from) params.set('from', filters.from);
+  if (filters.to) params.set('to', filters.to);
+  const query = params.toString();
+  return `/api/v1/orders/export.csv${query ? `?${query}` : ''}`;
+};

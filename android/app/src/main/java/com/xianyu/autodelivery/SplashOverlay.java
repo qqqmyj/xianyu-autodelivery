@@ -6,12 +6,12 @@ import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
@@ -25,10 +25,12 @@ import android.widget.TextView;
 
 /** 开屏品牌层：展示小鬼 logo 与「爱哭小鬼出品」，支持三种风格，服务就绪或点击后立即淡出。 */
 public class SplashOverlay {
-    private static final long MIN_SHOW_MS = 1100L;
-    private static final long MAX_SHOW_MS = 3200L;
+    private static final long DEFAULT_MIN_SHOW_MS = 1100L;
+    private static final long FALLBACK_MAX_SHOW_MS = 3200L;
     private static final long FADE_MS = 280L;
     private static final String PREF_KEY = "splash_style";
+    private static final String DURATION_KEY = "splash_duration_ms";
+    private static final long[] DURATION_OPTIONS = {0L, 2000L, 3000L, 5000L};
 
     /** 构建期默认风格：打包不同风格 APK 时只需调整此常量；用户手动选择优先。 */
     private static final Style BUILD_DEFAULT_STYLE = Style.CLASSIC;
@@ -96,6 +98,8 @@ public class SplashOverlay {
     private final Palette palette;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final long startedAt = System.currentTimeMillis();
+    private final long minShowMs;
+    private final long maxShowMs;
     private boolean homeReady = false;
     private boolean dismissed = false;
 
@@ -114,6 +118,27 @@ public class SplashOverlay {
         ctx.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putString(PREF_KEY, value).apply();
     }
 
+    /** durationOptions 返回可选的开屏持续时间（毫秒，0 表示跟随启动）。 */
+    public static long[] durationOptions() {
+        return DURATION_OPTIONS.clone();
+    }
+
+    /** currentDurationMs 读取用户设定的开屏最短展示时长，默认 2 秒让 logo 完整可见。 */
+    public static long currentDurationMs(Context ctx) {
+        return ctx.getSharedPreferences("app", Context.MODE_PRIVATE).getLong(DURATION_KEY, 2000L);
+    }
+
+    /** saveDurationMs 保存用户设定的开屏持续时间。 */
+    public static void saveDurationMs(Context ctx, long durationMs) {
+        ctx.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putLong(DURATION_KEY, durationMs).apply();
+    }
+
+    /** durationSummary 返回菜单上展示的当前时长文案。 */
+    public static String durationSummary(Context ctx) {
+        long ms = currentDurationMs(ctx);
+        return ms <= 0 ? "跟随启动" : String.format(java.util.Locale.CHINA, "%.0f 秒", ms / 1000.0);
+    }
+
     /** attach 创建并挂接开屏层到最上层容器。 */
     public static SplashOverlay attach(Activity activity, FrameLayout host) {
         SplashOverlay splash = new SplashOverlay(activity, host);
@@ -125,6 +150,8 @@ public class SplashOverlay {
         this.activity = activity;
         this.host = host;
         this.palette = paletteFor(currentStyle(activity));
+        this.minShowMs = Math.max(DEFAULT_MIN_SHOW_MS, currentDurationMs(activity));
+        this.maxShowMs = Math.max(FALLBACK_MAX_SHOW_MS, minShowMs + 800L);
         this.overlay = buildView();
     }
 
@@ -228,7 +255,7 @@ public class SplashOverlay {
 
         ImageView logo = new ImageView(activity);
         logo.setImageBitmap(circularLogo());
-        badge.addView(logo, new FrameLayout.LayoutParams(dp(136), dp(136), Gravity.CENTER));
+        badge.addView(logo, new FrameLayout.LayoutParams(dp(126), dp(126), Gravity.CENTER));
 
         // 泪滴装饰呼应「爱哭小鬼」品牌名
         GradientDrawable tear = new GradientDrawable();
@@ -330,7 +357,7 @@ public class SplashOverlay {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         ObjectAnimator fadeIn = ObjectAnimator.ofFloat(overlay, "alpha", 0f, 1f).setDuration(220L);
         fadeIn.start();
-        handler.postDelayed(this::onTimeout, MAX_SHOW_MS);
+        handler.postDelayed(this::onTimeout, maxShowMs);
     }
 
     /** applyStatusBar 浅色开屏时同步状态栏配色，淡出后恢复原生深色状态栏。 */
@@ -352,10 +379,10 @@ public class SplashOverlay {
     public void onHomeReady() {
         homeReady = true;
         long elapsed = System.currentTimeMillis() - startedAt;
-        if (elapsed >= MIN_SHOW_MS) {
+        if (elapsed >= minShowMs) {
             dismiss(false);
         } else {
-            handler.postDelayed(() -> dismiss(false), MIN_SHOW_MS - elapsed);
+            handler.postDelayed(() -> dismiss(false), minShowMs - elapsed);
         }
     }
 
@@ -389,16 +416,31 @@ public class SplashOverlay {
         if (overlay.getParent() != null) host.removeView(overlay);
     }
 
-    /** circularLogo 将桌面图标裁成圆形，避免图标白底方块溢出圆形徽章。 */
+    /** circularLogo 加载独立 PNG 小鬼 logo 并裁成圆形。 */
     private Bitmap circularLogo() {
-        Bitmap src = BitmapFactory.decodeResource(activity.getResources(), R.mipmap.ic_launcher);
-        if (src == null) return null;
-        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        Drawable drawable = null;
+        try {
+            drawable = activity.getResources().getDrawable(R.drawable.splash_logo, null);
+        } catch (Exception ignored) {
+        }
+        if (drawable == null) {
+            try {
+                drawable = activity.getResources().getDrawable(R.mipmap.ic_launcher_foreground, null);
+            } catch (Exception ignored) {
+            }
+        }
+        if (drawable == null) return null;
+        int size = Math.max(drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+        if (size <= 0) size = dp(136);
+        Bitmap src = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        drawable.setBounds(0, 0, size, size);
+        drawable.draw(new Canvas(src));
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setShader(new BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        float radius = Math.min(src.getWidth(), src.getHeight()) / 2f;
-        canvas.drawCircle(src.getWidth() / 2f, src.getHeight() / 2f, radius, paint);
+        float radius = size / 2f;
+        canvas.drawCircle(radius, radius, radius, paint);
         return out;
     }
 

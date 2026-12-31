@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-	applyResolvedTheme, isThemePreference, nextThemePreference, readThemePreference, resolveTheme, themeStorageKey,
-	writeThemePreference,
+	applyResolvedTheme, isThemePreference, nextThemePreference, readThemePreference, resolvePreferenceTheme,
+	resolveTheme, themeStorageKey, writeThemePreference,
 } from './themePreference';
 
 describe('themePreference', /* 当前测试组验证主题偏好的存储、解析与切换顺序。 */ () => {
@@ -56,5 +56,33 @@ describe('themePreference', /* 当前测试组验证主题偏好的存储、解�
 		expect(document.documentElement.dataset.theme).toBe('dark');
 		applyResolvedTheme('light');
 		expect(document.documentElement.dataset.theme).toBe('light');
+	});
+
+	test('wallpaper 偏好按原生壁纸明暗建议解析，缺失时回退系统配色', /* 当前回调覆盖原生桥三种返回值。 */ () => {
+		const host = window as unknown as { XianyuStatus?: { wallpaperDark?: () => number } };
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟深色壁纸。 */ () => 1 };
+		expect(resolvePreferenceTheme('wallpaper', false)).toBe('dark');
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟浅色壁纸。 */ () => 0 };
+		expect(resolvePreferenceTheme('wallpaper', true)).toBe('light');
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟没有可用壁纸。 */ () => -1 };
+		expect(resolvePreferenceTheme('wallpaper', true)).toBe('dark');
+		expect(resolvePreferenceTheme('wallpaper', false)).toBe('light');
+		delete host.XianyuStatus;
+		expect(resolvePreferenceTheme('wallpaper', true)).toBe('dark');
+	});
+
+	test('wallpaper 无壁纸时优先采用原生系统深浅判定，避免 WebView 配色查询失灵变浅', /* 当前回调验证无壁纸回退链路。 */ () => {
+		const host = window as unknown as { XianyuStatus?: { wallpaperDark?: () => number; isDarkTheme?: () => boolean } };
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟没有可用壁纸。 */ () => -1, isDarkTheme: /* 当前回调模拟原生判定系统深色。 */ () => true };
+		expect(resolvePreferenceTheme('wallpaper', false)).toBe('dark');
+		host.XianyuStatus = { wallpaperDark: /* 当前回调模拟没有可用壁纸。 */ () => -1, isDarkTheme: /* 当前回调模拟原生判定系统浅色。 */ () => false };
+		expect(resolvePreferenceTheme('wallpaper', true)).toBe('light');
+		delete host.XianyuStatus;
+	});
+
+	test('wallpaper 可作为合法偏好持久化', /* 当前回调验证「跟随壁纸」在刷新后仍然保留。 */ () => {
+		writeThemePreference('wallpaper');
+		expect(readThemePreference()).toBe('wallpaper');
+		expect(isThemePreference('wallpaper')).toBe(true);
 	});
 });

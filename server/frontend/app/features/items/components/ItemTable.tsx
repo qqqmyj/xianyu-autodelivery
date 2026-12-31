@@ -52,7 +52,7 @@ const ItemTable: React.FC<ItemTableProps> = ({ items, rules, accountNickname, fo
             <tr key={`${item.cookie_id}-${item.item_id}`} className="hover:bg-gray-50/60">
               <td className="max-w-[280px] px-4 py-3">
                 <div className="line-clamp-2 font-bold text-gray-900">{item.item_title}</div>
-                <div className="mt-1 flex items-center gap-2 text-[10px] text-gray-400">
+                <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
                   <span className="select-all">ID: {item.item_id}</span>
                   {formatTime && formatTime(item.created_at) && <span>· {formatTime(item.created_at)}</span>}
                 </div>

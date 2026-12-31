@@ -38,7 +38,7 @@ export interface AIModelSettingsModalProps {
 /** errorMessage 把未知异常转换成可展示的中文提示。 */
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err || '请求失败'));
 
-/** AIModelSettingsModal 让用户填写服务商、模型与 API 密钥，测试连接并一键开启全场景 AI 客服。 */
+/** AIModelSettingsModal 让用户填写服务商、模型与 API 密钥，测试连接并一键开启全能 AI。 */
 export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onClose, onSaved }) => {
   const [protocol, setProtocol] = useState<'openai' | 'anthropic'>('openai');
   const [baseURL, setBaseURL] = useState('https://dashscope.aliyuncs.com/compatible-mode/v1');
@@ -153,7 +153,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
     }
   };
 
-  /** handleSave 保存全局模型配置，并可选一次性为全部账号开启全场景自由对话客服。 */
+  /** handleSave 保存全局模型配置，并可选一次性为全部账号开启全能 AI。 */
   const handleSave = async (): Promise<void> => {
     if (!baseURL.trim()) {
       setFeedback({ ok: false, text: '请填写模型服务地址（Base URL）' });
@@ -368,7 +368,7 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
               <button type="button" onClick={() => setFallbackExpanded(current => !current)} className="flex w-full items-center justify-between gap-2 text-left">
                 <span className="text-xs font-bold text-ink flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />备用模型（自动故障转移）
-                  <span className="text-[10px] font-normal text-muted">{fallbackKeyConfigured ? '已启用' : '未启用'}</span>
+                  <span className="text-[11px] font-normal text-muted">{fallbackKeyConfigured ? '已启用' : '未启用'}</span>
                 </span>
                 {fallbackExpanded ? <ChevronDown className="w-4 h-4 text-muted" /> : <ChevronRight className="w-4 h-4 text-muted" />}
               </button>

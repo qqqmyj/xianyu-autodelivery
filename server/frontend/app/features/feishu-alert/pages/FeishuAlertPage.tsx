@@ -529,7 +529,7 @@ const FeishuAlertPage: React.FC = () => {
                       }`}
                     >
                       {ch.label}
-                      {channelIds[ch.type] ? <span className="ml-1 text-[10px] text-emerald-500">●</span> : null}
+                      {channelIds[ch.type] ? <span className="ml-1 text-[11px] text-emerald-500">●</span> : null}
                     </button>
                   );
                 })}
@@ -691,7 +691,7 @@ const FeishuAlertPage: React.FC = () => {
             ].map((card) => (
               <div
                 key={card.title}
-                className={`overflow-hidden rounded-xl border border-line bg-surface shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                className={`overflow-hidden rounded-xl border border-line bg-surface shadow-[0_2px_10px_rgb(var(--color-shadow)/0.04)] transition-all duration-200 ${
                   card.active ? 'opacity-100' : 'opacity-40 grayscale'
                 }`}
               >

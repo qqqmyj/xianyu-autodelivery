@@ -25,8 +25,10 @@ export default {
         white: color('white'),
         brand: {
           DEFAULT: color('brand'),
+          fill: color('brand-fill'),
           highlight: color('brand-highlight'),
           light: color('brand-light'),
+          tint: color('tint'),
         },
         // 高对比块（深色按钮/面板）及其前景：浅色为深底白字，深色模式自动反转。
         contrast: color('contrast'),
@@ -70,21 +72,23 @@ export default {
         white: color('on-accent'),
         'pure-white': color('pure-white'),
       },
-      // 圆角统一收紧到 5–10px 区间，UI 更紧凑、信息密度更高。
+      // iOS 26 圆角阶梯：紧凑控件 12–14，卡片 18–22，面板与 Sheet 28–34。
       borderRadius: {
         'none': '0px',
-        'sm': '5px',
-        DEFAULT: '6px',
-        'md': '6px',
-        'lg': '7px',
-        'xl': '8px',
-        '2xl': '10px',
-        '3xl': '10px',
+        'sm': '8px',
+        DEFAULT: '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '22px',
+        '2xl': '28px',
+        '3xl': '34px',
       },
       fontFamily: {
         sans: [
+          'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
+          '"SF Pro Text"',
           '"PingFang SC"',
           '"Hiragino Sans GB"',
           '"Microsoft YaHei"',

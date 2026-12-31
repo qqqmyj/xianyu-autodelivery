@@ -57,7 +57,7 @@ export const ItemMessageCard: React.FC<ItemMessageCardProps> = ({ content, outgo
           </div>
         </div>
       </div>
-      <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[10px] font-semibold text-slate-400">闲鱼商品 · 点击查看详情</div>
+      <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] font-semibold text-slate-400">闲鱼商品 · 点击查看详情</div>
     </a>
   );
 };

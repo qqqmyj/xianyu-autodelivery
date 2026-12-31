@@ -92,6 +92,10 @@ export default defineConfig({
           ) {
             return 'chat-session-actions';
           }
+          // 运营中心含重试中心、趋势与历史，独立分片避免新增能力挤占订单主页面预算。
+          if (modulePath.includes('/app/features/orders/components/OpsCenterPanel.')) {
+            return 'orders-ops';
+          }
           // 模板请求 Hook 只服务模板管理页，独立分片可保持编辑器页面在既有下载预算内。
           if (modulePath.includes('/app/features/delivery-templates/hooks.')) {
             return 'delivery-template-runtime';

@@ -1,7 +1,8 @@
 import { Download,RefreshCw,Search,X } from 'lucide-react';
-import React,{ useState } from 'react';
+import React,{ useEffect,useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatLocalDateTime } from '../../../../dateTime';
+import { getCardStockThreshold,setCardStockThreshold } from '../api';
 import type { Card,CardSaleRecord,CardSaleStatus } from '../models';
 import { unsoldLines,useCardExport,useCardSaleRecords } from '../saleRecords';
 import { showToast } from '../../../../shared/browser/toast';
@@ -53,13 +54,40 @@ export const CardStockDialog: React.FC<CardStockDialogProps> = ({ card, onClose 
   const exporter = useCardExport(card.id);
   // lines 是从卡密组库存正文派生出的未售卡密，不另存状态。
   const lines = unsoldLines(card.data_content);
+  // thresholdInput 保存卡密组单独设置的低库存阈值输入。
+  const [thresholdInput, setThresholdInput] = useState('0');
+  // thresholdSaved 表示阈值已保存，用于短暂提示。
+  const [thresholdSaved, setThresholdSaved] = useState(false);
+  // thresholdError 保存阈值读取或保存失败提示。
+  const [thresholdError, setThresholdError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    if (card.type !== 'data') return undefined;
+    getCardStockThreshold(Number(card.id)).then(value => {
+      if (!cancelled) setThresholdInput(value > 0 ? String(value) : '0');
+    }).catch(() => { /* 读取失败时保持默认值 0，不阻断库存查看。 */ });
+    return () => { cancelled = true; };
+  }, [card.id, card.type]);
+  const handleSaveThreshold = async () => {
+    setThresholdError('');
+    setThresholdSaved(false);
+    const value = Math.max(0, parseInt(thresholdInput, 10) || 0);
+    try {
+      await setCardStockThreshold(Number(card.id), value);
+      setThresholdInput(String(value));
+      setThresholdSaved(true);
+      showToast('低库存阈值已保存');
+    } catch (error) {
+      setThresholdError(error instanceof Error ? error.message : '保存阈值失败');
+    }
+  };
 
   return createPortal(
     <div className="modal-overlay-centered">
       <div className="modal-container" role="dialog" aria-label={`库存记录 ${card.name}`}>
         <div className="modal-header">
           <h3 className="text-2xl font-extrabold text-gray-900">库存记录 · {card.name}</h3>
-          <button onClick={onClose} aria-label="关闭库存记录" className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
+          <button onClick={onClose} aria-label="关闭库存记录" className="ios-icon-btn h-10 w-10">
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>
@@ -83,10 +111,33 @@ export const CardStockDialog: React.FC<CardStockDialogProps> = ({ card, onClose 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-gray-500">当前库存 {lines.length} 条，发货时按顺序取用。</p>
-                <button onClick={/* 点击导出未售 TXT。 */ () => void exporter.runExport('unsold')} disabled={exporter.exporting !== null || lines.length === 0}
-                  className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
-                  <Download className="w-4 h-4" />{exporter.exporting === 'unsold' ? '导出中…' : '导出未售 TXT'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button onClick={/* 点击导出未售 TXT。 */ () => void exporter.runExport('unsold')} disabled={exporter.exporting !== null || lines.length === 0}
+                    className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-sm flex items-center gap-2 disabled:opacity-50">
+                    <Download className="w-4 h-4" />{exporter.exporting === 'unsold' ? '导出中…' : '导出未售 TXT'}
+                  </button>
+                  <a href={`/api/v1/cards/${card.id}/export?scope=unsold&format=csv`} download
+                    className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-sm flex items-center gap-2">
+                    <Download className="w-4 h-4" />导出 CSV
+                  </a>
+                </div>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-gray-800">单独低库存阈值</div>
+                    <div className="text-[11px] text-gray-500">仅对该卡密组生效，0 表示使用全局默认阈值</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <input type="number" min="0" max="100000" aria-label="卡密组低库存阈值" value={thresholdInput}
+                      onChange={event => { setThresholdInput(event.target.value); setThresholdSaved(false); }}
+                      className="w-20 ios-input px-2 py-1.5 text-sm text-right" />
+                    <button type="button" onClick={() => void handleSaveThreshold()}
+                      className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold">保存</button>
+                  </div>
+                </div>
+                {thresholdError && <div role="alert" className="text-[11px] text-red-600">{thresholdError}</div>}
+                {thresholdSaved && <div className="text-[11px] text-emerald-600">已保存</div>}
               </div>
               {lines.length === 0 ? (
                 <p className="py-8 text-center text-gray-400">暂无未售卡密</p>

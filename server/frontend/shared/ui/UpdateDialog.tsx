@@ -139,7 +139,7 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
                   <Sparkles className="h-4 w-4" />
                   <span>发现新版本 {updateState.latestVersion}</span>
                 </div>
-                <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800">
+                <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                   支持一键热更新
                 </span>
               </div>

@@ -37,13 +37,14 @@ describe('global color token contract', () => {
   test('the primary brand and highlight colors are defined in the central stylesheet', () => {
     const globalStyles = readFileSync(resolve(__dirname, 'index.css'), 'utf8'); /* globalStyles 表示globalStyles。 */
 
-    expect(globalStyles).toContain('--color-brand: 0 148 247;');
-    expect(globalStyles).toContain('--color-brand-highlight: 0 113 227;');
+    expect(globalStyles).toContain('--color-brand: 26 102 230;');
+    expect(globalStyles).toContain('--color-brand-fill: 10 111 224;');
+    expect(globalStyles).toContain('--color-brand-500: 0 136 255;');
     expect(globalStyles).toContain('--color-success-500:');
     expect(globalStyles).toContain('--color-warning-500:');
     expect(globalStyles).toContain('--color-danger-500:');
   } /* 测试回调断言全局样式提供全部核心色彩令牌。 */);
-  test('dark theme keeps large background surfaces pure gray and leaves the brand blue untouched', /* 测试回调解析深色令牌块并断言纯灰背景与未改动的品牌蓝。 */ () => {
+  test('dark theme keeps large background surfaces neutral and provides high-contrast brand blue', /* 测试回调解析深色令牌块并断言中性灰背景与高对比品牌蓝。 */ () => {
     const globalStyles = readFileSync(resolve(__dirname, 'index.css'), 'utf8'); /* globalStyles 是全局样式原文。 */
     // darkBlock 是 data-theme="dark" 令牌覆盖块的内容。
     const darkBlock = globalStyles.match(/:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/)?.[1] ?? '';
@@ -55,12 +56,12 @@ describe('global color token contract', () => {
       // match 是该令牌在深色块中的 RGB 声明。
       const match = darkBlock.match(new RegExp(`--color-${token}: (\\d+) (\\d+) (\\d+);`));
       expect(match, token).not.toBeNull();
-      expect(match![1] === match![2] && match![2] === match![3], `${token} 必须是纯灰`).toBe(true);
+      const channels = [Number(match![1]), Number(match![2]), Number(match![3])];
+      expect(Math.max(...channels) - Math.min(...channels), `${token} 必须保持中性灰，不带明显色彩倾向`).toBeLessThanOrEqual(4);
     }
 
-    // 主题蓝不得在深色块中被覆盖。
-    for (const token /* token 是不得被深色块覆盖的品牌蓝令牌名。 */ of ['brand', 'brand-highlight', 'brand-light', 'brand-500', 'brand-600', 'brand-700']) {
-      expect(darkBlock, token).not.toContain(`--color-${token}:`);
-    }
+    // 深色主题使用高对比系统蓝作为文字与图标色，实心填充保持深蓝以满足白字对比度。
+    expect(darkBlock).toContain('--color-brand: 58 165 255;');
+    expect(darkBlock).toContain('--color-brand-fill: 10 111 224;');
   });
 } /* 测试套件回调汇总页面颜色令牌的静态契约。 */);

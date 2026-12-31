@@ -5,16 +5,17 @@ import (
 	"encoding/json"
 	"strings"
 
+	"xianyu-go/internal/db"
 	"xianyu-go/internal/llmclient"
 )
 
-// aiToolMaxRounds 限制单轮回复最多进行两轮工具调用，避免循环调用放大成本。
-const aiToolMaxRounds = 2
+// aiToolMaxRounds 限制单轮回复最多进行三轮工具调用，避免循环调用放大成本。
+const aiToolMaxRounds = 3
 
-// aiToolSpecs 返回向模型开放的只读事实工具。所有工具都不返回卡密正文、账号凭证或其他买家隐私。
-func aiToolSpecs() []llmclient.ToolSpec {
+// aiToolSpecs 返回向模型开放的只读事实工具与已启用插件工具。所有工具都不返回卡密正文、账号凭证或其他买家隐私。
+func aiToolSpecs(plugins []db.AIPluginRow) []llmclient.ToolSpec {
 	empty := map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}
-	return []llmclient.ToolSpec{
+	specs := []llmclient.ToolSpec{
 		{
 			Name:        "get_order_status",
 			Description: "查询当前买家在本会话对应商品下的最近订单阶段与发货情况；用于回答「我的单子发了吗/付款了吗/什么时候发的」。仅返回当前买家可见的非敏感阶段事实。",
@@ -31,12 +32,26 @@ func aiToolSpecs() []llmclient.ToolSpec {
 			Parameters:  empty,
 		},
 	}
+	return append(specs, aiPluginToolSpecs(plugins)...)
 }
 
-// executeAITool 执行一个只读事实工具并返回紧凑 JSON 字符串；未知工具返回明确提示。
-func (a *AIReplierImpl) executeAITool(ctx context.Context, m ChatMessage, call llmclient.ToolCall) string {
+// executeAITool 执行一个只读事实工具或已启用插件并返回紧凑 JSON 字符串；未知工具返回明确提示。
+func (a *AIReplierImpl) executeAITool(ctx context.Context, m ChatMessage, call llmclient.ToolCall, plugins []db.AIPluginRow) string {
 	if a == nil || a.store == nil {
 		return `{"error":"事实查询不可用"}`
+	}
+	if strings.HasPrefix(call.Name, "plugin_") {
+		code := strings.TrimPrefix(call.Name, "plugin_")
+		for _, plugin := range plugins {
+			if plugin.Code == code {
+				var args map[string]any
+				if err := json.Unmarshal([]byte(call.Arguments), &args); err != nil {
+					args = map[string]any{}
+				}
+				return executeAIPluginTool(ctx, plugin, args)
+			}
+		}
+		return `{"error":"插件不可用或未启用"}`
 	}
 	switch call.Name {
 	case "get_order_status":

@@ -24,7 +24,7 @@ type AIItemKnowledgeStore struct {
 	Dialect Dialect
 }
 
-// List 返回指定账号的知识条目；itemID 非空时只包含该商品与全局条目（item_id=''）。
+// List 返回指定账号的知识条目；itemID 非空时只包含该商品与全局条目（item_id=”）。
 func (k *AIItemKnowledgeStore) List(ctx context.Context, userID int64, cookieID, itemID string) ([]AIItemKnowledgeRow, error) {
 	query := `SELECT id, cookie_id, item_id, title, content, created_at, updated_at
 	          FROM ai_item_knowledge WHERE user_id=? AND cookie_id=?`
@@ -103,11 +103,11 @@ func (u *AIUsageStore) Record(ctx context.Context, userID int64, cookieID, day s
 	_, err := u.DB.ExecContext(ctx,
 		`INSERT INTO ai_usage_daily (user_id, cookie_id, day, calls, prompt_tokens, completion_tokens, failures, total_latency_ms)
 		 VALUES (?,?,?,?,?,?,?,?)`+dialectUpsert(u.Dialect, []string{"user_id", "cookie_id", "day"}, map[string]string{
-			"calls":              "EXCLUDED.calls + ai_usage_daily.calls",
-			"prompt_tokens":      "EXCLUDED.prompt_tokens + ai_usage_daily.prompt_tokens",
-			"completion_tokens":  "EXCLUDED.completion_tokens + ai_usage_daily.completion_tokens",
-			"failures":           "EXCLUDED.failures + ai_usage_daily.failures",
-			"total_latency_ms":   "EXCLUDED.total_latency_ms + ai_usage_daily.total_latency_ms",
+			"calls":             "EXCLUDED.calls + ai_usage_daily.calls",
+			"prompt_tokens":     "EXCLUDED.prompt_tokens + ai_usage_daily.prompt_tokens",
+			"completion_tokens": "EXCLUDED.completion_tokens + ai_usage_daily.completion_tokens",
+			"failures":          "EXCLUDED.failures + ai_usage_daily.failures",
+			"total_latency_ms":  "EXCLUDED.total_latency_ms + ai_usage_daily.total_latency_ms",
 		}), userID, cookieID, day, callInc, promptTokens, completionTokens, failInc, latencyMS)
 	return err
 }
@@ -201,7 +201,7 @@ func (s *StockAlertStore) MarkAlerted(ctx context.Context, userID int64, cookieI
 	_, err := s.DB.ExecContext(ctx,
 		`INSERT INTO stock_alert_state (user_id, cookie_id, target_type, target_key, remaining, last_alert_at)
 		 VALUES (?,?,?,?,?,?)`+dialectUpsert(s.Dialect, []string{"user_id", "cookie_id", "target_type", "target_key"}, map[string]string{
-			"remaining":    "EXCLUDED.remaining",
+			"remaining":     "EXCLUDED.remaining",
 			"last_alert_at": "EXCLUDED.last_alert_at",
 		}), userID, cookieID, targetType, targetKey, remaining, now)
 	return err

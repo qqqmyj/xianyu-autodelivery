@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Apple HIG 2025+ 浅色系统色：状态栏与导航栏同色，系统蓝 #0088FF / 填充 #0A6FE0 -->
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#0F172A</item>
-        <item name="android:navigationBarColor">#0F172A</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:colorAccent">#0EA5E9</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#0A6FE0</item>
     </style>
 
     <!-- 冷启动瞬间窗口主题：与开屏同色，消除启动白屏/黑屏闪烁 -->
@@ -12,16 +14,33 @@
         <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 
-    <!-- 深色模式下的系统弹窗：与原生页面卡片/文字配色一致，避免白底浅字 -->
+    <!-- 深色模式下的系统弹窗：iOS grouped surface #1C1C1E / #2C2C2E + systemBlue #0091FF -->
     <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
-        <item name="android:colorBackgroundFloating">#1E293B</item>
-        <item name="android:textColor">#E2E8F0</item>
-        <item name="android:textColorPrimary">#E2E8F0</item>
-        <item name="android:textColorSecondary">#94A3B8</item>
-        <item name="android:colorAccent">#38BDF8</item>
+        <item name="android:colorBackgroundFloating">#1C1C1E</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#98989D</item>
+        <item name="android:colorAccent">#3AA5FF</item>
     </style>
 
     <style name="DialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#0284C7</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#000000</item>
+        <item name="android:textColorSecondary">#6E6E73</item>
+        <item name="android:colorAccent">#0A6FE0</item>
+    </style>
+
+    <!-- 原生功能底部卡片（自动备份 / 保活健康 / 桌面小组件）：全屏透明窗口 + 自绘圆角卡片 -->
+    <style name="SheetDialog" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+
+    <style name="SheetDialogAnim">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 </resources>

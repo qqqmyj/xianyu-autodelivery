@@ -113,7 +113,7 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
       <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2.5">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ink">AI 销冠实时聊单预览</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             响应 1.2s · 意向度 92%
           </span>
@@ -140,7 +140,7 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
       <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ink">多店独立 IP 物理隔离通道</span>
-          <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
             防泄漏熔断 · 已守护
           </span>
         </div>
@@ -156,7 +156,7 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
               </div>
               <div className="flex items-center gap-2 text-[11px] text-muted tabular-nums">
                 <span>{lane.city}</span>
-                <span className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink">{lane.ip}</span>
+                <span className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink">{lane.ip}</span>
               </div>
             </div>
           ))}
@@ -175,7 +175,7 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
       <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2.5">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ink">蓝海搜索词卡位 & 同行爆款借力</span>
-          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
             敏词体检 0 风险
           </span>
         </div>
@@ -184,13 +184,13 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
             <div key={kw.word} className="rounded-lg border border-line bg-surface px-3 py-2">
               <div className="flex items-center justify-between text-[11.5px]">
                 <span className="font-semibold text-ink">{kw.word}</span>
-                <span className="text-[10.5px] font-medium text-emerald-700 tabular-nums">{kw.want}</span>
+                <span className="text-[11px] font-medium text-emerald-700 tabular-nums">{kw.want}</span>
               </div>
               <div className="mt-1.5 flex items-center gap-2">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-canvas">
                   <div className="h-full rounded-full bg-brand" style={{ width: `${kw.score}%` }} />
                 </div>
-                <span className="text-[10px] text-muted tabular-nums">机会分 {kw.score}</span>
+                <span className="text-[11px] text-muted tabular-nums">机会分 {kw.score}</span>
               </div>
             </div>
           ))}
@@ -204,12 +204,12 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
       <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2.5">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-semibold text-ink">AI 批量裂变发品流水线</span>
-          <span className="text-[10.5px] font-semibold text-ink tabular-nums">12 / 15 条已上架</span>
+          <span className="text-[11px] font-semibold text-ink tabular-nums">12 / 15 条已上架</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-surface border border-line">
           <div className="h-full w-4/5 rounded-full bg-brand" />
         </div>
-        <div className="grid grid-cols-3 gap-2 text-center text-[10.5px]">
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
           <div className="rounded-lg border border-line bg-surface py-1.5">
             <div className="font-semibold text-ink">类目锁定</div>
             <div className="text-emerald-600">100% 合规</div>
@@ -232,19 +232,19 @@ const ProVisualPreview: React.FC<{ feature: ProFeatureKey }> = ({ feature }) => 
     <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2.5">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-semibold text-ink">多店近 7 日转化与营收概览</span>
-        <span className="text-[10.5px] font-semibold text-emerald-700 tabular-nums">环比 +38.4%</span>
+        <span className="text-[11px] font-semibold text-emerald-700 tabular-nums">环比 +38.4%</span>
       </div>
       <div className="grid grid-cols-3 gap-2 tabular-nums">
         <div className="rounded-lg border border-line bg-surface p-2">
-          <div className="text-[10px] text-muted">总曝光</div>
+          <div className="text-[11px] text-muted">总曝光</div>
           <div className="mt-0.5 text-[14px] font-semibold text-ink">48,920</div>
         </div>
         <div className="rounded-lg border border-line bg-surface p-2">
-          <div className="text-[10px] text-muted">进线咨询</div>
+          <div className="text-[11px] text-muted">进线咨询</div>
           <div className="mt-0.5 text-[14px] font-semibold text-ink">612</div>
         </div>
         <div className="rounded-lg border border-line bg-surface p-2">
-          <div className="text-[10px] text-muted">自动成单</div>
+          <div className="text-[11px] text-muted">自动成单</div>
           <div className="mt-0.5 text-[14px] font-semibold text-emerald-600">189 单</div>
         </div>
       </div>
@@ -306,7 +306,7 @@ const ProFeatureDrawer: React.FC<ProFeatureDrawerProps> = ({ feature, onClose })
               <>
                 <HeaderIcon className="h-4 w-4 text-ink" />
                 <span className="text-[15px] font-semibold tracking-tight text-ink">{spec.title}</span>
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">
                   PRO
                 </span>
               </>

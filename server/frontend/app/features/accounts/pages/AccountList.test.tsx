@@ -193,7 +193,7 @@ describe('AccountList 页面组合行为', /* 当前回调验证账号列表页�
 
     expect(screen.getByTestId('account-card-account-1')).toBeTruthy();
     expect(screen.getByTestId('account-card-account-2')).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText('搜索昵称 / 备注 / 账号ID'), { target: { value: 'Alpha' } });
+    fireEvent.change(screen.getByPlaceholderText('搜索昵称 / 备注 / ID'), { target: { value: 'Alpha' } });
 
     expect(screen.getByTestId('account-card-account-1')).toBeTruthy();
     expect(screen.queryByTestId('account-card-account-2')).toBeNull();

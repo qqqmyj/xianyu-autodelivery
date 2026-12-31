@@ -56,6 +56,19 @@ const getNotificationAPI = (): typeof Notification | null => {
   return window.Notification;
 };
 
+/** NativeStatusNotifyBridge 是独立安卓 App 注入的原生通知桥，WebView 不支持 Web Notification 时改走系统通知。 */
+interface NativeStatusNotifyBridge {
+  /** onBrowserNotify 由原生侧弹出「新消息提醒」渠道通知。 */
+  onBrowserNotify?: (title: string, body: string) => void;
+}
+
+/** getNativeNotifyBridge 读取原生通知桥；桌面浏览器或旧版 App 返回 null，继续走浏览器通知路径。 */
+const getNativeNotifyBridge = (): NativeStatusNotifyBridge | null => {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { XianyuStatus?: NativeStatusNotifyBridge }).XianyuStatus;
+  return bridge && typeof bridge.onBrowserNotify === 'function' ? bridge : null;
+};
+
 /** readBrowserNotificationEnabled 读取当前浏览器保存的通知开关，缺省保持关闭。 */
 export const readBrowserNotificationEnabled = (): boolean => {
   if (typeof window === 'undefined') return false;
@@ -72,6 +85,8 @@ export const readBrowserNotificationEnabled = (): boolean => {
 
 /** getBrowserNotificationPermission 读取系统通知权限，不触发权限申请弹窗。 */
 export const getBrowserNotificationPermission = (): BrowserNotificationPermission => {
+  // 独立 App 内始终走原生通知桥，权限由系统通知开关控制，不受 WebView 的 Notification 实现影响。
+  if (getNativeNotifyBridge()) return 'granted';
   // notificationAPI 保存当前浏览器的通知构造器；不存在时由工具统一返回 unsupported。
   const notificationAPI = getNotificationAPI();
   return notificationAPI?.permission || 'unsupported';
@@ -114,6 +129,12 @@ export const updateBrowserNotificationPreference = async (enabled: boolean): Pro
     return { enabled: false, permission: getBrowserNotificationPermission() };
   }
 
+  if (getNativeNotifyBridge()) {
+    // 独立 App 内直接开启本地偏好，实际通知由原生系统通知渠道弹出。
+    persistBrowserNotificationEnabled(true);
+    publishBrowserNotificationPreference();
+    return { enabled: true, permission: 'granted' };
+  }
   // notificationAPI 保存当前环境可用的通知构造器，权限申请只在支持时继续。
   const notificationAPI = getNotificationAPI();
   if (!notificationAPI) {
@@ -134,6 +155,16 @@ export const updateBrowserNotificationPreference = async (enabled: boolean): Pro
 
 /** showBrowserNotification 在偏好开启且权限允许时创建一条系统通知，返回是否成功创建。 */
 export const showBrowserNotification = (payload: BrowserNotificationPayload): boolean => {
+  // 原生通知桥优先：WebView 没有 Web Notification，由 App 的「新消息提醒」渠道弹出并播放系统提示音。
+  const nativeBridge = getNativeNotifyBridge();
+  if (nativeBridge && readBrowserNotificationEnabled()) {
+    try {
+      nativeBridge.onBrowserNotify?.(payload.title, payload.body);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   // notificationAPI 保存创建系统通知所需的浏览器 API。
   const notificationAPI = getNotificationAPI();
   if (!notificationAPI || !readBrowserNotificationEnabled() || notificationAPI.permission !== 'granted') return false;
@@ -218,7 +249,7 @@ export const useBrowserNotificationPreference = (): BrowserNotificationPreferenc
 
   return {
     enabled,
-    supported: getNotificationAPI() !== null,
+    supported: getNotificationAPI() !== null || getNativeNotifyBridge() !== null,
     permission,
     updating,
     error,

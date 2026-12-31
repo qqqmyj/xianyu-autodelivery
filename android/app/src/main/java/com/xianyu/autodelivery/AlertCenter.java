@@ -72,8 +72,36 @@ public class AlertCenter {
         return PendingIntent.getActivity(ctx, requestCode, intent, flags);
     }
 
+    /** 同一提醒在 10 分钟内只弹一次，避免异常轮询反复轰炸同一条订单/账号。 */
+    private static final long DEDUPE_WINDOW_MS = 10L * 60 * 1000;
+
+    private static boolean isDuplicateNotify(Context ctx, String key) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+            String raw = sp.getString("notify_dedupe", "");
+            JSONObject map = raw == null || raw.isEmpty() ? new JSONObject() : new JSONObject(raw);
+            long now = System.currentTimeMillis();
+            java.util.Iterator<String> it = map.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                if (now - map.optLong(k, 0) > DEDUPE_WINDOW_MS) it.remove();
+            }
+            long last = map.optLong(key, 0);
+            if (last > 0 && now - last < DEDUPE_WINDOW_MS) {
+                sp.edit().putString("notify_dedupe", map.toString()).apply();
+                return true;
+            }
+            map.put(key, now);
+            sp.edit().putString("notify_dedupe", map.toString()).apply();
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static void notify(Context ctx, int id, String title, String text, String bigText, Class<?> target, int reqCode) {
         try {
+            if (isDuplicateNotify(ctx, title + "|" + (text == null ? "" : text))) return;
             ensureChannels(ctx);
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm == null) return;

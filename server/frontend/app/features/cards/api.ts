@@ -185,3 +185,25 @@ export const exportCard = async (cardId: number, scope: CardExportScope, options
   }, { timeoutMs: 120_000, ...options });
   return { blob, filename: filenameFromContentDisposition(disposition, scope === 'sold' ? 'sold-cards.csv' : 'unsold-cards.txt') };
 };
+
+// getCardStockThreshold 读取卡密组单独设置的低库存阈值，0 表示沿用全局默认。
+export const getCardStockThreshold = async (cardId: number, options?: RequestControlOptions): Promise<number> => {
+  const response = await fetch(`/api/v1/cards/${cardId}/stock-threshold`, { credentials: 'same-origin', signal: options?.signal });
+  if (!response.ok) throw new Error('读取阈值失败');
+  const body = await response.json() as { threshold?: number };
+  return Number(body.threshold || 0);
+};
+
+// setCardStockThreshold 保存卡密组低库存阈值，0 表示回退全局阈值。
+export const setCardStockThreshold = async (cardId: number, threshold: number, options?: RequestControlOptions): Promise<void> => {
+  const response = await fetch(`/api/v1/cards/${cardId}/stock-threshold`, {
+    method: 'PUT', credentials: 'same-origin', signal: options?.signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threshold }),
+  });
+  if (!response.ok) {
+    let message = '保存阈值失败';
+    try { const body = await response.json() as { message?: string; error?: string }; message = body.message || body.error || message; } catch { /* 保留默认错误文案。 */ }
+    throw new Error(message);
+  }
+};

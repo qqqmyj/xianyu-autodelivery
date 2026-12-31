@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,7 +44,20 @@ func (s *Server) mountAIOpsReal(r chi.Router) {
 	r.Get("/api/v1/ai-item-knowledge", s.listAIKnowledge)
 	r.Post("/api/v1/ai-item-knowledge", s.saveAIKnowledge)
 	r.Delete("/api/v1/ai-item-knowledge/{id}", s.deleteAIKnowledge)
+	r.Get("/api/v1/ai-plugins", s.listAIPlugins)
+	r.Post("/api/v1/ai-plugins", s.saveAIPlugin)
+	r.Post("/api/v1/ai-plugins/test", s.testAIPlugin)
+	r.Delete("/api/v1/ai-plugins/{id}", s.deleteAIPlugin)
+	r.Put("/api/v1/ai-plugins/{id}/enabled", s.toggleAIPlugin)
 	r.Get("/api/v1/delivery-exceptions", s.listDeliveryExceptions)
+	r.Get("/api/v1/delivery-retry-center", s.getDeliveryRetryCenter)
+	r.Post("/api/v1/delivery-retry-center/{id}/retry", s.retryDeliveryRun)
+	r.Post("/api/v1/delivery-retry-center/{id}/ignore", s.ignoreDeliveryRun)
+	r.Post("/api/v1/delivery-retry-center/retry-all", s.retryAllDeliveryRuns)
+	r.Post("/api/v1/delivery-retry-center/ignore-all-deterministic", s.ignoreAllDeterministicRuns)
+	r.Get("/api/v1/ai-reply-audits", s.listAIReplyAudits)
+	r.Get("/api/v1/cards/{card_id}/stock-threshold", s.getCardStockThreshold)
+	r.Put("/api/v1/cards/{card_id}/stock-threshold", s.setCardStockThreshold)
 	r.Post("/api/v1/stock-alerts/check", s.checkStockAlerts)
 	r.Post("/api/v1/ops-reminders/check", s.checkOpsReminders)
 	r.Get("/api/v1/orders/export.csv", s.exportOrdersCSV)
@@ -285,6 +299,191 @@ func (s *Server) listDeliveryExceptions(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
 }
 
+// getDeliveryRetryCenter 返回发货失败重试中心的分类统计与可操作记录。
+func (s *Server) getDeliveryRetryCenter(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	view, err := ops.DeliveryRetryCenter(r.Context(), sess.UserID)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "查询发货失败重试中心失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+// deliveryRetryAction 解析重试中心操作请求中的运行 ID 并校验归属后再执行动作。
+func (s *Server) deliveryRetryAction(w http.ResponseWriter, r *http.Request, action string, run func(ops AIOpsPort, ctx context.Context, userID, runID int64) error) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	runID, err := strconv.ParseInt(strings.TrimSpace(chi.URLParam(r, "id")), 10, 64)
+	if err != nil || runID <= 0 {
+		writeErr(w, http.StatusBadRequest, "运行 ID 无效")
+		return
+	}
+	if err := run(ops, r.Context(), sess.UserID, runID); err != nil {
+		if errors.Is(err, db.ErrNotFound) {
+			writeErr(w, http.StatusNotFound, "记录不存在或已处理")
+			return
+		}
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "action": action, "run_id": runID})
+}
+
+// retryDeliveryRun 对一条安全可重试的失败运行立即重试。
+func (s *Server) retryDeliveryRun(w http.ResponseWriter, r *http.Request) {
+	s.deliveryRetryAction(w, r, "retry", func(ops AIOpsPort, ctx context.Context, userID, runID int64) error {
+		return ops.RetryDeliveryRun(ctx, userID, runID)
+	})
+}
+
+// ignoreDeliveryRun 人工忽略一条失败或待核对运行。
+func (s *Server) ignoreDeliveryRun(w http.ResponseWriter, r *http.Request) {
+	s.deliveryRetryAction(w, r, "ignore", func(ops AIOpsPort, ctx context.Context, userID, runID int64) error {
+		return ops.IgnoreDeliveryRun(ctx, userID, runID)
+	})
+}
+
+// retryAllDeliveryRuns 批量立即重试所有安全可重试的失败运行。
+func (s *Server) retryAllDeliveryRuns(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	retried, skipped, err := ops.RetryAllDeliveryRuns(r.Context(), sess.UserID)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "批量重试失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "retried": retried, "skipped": skipped})
+}
+
+// ignoreAllDeterministicRuns 批量忽略风控、库存、规则类确定性失败。
+func (s *Server) ignoreAllDeterministicRuns(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	ignored, skipped, err := ops.IgnoreAllDeterministicRuns(r.Context(), sess.UserID)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "批量忽略失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "ignored": ignored, "skipped": skipped})
+}
+
+// listAIReplyAudits 查询 AI 回复审计记录，支持按账号与状态过滤。
+func (s *Server) listAIReplyAudits(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	query := r.URL.Query()
+	limit, _ := strconv.Atoi(query.Get("limit"))
+	rows, err := ops.ListAIReplyAudits(r.Context(), sess.UserID, strings.TrimSpace(query.Get("cookie_id")), strings.TrimSpace(query.Get("status")), limit)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "查询 AI 回复审计失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "rows": rows})
+}
+
+// getCardStockThreshold 读取卡密组单独设置的低库存阈值。
+func (s *Server) getCardStockThreshold(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	cardID, parseErr := strconv.ParseInt(chi.URLParam(r, "card_id"), 10, 64)
+	if parseErr != nil {
+		writeErr(w, http.StatusBadRequest, "无效卡密ID")
+		return
+	}
+	if _, err := s.cardsApplication().Get(r.Context(), sess.UserID, cardID); err != nil {
+		writeErr(w, http.StatusNotFound, "卡密组不存在")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	threshold, err := ops.CardStockThreshold(r.Context(), sess.UserID, cardID)
+	if err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "读取阈值失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "threshold": threshold})
+}
+
+// setCardStockThreshold 设置卡密组低库存阈值，0 表示回退全局阈值。
+func (s *Server) setCardStockThreshold(w http.ResponseWriter, r *http.Request) {
+	sess := authSess(r)
+	if sess == nil {
+		writeErr(w, http.StatusUnauthorized, "未授权访问")
+		return
+	}
+	cardID, parseErr := strconv.ParseInt(chi.URLParam(r, "card_id"), 10, 64)
+	if parseErr != nil {
+		writeErr(w, http.StatusBadRequest, "无效卡密ID")
+		return
+	}
+	if _, err := s.cardsApplication().Get(r.Context(), sess.UserID, cardID); err != nil {
+		writeErr(w, http.StatusNotFound, "卡密组不存在")
+		return
+	}
+	var req struct {
+		Threshold int64 `json:"threshold"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if req.Threshold < 0 || req.Threshold > 100000 {
+		writeErr(w, http.StatusBadRequest, "阈值必须在 0 到 100000 之间")
+		return
+	}
+	ops := s.requireAIOps(w)
+	if ops == nil {
+		return
+	}
+	if err := ops.SetCardStockThreshold(r.Context(), sess.UserID, cardID, req.Threshold); err != nil {
+		writeInternalErr(w, r, http.StatusInternalServerError, "保存阈值失败", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "threshold": req.Threshold})
+}
+
 // checkStockAlerts 手动触发一次库存预警检查。
 func (s *Server) checkStockAlerts(w http.ResponseWriter, r *http.Request) {
 	sess := authSess(r)
@@ -337,7 +536,15 @@ func (s *Server) exportOrdersCSV(w http.ResponseWriter, r *http.Request) {
 	if ops == nil {
 		return
 	}
-	data, err := ops.ExportOrdersCSV(r.Context(), sess.UserID, strings.TrimSpace(r.URL.Query().Get("cookie_id")))
+	query := r.URL.Query()
+	filter := db.OrderListFilter{
+		CookieID:    strings.TrimSpace(query.Get("cookie_id")),
+		Status:      strings.TrimSpace(query.Get("status")),
+		Search:      strings.TrimSpace(query.Get("q")),
+		CreatedFrom: strings.TrimSpace(query.Get("from")),
+		CreatedTo:   strings.TrimSpace(query.Get("to")),
+	}
+	data, err := ops.ExportOrdersCSVFiltered(r.Context(), sess.UserID, filter)
 	if err != nil {
 		if errors.Is(err, db.ErrNotFound) {
 			writeErr(w, http.StatusBadRequest, "账号不存在")

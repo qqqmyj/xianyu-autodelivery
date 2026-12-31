@@ -24,7 +24,7 @@ export interface ImageSourceFieldProps {
 }
 
 /** ImageSourceField 支持“一键上传本地图片”、“图片库选择”与“外链 URL”，上传本地图片直接存入内置图片库。 */
-export const ImageSourceField = ({ value, onChange, chooser: Chooser, urlPlaceholder = '或粘贴图片外链 https://...', allowUrl = true }: ImageSourceFieldProps) => {
+export const ImageSourceField = ({ value, onChange, chooser: Chooser, urlPlaceholder = 'https://example.com/image.jpg', allowUrl = true }: ImageSourceFieldProps) => {
   // open 表示图片库选择器是否打开，属于瞬时界面状态。
   const [open, setOpen] = useState(false);
   // uploading 表示正在上传本地图片到后端图片库。
@@ -73,7 +73,7 @@ export const ImageSourceField = ({ value, onChange, chooser: Chooser, urlPlaceho
       />
       {value.libraryImageId > 0 ? (
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5">
-          <img src={libraryImageContentUrl(value.libraryImageId)} alt="已上传发货图片" className="h-14 w-14 rounded-lg bg-slate-100 object-cover border border-slate-100" />
+          <img src={libraryImageContentUrl(value.libraryImageId)} alt="已选图片库图片" className="h-14 w-14 rounded-lg bg-slate-100 object-cover border border-slate-100" />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-bold text-slate-800 truncate">本地图片 #{value.libraryImageId}</div>
             <div className="text-xs text-emerald-600">已上传到本地库，自动发货时直接发送此图</div>
@@ -81,10 +81,10 @@ export const ImageSourceField = ({ value, onChange, chooser: Chooser, urlPlaceho
           <button
             type="button"
             disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={/* 有图片库选择器时优先更换图片库图片，否则选择本地文件。 */ () => { if (Chooser) setOpen(true); else fileInputRef.current?.click(); }}
             className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
-            {uploading ? '上传中…' : '更换图片'}
+            {uploading ? '上传中…' : '更换'}
           </button>
           {Chooser && <button type="button" onClick={/* 打开选择器更换图片。 */ () => setOpen(true)} className="text-xs font-bold text-blue-600">图片库</button>}
           <button type="button" onClick={/* 清除当前图片来源。 */ () => onChange(emptyImageSource)} className="text-xs font-bold text-red-600 hover:underline">清除</button>

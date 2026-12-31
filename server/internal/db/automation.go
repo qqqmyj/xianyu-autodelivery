@@ -720,12 +720,26 @@ func (a *AutomationRules) ClaimRecoveryRun(ctx context.Context, runID, leaseExpi
 	return err == nil && n == 1, err
 }
 
+// deliveryRetryDelay 按已执行代次返回发货失败后的自动重试退避：第 1 次失败 1 分钟、第 2 次 4 分钟、第 3 次 10 分钟。
+func deliveryRetryDelay(attempt int) time.Duration {
+	switch {
+	case attempt <= 0:
+		return time.Minute
+	case attempt == 1:
+		return 4 * time.Minute
+	case attempt == 2:
+		return 10 * time.Minute
+	default:
+		return 15 * time.Minute
+	}
+}
+
 // FinishRun 标记执行完成或失败。
 func (a *AutomationRules) FinishRun(ctx context.Context, id int64, attempt int, status string, sentCount int, errMsg string) error {
 	// nextRetryAt 用于本次流程后续判断的next重试At
 	nextRetryAt := int64(0)
 	if status == "failed" && (strings.HasPrefix(errMsg, SafeRetryErrorPrefix) || sentCount == 0 && !strings.HasPrefix(errMsg, NoRetryErrorPrefix)) {
-		nextRetryAt = time.Now().UTC().Add(time.Minute).Unix()
+		nextRetryAt = time.Now().UTC().Add(deliveryRetryDelay(attempt)).Unix()
 	}
 	// clearProof 固定为 false：终态运行仍须保留加密发货快照，供订单失败后的原样补发使用。
 	// 已取消的订单会通过专用取消路径清除快照，避免把内容保留为可重放状态。
@@ -746,7 +760,30 @@ UPDATE automation_runs
 	if err != nil {
 		return err
 	}
-	return finishRunTail(ctx, tx, res, status, id)
+	if err := finishRunTail(ctx, tx, res, status, id); err != nil {
+		return err
+	}
+	// 进入失败或待核对终态时记录一条 failed 事件，供重试中心历史与近 7 天趋势统计。
+	if status == "failed" || status == "needs_review" {
+		a.recordDeliveryFailedEvent(ctx, id, status, errMsg)
+	}
+	return nil
+}
+
+// recordDeliveryFailedEvent 记录一次失败事件；查不到归属或写入失败不影响运行终态。
+func (a *AutomationRules) recordDeliveryFailedEvent(ctx context.Context, runID int64, status, errMsg string) {
+	if a == nil || a.DB == nil {
+		return
+	}
+	note := "status=" + status + " " + strings.TrimSpace(errMsg)
+	if runes := []rune(note); len(runes) > 300 {
+		note = string(runes[:300]) + "…"
+	}
+	_, _ = a.DB.ExecContext(ctx,
+		`INSERT INTO delivery_retry_events (user_id, run_id, cookie_id, order_id, action, note, created_at)
+		 SELECT c.user_id, ar.id, ar.cookie_id, COALESCE(ar.order_id,''), 'failed', ?, ?
+		   FROM automation_runs ar JOIN cookies c ON c.id = ar.cookie_id WHERE ar.id = ?`,
+		note, time.Now().Unix(), runID)
 }
 
 // requireAutomationRunOwner 封装require自动化运行所有者业务协调。

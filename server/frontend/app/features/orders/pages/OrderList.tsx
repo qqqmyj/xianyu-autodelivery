@@ -127,7 +127,7 @@ const OrderList: React.FC = () => {
         </div>
       </PageHeader>
 
-      <OpsCenterPanel accountFilter={accountFilter} />
+      <OpsCenterPanel accountFilter={accountFilter} statusFilter={filter} searchText={searchText} />
 
       <div className="ios-card wp-readable rounded-xl overflow-hidden shadow-lg border-0 bg-white">
         <OrderFilterBar
@@ -216,7 +216,7 @@ const OrderList: React.FC = () => {
                             <span>去「商品管理」同步商品后自动显示标题 →</span>
                           </button>
                         )}
-                        <div className="mt-1 flex w-fit min-w-0 max-w-full items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-extrabold text-brand" title={accountNickname(order.cookie_id)}>
+                        <div className="mt-1 flex w-fit min-w-0 max-w-full items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[11px] font-extrabold text-brand" title={accountNickname(order.cookie_id)}>
                           <UserIcon className="h-3 w-3 shrink-0" />
                           <span className="min-w-0 truncate whitespace-nowrap">{accountNickname(order.cookie_id)}</span>
                         </div>
@@ -239,7 +239,7 @@ const OrderList: React.FC = () => {
                           )}
                       </div>
                   </td>
-                  <td className="px-3 text-sm font-extrabold text-ink font-feature-settings-tnum before:mr-1.5 before:text-[10px] before:font-bold before:text-muted before:content-['实付金额'] lg:table-cell lg:px-6 lg:py-5 lg:before:content-none">
+                  <td className="px-3 text-sm font-extrabold text-ink font-feature-settings-tnum before:mr-1.5 before:text-[11px] before:font-bold before:text-muted before:content-['实付金额'] lg:table-cell lg:px-6 lg:py-5 lg:before:content-none">
                     {order.amount ? `¥${order.amount}` : <span className="text-xs text-amber-600 font-bold">待获取</span>}
                   </td>
                   <td className="px-3 text-right lg:table-cell lg:px-6 lg:py-5 lg:text-left">
@@ -453,7 +453,7 @@ const OrderList: React.FC = () => {
                       closeDetailModal();
                       handleShip(selectedOrder.order_id);
                     }}
-                    className="flex-1 px-4 py-2.5 rounded-xl ios-btn-primary font-bold"
+                    className="flex-1 px-4 py-2.5 ios-btn-primary font-bold"
                   >
                     立即发货
                   </button>

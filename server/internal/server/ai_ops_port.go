@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 
+	"xianyu-go/internal/automation"
 	"xianyu-go/internal/db"
 )
 
@@ -56,10 +57,40 @@ type AIOpsPort interface {
 	DeleteKnowledge(ctx context.Context, userID, id int64, cookieID string) error
 	// DeliveryExceptions 返回当前用户的发货失败与待人工核对异常。
 	DeliveryExceptions(ctx context.Context, userID int64) ([]DeliveryException, error)
+	// DeliveryRetryCenter 返回发货失败重试中心的原因归类、统计与可操作记录。
+	DeliveryRetryCenter(ctx context.Context, userID int64) (*automation.DeliveryRetryCenterView, error)
+	// RetryDeliveryRun 让一条安全可重试的失败运行立即重试。
+	RetryDeliveryRun(ctx context.Context, userID, runID int64) error
+	// IgnoreDeliveryRun 人工忽略一条失败或待核对运行。
+	IgnoreDeliveryRun(ctx context.Context, userID, runID int64) error
+	// RetryAllDeliveryRuns 批量立即重试安全可重试的失败运行。
+	RetryAllDeliveryRuns(ctx context.Context, userID int64) (int, int, error)
+	// IgnoreAllDeterministicRuns 批量忽略确定性失败（风控/库存/规则）。
+	IgnoreAllDeterministicRuns(ctx context.Context, userID int64) (int, int, error)
+	// ListAIReplyAudits 查询 AI 回复审计记录。
+	ListAIReplyAudits(ctx context.Context, userID int64, cookieID, status string, limit int) ([]db.AIReplyAuditRow, error)
+	// CardStockThreshold 读取卡密组单独设置的低库存阈值，未设置返回 0。
+	CardStockThreshold(ctx context.Context, userID, cardID int64) (int64, error)
+	// SetCardStockThreshold 设置卡密组低库存阈值，0 表示回退全局阈值。
+	SetCardStockThreshold(ctx context.Context, userID, cardID, threshold int64) error
+	// ExportOrdersCSVFiltered 按订单筛选条件导出对账 CSV。
+	ExportOrdersCSVFiltered(ctx context.Context, userID int64, filter db.OrderListFilter) ([]byte, error)
 	// CheckStockAlerts 检查低库存并按账号渠道推送预警，返回本次推送条数。
 	CheckStockAlerts(ctx context.Context, userID int64, threshold int64) (int, error)
 	// RunOpsReminders 检查超时未确认收货与超时未付款订单并推送提醒，返回本次提醒条数。
 	RunOpsReminders(ctx context.Context, userID int64, confirmDays, unpaidMinutes int) (int, error)
 	// ExportOrdersCSV 导出账号订单对账 CSV。
 	ExportOrdersCSV(ctx context.Context, userID int64, cookieID string) ([]byte, error)
+	// ListPlugins 列出用户的全部预置与自定义 AI 插件。
+	ListPlugins(ctx context.Context, userID int64) ([]db.AIPluginRow, error)
+	// GetPlugin 按主键读取一条 AI 插件。
+	GetPlugin(ctx context.Context, userID, id int64) (*db.AIPluginRow, error)
+	// SavePlugin 新增或更新一条 AI 插件。
+	SavePlugin(ctx context.Context, row *db.AIPluginRow, clearKey bool) error
+	// SetPluginEnabled 切换 AI 插件启用状态。
+	SetPluginEnabled(ctx context.Context, userID, id int64, enabled bool) error
+	// DeletePlugin 删除用户的一条 AI 插件。
+	DeletePlugin(ctx context.Context, userID, id int64) error
+	// TestPlugin 试运行一条 AI 插件并返回 JSON 事实。
+	TestPlugin(ctx context.Context, userID int64, row *db.AIPluginRow, args map[string]any) (string, error)
 }

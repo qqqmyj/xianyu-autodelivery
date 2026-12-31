@@ -4,6 +4,9 @@ import Sidebar from '../../shared/ui/Sidebar';
 import ProFeatureDrawer, { type ProFeatureKey } from '../../shared/ui/ProFeatureDrawer';
 import { AppErrorBoundary, FeedbackDialog } from '../../shared/ui/FeedbackDialog';
 import MobileNav from './MobileNav';
+
+/** GlassSettings 是底栏玻璃设置面板，打开“更多”抽屉时才按需加载，保持首屏入口轻量。 */
+const GlassSettings = lazy(() => import('./GlassSettings'));
 import { useThemePreference } from '../../shared/browser/useThemePreference';
 import { requestChatAccount } from '../../shared/browser/chatAccountTarget';
 import { useChatTitleNotification } from '../features/chat/titleNotification';
@@ -170,7 +173,11 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
     return () => controller.abort();
   }, []);
 
-  const { preference: themePreference, cyclePreference: cycleThemePreference } = useThemePreference();
+  const {
+    preference: themePreference,
+    cyclePreference: cycleThemePreference,
+    selectPreference: selectThemePreference,
+  } = useThemePreference();
 
   const handleOpenChatAccount = (accountID: string): void => {
     requestChatAccount(accountID);
@@ -229,7 +236,8 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
         buildInfo={buildInfo}
         hasUnreadChatMessage={hasUnreadChatMessage}
         themePreference={themePreference}
-        onCycleTheme={cycleThemePreference}
+        onSelectTheme={selectThemePreference}
+        glassSettings={GlassSettings}
       />
     </div>
   );

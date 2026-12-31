@@ -57,14 +57,17 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(onDelete).toHaveBeenCalledWith(accountFixture);
   });
 
-  test('开启 AI 助手后账号卡片展示对应标签，全场景与关闭状态同步变化', () => {
+  test('开启 AI 助手后账号卡片展示对应标签，全能 AI 与关闭状态同步变化', () => {
     const view = render(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_mode: 'bargain_only' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.getByText('AI助手')).toBeTruthy();
-    view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_mode: 'full_service' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
-    expect(screen.getByText('AI助手·全场景')).toBeTruthy();
+    expect(screen.getByText('AI助手').className).toContain('bg-info-50');
+    view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_omni_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('AI·全能')).toBeTruthy();
+    expect(screen.getByText('AI·全能').className).toContain('bg-accent-600');
+    expect(screen.getByRole('button', { name: 'AI设置' }).className).toContain('text-accent-700');
     view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.queryByText('AI助手')).toBeNull();
-    expect(screen.queryByText('AI助手·全场景')).toBeNull();
+    expect(screen.queryByText('AI·全能')).toBeNull();
   });
 
   test('在线聊天入口在账号启用时转发账号标识，停用时不可点击', /* 当前回调验证聊天入口的启用条件和账号标识交接。 */ () => {
@@ -143,26 +146,21 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(onChange).toHaveBeenNthCalledWith(3, { ...enabledSettings, auto_adjust_price_enabled: true });
   });
 
-  test('AI 工作模式切换更新草稿，并按模式显示说明与提示词标签', /* 当前回调验证仅砍价、全场景客服与全能 AI 三种模式的文案与草稿补丁。 */ () => {
+  test('AI 工作模式只保留仅砍价与全能 AI，切换更新草稿并显示对应说明', /* 当前回调验证全场景客服已并入全能 AI，界面不再出现独立模式。 */ () => {
     // onChange 是 AI 设置草稿更新测试替身。
     const onChange = vi.fn();
     // view 允许在受控草稿变化后重新渲染同一弹窗。
     const view = render(<AccountAISettingsModal account={accountFixture} settings={aiSettingsFixture} saving={false} onChange={onChange} onClose={noopAccountAction} onSave={noopAccountAction} />);
     expect(screen.getByText('仅在识别到砍价意图时调用 AI，其他消息继续使用默认回复。')).toBeTruthy();
     expect(screen.getByText('自定义提示词（可选）')).toBeTruthy();
-    fireEvent.click(screen.getByText('全场景客服'));
-    expect(onChange).toHaveBeenLastCalledWith({ ...aiSettingsFixture, ai_mode: 'full_service', ai_omni_enabled: false });
-    // fullServiceSettings 是切换到全场景客服后的受控草稿。
-    const fullServiceSettings = { ...aiSettingsFixture, ai_mode: 'full_service' as const, ai_omni_enabled: false };
-    view.rerender(<AccountAISettingsModal account={accountFixture} settings={fullServiceSettings} saving={false} onChange={onChange} onClose={noopAccountAction} onSave={noopAccountAction} />);
-    expect(screen.getByText('直连你的大模型自由对话，未命中关键词时全部交给模型回答，不局限于店铺介绍。')).toBeTruthy();
-    expect(screen.getByText('店铺客服规则（可选）')).toBeTruthy();
+    expect(screen.queryByText('全场景客服')).toBeNull();
     fireEvent.click(screen.getByText('全能 AI'));
-    expect(onChange).toHaveBeenLastCalledWith({ ...fullServiceSettings, ai_enabled: true, ai_mode: 'full_service', ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 });
+    expect(onChange).toHaveBeenLastCalledWith({ ...aiSettingsFixture, ai_enabled: true, ai_mode: 'full_service', ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 });
     // omniSettings 是切换到全能 AI 后的受控草稿。
-    const omniSettings = { ...fullServiceSettings, ai_enabled: true, ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 };
+    const omniSettings = { ...aiSettingsFixture, ai_enabled: true, ai_mode: 'full_service' as const, ai_omni_enabled: true, ai_temperature: 0.3, chat_context_limit: 24 };
     view.rerender(<AccountAISettingsModal account={accountFixture} settings={omniSettings} saving={false} onChange={onChange} onClose={noopAccountAction} onSave={noopAccountAction} />);
     expect(screen.getByText('全局补充要求（可选）')).toBeTruthy();
+    expect(screen.getByText(/任何问题都优先直连你的大模型/)).toBeTruthy();
     fireEvent.click(screen.getByText('仅砍价'));
     expect(onChange).toHaveBeenLastCalledWith({ ...omniSettings, ai_mode: 'bargain_only', ai_omni_enabled: false });
   });
