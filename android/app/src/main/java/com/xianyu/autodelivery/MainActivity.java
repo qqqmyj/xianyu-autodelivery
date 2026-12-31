@@ -1234,6 +1234,13 @@ public class MainActivity extends Activity {
                 if (ThemeUtil.mode(MainActivity.this) == mode) return;
                 ThemeUtil.setMode(MainActivity.this, mode);
                 applyThemeUi();
+                // 选择「跟随壁纸」后弹一句提示，让用户知道界面深浅是按壁纸亮度判定出来的。
+                if (mode == 3) {
+                    Boolean wd = WallpaperPrefs.wallpaperDark(MainActivity.this);
+                    String tip = wd == null ? "未设置自定义壁纸，按系统深浅显示"
+                            : (wd ? "当前壁纸判定为深色，已按深色显示" : "当前壁纸判定为浅色，已按浅色显示");
+                    Toast.makeText(MainActivity.this, tip, Toast.LENGTH_SHORT).show();
+                }
             });
         }
     }

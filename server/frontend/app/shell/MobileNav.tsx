@@ -12,7 +12,7 @@ import type { ThemePreference } from '../../shared/browser/themePreference';
 import type { LucideIcon } from 'lucide-react';
 import {
   Bell, Bot, Check, ChevronRight, CreditCard, Image as ImageIcon, KeyRound, LogOut,
-  MessageCircleMore, MoreHorizontal, PackagePlus, ShoppingBag, SunMoon, Users, X, Zap,
+  MessageCircleMore, MoreHorizontal, PackagePlus, ShoppingBag, SunMoon, Users, Zap,
 } from 'lucide-react';
 
 /** themeOptions 是「显示」分段控件的主题选项，顺序对应界面从左到右。 */
@@ -576,19 +576,11 @@ const MobileNav: React.FC<MobileNavProps> = ({
           >
             <div className="mx-auto flex max-w-lg flex-col px-4">
               <div className="mx-auto mt-2.5 h-1.5 w-9 rounded-full bg-neutral-300" aria-hidden="true" />
-              <div className="flex items-center justify-between gap-4 px-2 pb-2 pt-4">
+              <div className="flex items-center gap-4 px-2 pb-2 pt-4">
                 <div className="min-w-0">
                   <h2 id="mobile-more-title" className="text-[20px] font-bold tracking-[-0.02em] text-ink">更多</h2>
                   <p className="mt-0.5 text-[13px] leading-snug text-muted">页面入口、原生工具与外观设置都收在这里。</p>
                 </div>
-                <button
-                  type="button"
-                  aria-label="关闭更多导航"
-                  onClick={handleCloseMore}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-slate-500 transition-colors hover:text-ink"
-                >
-                  <X className="h-[18px] w-[18px]" aria-hidden="true" />
-                </button>
               </div>
 
               <div className="ios-group mt-2">

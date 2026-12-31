@@ -337,6 +337,12 @@ describe('MobileNav 移动端底部导航', /* 当前回调汇总底部主导航
     expect(screen.queryByRole('button', { name: '今日看板' })).toBeNull();
   } /* 当前回调断言非独立 App 环境不出现原生工具入口。 */);
 
+  test('更多抽屉不再展示右上角关闭按钮，由下拉手势、遮罩与返回键关闭', /* 当前回调验证 X 按钮已移除。 */ () => {
+    renderMobileNav({ activeTab: 'dashboard' });
+    openMoreSheet();
+    expect(screen.queryByRole('button', { name: '关闭更多导航' })).toBeNull();
+  } /* 当前回调断言关闭按钮已从抽屉头部移除。 */);
+
   test('Escape 与遮罩点击都能关闭更多抽屉', /* 当前回调验证键盘和遮罩两种关闭路径。 */ () => {
     renderMobileNav({ isAdmin: false });
     openMoreSheet();

@@ -15,6 +15,11 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.5.7", "versionCode 125 · 2027-01-01",
+                    "· 「更多」抽屉移除右上角关闭按钮，统一由下拉跟手、遮罩点击与返回键收起\\\\n"
+                    + "· 更新弹窗（含「已是最新版本」）改为可下拉跟手的底部抽屉，拖动时遮罩同步淡出\\\\n"
+                    + "· 自动备份 / 保活健康 / 桌面小组件卡片同样支持下拉关闭\\\\n"
+                    + "· 选择「跟随壁纸」后弹提示告知当前壁纸判定为深色或浅色"},
             {"v1.5.6", "versionCode 124 · 2027-01-01",
                     "· 检测更新弹窗改为 iOS 风格底部卡片：版本对比 + 更新说明列表 + 圆角按钮\\n"
                     + "· 更新说明自动去掉 Markdown 符号，按条目阅读更清晰\\n"

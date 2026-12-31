@@ -12,7 +12,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.animation.DecelerateInterpolator;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -74,9 +77,8 @@ public final class FeatureSheets {
         return tv;
     }
 
-    private static LinearLayout sheetRoot(Activity act) {
-        LinearLayout sheet = new LinearLayout(act);
-        sheet.setOrientation(LinearLayout.VERTICAL);
+    private static DragSheet sheetRoot(Activity act) {
+        DragSheet sheet = new DragSheet(act);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setColor(ThemeUtil.card(act));
@@ -229,9 +231,97 @@ public final class FeatureSheets {
         parent.addView(child, lp);
     }
 
-    /** present 把卡片放到屏幕底部，点击卡片外或返回键收起。 */
-    private static void present(Activity act, Dialog dialog, LinearLayout sheet) {
-        FrameLayout root = new FrameLayout(act);
+    /**
+     * DragSheet 是支持下拉跟手关闭的底部卡片容器：
+     * 向下拖动时 1:1 跟随手指并同步降低遮罩，抬手按位移与速度决定关闭或回弹，和网页底栏「更多」抽屉手感一致。
+     */
+    private static final class DragSheet extends LinearLayout {
+        /** Callback 由 present 注入，用于在拖动与抬手时更新遮罩和播放关闭 / 回弹动画。 */
+        interface Callback {
+            void onDrag(float offset, float height);
+            void onRelease(float offset, float velocityDpPerMs, float height);
+        }
+
+        private final float density;
+        private final int touchSlop;
+        private float startX;
+        private float startY;
+        private long startTime;
+        private boolean dragging;
+        private Callback callback;
+
+        DragSheet(Context ctx) {
+            super(ctx);
+            density = ctx.getResources().getDisplayMetrics().density;
+            touchSlop = ViewConfiguration.get(ctx).getScaledTouchSlop();
+            setOrientation(VERTICAL);
+        }
+
+        void setCallback(Callback callback) {
+            this.callback = callback;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startX = ev.getX();
+                    startY = ev.getY();
+                    startTime = ev.getEventTime();
+                    dragging = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = ev.getX() - startX;
+                    float dy = ev.getY() - startY;
+                    // 只有明显向下且以纵向为主的手势才接管，避免和按钮点击、横向操作冲突。
+                    if (!dragging && dy > touchSlop && Math.abs(dy) > Math.abs(dx)) {
+                        dragging = true;
+                        startY = ev.getY();
+                        startTime = ev.getEventTime();
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                    return false;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startX = ev.getX();
+                    startY = ev.getY();
+                    startTime = ev.getEventTime();
+                    dragging = false;
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dy = ev.getY() - startY;
+                    if (dy < 0) dy = 0;
+                    setTranslationY(dy);
+                    if (callback != null) callback.onDrag(dy, getHeight());
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    float offset = Math.max(0f, ev.getY() - startY);
+                    long elapsed = Math.max(1L, ev.getEventTime() - startTime);
+                    float velocity = (offset / density) / elapsed;
+                    dragging = false;
+                    if (callback != null) callback.onRelease(offset, velocity, getHeight());
+                    return true;
+                }
+                default:
+                    return super.onTouchEvent(ev);
+            }
+        }
+    }
+
+    /** present 把卡片放到屏幕底部，支持点击卡片外、返回键与下拉跟手关闭。 */
+    private static void present(final Activity act, final Dialog dialog, final DragSheet sheet) {
+        final FrameLayout root = new FrameLayout(act);
         root.setBackgroundColor(Color.TRANSPARENT);
         root.setOnClickListener(v -> dialog.dismiss());
         FrameLayout.LayoutParams sheetLp = new FrameLayout.LayoutParams(
@@ -239,7 +329,7 @@ public final class FeatureSheets {
         root.addView(sheet, sheetLp);
         dialog.setContentView(root);
         dialog.show();
-        Window window = dialog.getWindow();
+        final Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -252,6 +342,42 @@ public final class FeatureSheets {
             attrs.gravity = Gravity.BOTTOM;
             window.setAttributes(attrs);
         }
+        final float threshold = dp(act, 92);
+        sheet.setCallback(new DragSheet.Callback() {
+            @Override
+            public void onDrag(float offset, float height) {
+                // 遮罩随下拉进度淡出，拖到卡片差不多离场时背景基本透出原页面。
+                float progress = Math.min(1f, offset / Math.max(1f, height));
+                setDim(window, 0.5f * (1f - progress * 0.85f));
+            }
+
+            @Override
+            public void onRelease(float offset, float velocityDpPerMs, float height) {
+                boolean dismiss = offset > threshold || velocityDpPerMs > 0.55f;
+                if (dismiss) {
+                    sheet.animate().translationY(Math.max(height, offset + dp(act, 120)))
+                            .setDuration(200)
+                            .setInterpolator(new DecelerateInterpolator())
+                            .withEndAction(dialog::dismiss)
+                            .start();
+                    return;
+                }
+                // 未达到阈值：平滑回弹到屏幕底部原位，遮罩恢复。
+                sheet.animate().translationY(0f)
+                        .setDuration(240)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .start();
+                setDim(window, 0.5f);
+            }
+        });
+    }
+
+    /** setDim 更新弹窗背后遮罩的不透明度；窗口尚未创建时忽略。 */
+    private static void setDim(Window window, float dim) {
+        if (window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        lp.dimAmount = Math.max(0f, dim);
+        window.setAttributes(lp);
     }
 
     private static String formatTime(long at) {
@@ -268,7 +394,7 @@ public final class FeatureSheets {
         final String err = AutoBackup.lastError(act);
 
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
-        LinearLayout sheet = sheetRoot(act);
+        DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
         header(act, sheet, "备", brand(act), "自动备份", "账号 / 库存 / 规则，可随时关闭");
 
@@ -363,7 +489,7 @@ public final class FeatureSheets {
         final boolean healthy = counts[0] < 5;
 
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
-        LinearLayout sheet = sheetRoot(act);
+        DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
         header(act, sheet, "健", COLOR_SUCCESS, "保活健康", "最近 7 天服务运行与自动拉起记录");
 
@@ -443,7 +569,7 @@ public final class FeatureSheets {
         final int targetIndex = "dashboard".equals(target) ? 1 : "orders".equals(target) ? 2 : 0;
 
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
-        LinearLayout sheet = sheetRoot(act);
+        DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
         header(act, sheet, "件", COLOR_WARNING, "桌面小组件", "显示内容与点击后打开的页面");
 
@@ -533,7 +659,7 @@ public final class FeatureSheets {
                                   String notes, final String apkUrl, final String htmlUrl) {
         final boolean hasNew = version != null && !version.trim().isEmpty();
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
-        LinearLayout sheet = sheetRoot(act);
+        DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
         if (hasNew) {
             header(act, sheet, "新", brand(act), "发现新版本 " + version, "当前版本 " + current + "，建议立即更新");
