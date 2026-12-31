@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
     private boolean lockDialogShowing = false;
     private String lastBackupName = null;
     private Boolean lastThemeDark = null;
+    /** versionDot 是顶栏「版本」入口右上角的更新红点，发现可用新版本时显示。 */
+    private View versionDot;
+
     /** networkCallback 监听默认网络在 WiFi 与移动流量之间的切换，实时同步到网页。 */
     private ConnectivityManager.NetworkCallback networkCallback = null;
     /** lastNetworkJson 保存最近一次推给网页的网络类型 JSON，页面加载完成后可立即补发。 */
@@ -274,6 +277,8 @@ public class MainActivity extends Activity {
         navRow.addView(actions, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        addVersionBadge(actions, navAccent, dark ? "#3A3A3C" : "#E9E9EB");
+        addNavActionDivider(actions, groupLine);
         addNavAction(actions, "刷新", navAccent, v -> {
             if (maintaining) {
                 showHud("配置维护中…", false, 1300);
@@ -337,11 +342,11 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
-    /** refreshUpdateBadge 把静默检查缓存的新版本号同步给网页底栏「更多」抽屉，用于显示更新提示。 */
+    /** refreshUpdateBadge 依据静默检查缓存的新版本刷新顶栏「版本」红点，并同步给网页底栏「更多」抽屉。 */
     public void refreshUpdateBadge() {
-        if (webView == null) return;
         final String available = UpdateChecker.availableVersion(this);
         mainHandler.post(() -> {
+            if (versionDot != null) versionDot.setVisibility(available.isEmpty() ? View.GONE : View.VISIBLE);
             if (webView == null) return;
             try {
                 webView.evaluateJavascript(
@@ -349,6 +354,34 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
             }
         });
+    }
+
+    /**
+     * addVersionBadge 构建顶栏右侧的「版本号」入口：胶囊底色 + 右上角更新红点。
+     * 点击直接发起检测更新；发现新版本时红点亮起，与底栏「更多」抽屉的更新横幅一致。
+     */
+    private void addVersionBadge(LinearLayout group, int color, String badgeBg) {
+        FrameLayout badge = new FrameLayout(this);
+        TextView label = new TextView(this);
+        label.setText("v" + appVersionName());
+        label.setTextColor(color);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setTypeface(null, Typeface.BOLD);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(dp(10), dp(6), dp(10), dp(6));
+        label.setBackground(roundedBg(Color.parseColor(badgeBg), dp(14)));
+        badge.addView(label, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        versionDot = new View(this);
+        versionDot.setBackground(roundedBg(Color.parseColor("#FF3B30"), dp(4)));
+        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(7), dp(7));
+        dotLp.gravity = Gravity.TOP | Gravity.END;
+        dotLp.setMargins(0, dp(2), dp(2), 0);
+        versionDot.setVisibility(UpdateChecker.availableVersion(this).isEmpty() ? View.GONE : View.VISIBLE);
+        badge.addView(versionDot, dotLp);
+        badge.setOnClickListener(v -> UpdateChecker.check(MainActivity.this));
+        group.addView(badge, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
     private void addNavActionDivider(LinearLayout group, int color) {

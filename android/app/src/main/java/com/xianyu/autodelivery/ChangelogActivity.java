@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.5.5", "versionCode 123 · 2027-01-01",
+                    "· 顶栏新增「版本号」胶囊入口：点击直接检测更新，发现新版本时右上角亮起红点\\n"
+                    + "· 顶栏布局为 版本 · 刷新，不再显得空旷，更新入口一目了然\\n"
+                    + "· 已发布 v1.5.2 ~ v1.5.5 的 GitHub Releases，检测更新恢复正常"},
             {"v1.5.4", "versionCode 122 · 2027-01-01",
                     "· 「显示」分段恢复为 跟随系统 / 浅色 / 深色 / 跟随壁纸 四项，跟随系统不再被误显示成跟随壁纸\\n"
                     + "· 跟随壁纸在没有可用壁纸时改为先取原生系统深浅判定，避免部分机型 WebView 配色查询失灵而变浅\\n"
