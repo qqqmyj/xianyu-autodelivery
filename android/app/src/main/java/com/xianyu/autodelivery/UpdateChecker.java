@@ -161,7 +161,7 @@ public final class UpdateChecker {
                 String notified = p.getString(KEY_NOTIFIED_VERSION, "");
                 if (!r.version.trim().equals(notified)) {
                     p.edit().putString(KEY_NOTIFIED_VERSION, r.version.trim()).apply();
-                    toast(app, "发现新版本 " + r.version.trim() + "，点右上角「工具」查看", Toast.LENGTH_LONG);
+                    toast(app, "发现新版本 " + r.version.trim() + "，点右上角版本号查看", Toast.LENGTH_LONG);
                 }
             });
         });
@@ -267,30 +267,16 @@ public final class UpdateChecker {
                     .show();
             return;
         }
+        String html = r.htmlUrl != null && r.htmlUrl.startsWith("https://") ? r.htmlUrl : releasesUrl(act);
         if (!newer(r.version, current)) {
-            toast(act, "已是最新版本 " + current, Toast.LENGTH_SHORT);
+            FeatureSheets.showUpdate(act, current, null, null, null, null);
             return;
         }
-        String notes = r.notes == null ? "" : r.notes.trim();
-        if (notes.length() > 600) notes = notes.substring(0, 600) + "\n…";
-        String msg = "当前版本：" + current + "\n最新版本：" + r.version
-                + (notes.isEmpty() ? "" : "\n\n更新说明：\n" + notes);
-        AlertDialog.Builder b = ThemeUtil.dialogBuilder(act)
-                .setTitle("发现新版本 " + r.version)
-                .setMessage(msg)
-                .setNegativeButton("稍后再说", null)
-                .setNeutralButton("发布页", (d, w) -> openUrl(act,
-                        r.htmlUrl != null && r.htmlUrl.startsWith("https://") ? r.htmlUrl : releasesUrl(act)));
-        if (r.apkUrl != null && !r.apkUrl.isEmpty()) {
-            b.setPositiveButton("下载并安装", (d, w) -> download(act, r.apkUrl, r.version));
-        } else {
-            b.setPositiveButton("去下载", (d, w) -> openUrl(act,
-                    r.htmlUrl != null && r.htmlUrl.startsWith("https://") ? r.htmlUrl : releasesUrl(act)));
-        }
-        b.show();
+        FeatureSheets.showUpdate(act, current, r.version.trim(),
+                r.notes == null ? "" : r.notes.trim(), r.apkUrl, html);
     }
 
-    private static void download(final Activity act, String apkUrl, String version) {
+    static void download(final Activity act, String apkUrl, String version) {
         final Context ctx = act.getApplicationContext();
         final String safe = version.replaceAll("[^A-Za-z0-9._-]", "");
         final String fileName = "xianyu-autodelivery-" + safe + ".apk";
@@ -380,7 +366,7 @@ public final class UpdateChecker {
         }
     }
 
-    private static void openUrl(Activity act, String url) {
+    static void openUrl(Activity act, String url) {
         try {
             act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception ignored) {

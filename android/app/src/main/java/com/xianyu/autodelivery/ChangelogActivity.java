@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.5.6", "versionCode 124 · 2027-01-01",
+                    "· 检测更新弹窗改为 iOS 风格底部卡片：版本对比 + 更新说明列表 + 圆角按钮\\n"
+                    + "· 更新说明自动去掉 Markdown 符号，按条目阅读更清晰\\n"
+                    + "· 静默检查提示文案改为「点右上角版本号查看」"},
             {"v1.5.5", "versionCode 123 · 2027-01-01",
                     "· 顶栏新增「版本号」胶囊入口：点击直接检测更新，发现新版本时右上角亮起红点\\n"
                     + "· 顶栏布局为 版本 · 刷新，不再显得空旷，更新入口一目了然\\n"

@@ -500,4 +500,97 @@ public final class FeatureSheets {
 
         present(act, dialog, sheet);
     }
+
+    /** secondaryButton 构建次要操作按钮：浅灰圆角底，用于「稍后再说」等并列操作。 */
+    private static TextView secondaryButton(Activity act, String text, View.OnClickListener listener) {
+        TextView button = label(act, text, 15, ThemeUtil.text(act), true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(0, dp(act, 13), 0, dp(act, 13));
+        button.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 15), act));
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    /** formatReleaseNotes 把 Release 正文的 Markdown 转成卡片可读的列表文案：去掉 # 标题符号、列表转圆点。 */
+    private static String formatReleaseNotes(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String line : raw.replace("\r", "").split("\n")) {
+            String t = line.trim();
+            while (t.startsWith("#")) t = t.substring(1).trim();
+            if (t.startsWith("- ") || t.startsWith("* ")) t = "• " + t.substring(2);
+            if (t.isEmpty()) continue;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(t);
+        }
+        String text = sb.toString();
+        if (text.length() > 520) text = text.substring(0, 520) + "\n…";
+        return text;
+    }
+
+    /** showUpdate 检测更新结果卡片：发现新版本时展示版本对比、更新说明与下载入口；已是最新时给出确认。 */
+    public static void showUpdate(final Activity act, final String current, final String version,
+                                  String notes, final String apkUrl, final String htmlUrl) {
+        final boolean hasNew = version != null && !version.trim().isEmpty();
+        final Dialog dialog = new Dialog(act, R.style.SheetDialog);
+        LinearLayout sheet = sheetRoot(act);
+        addGrabber(act, sheet);
+        if (hasNew) {
+            header(act, sheet, "新", brand(act), "发现新版本 " + version, "当前版本 " + current + "，建议立即更新");
+
+            LinearLayout versions = card(act);
+            versions.addView(row(act, "当前版本", current, pill(act, "使用中", COLOR_GRAY)));
+            divider(act, versions);
+            versions.addView(row(act, "最新版本", version, pill(act, "可更新", COLOR_SUCCESS)));
+            addTop(act, sheet, versions, 0);
+
+            String clean = formatReleaseNotes(notes);
+            if (!clean.isEmpty()) {
+                LinearLayout notesCard = new LinearLayout(act);
+                notesCard.setOrientation(LinearLayout.VERTICAL);
+                notesCard.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 18), act));
+                notesCard.setPadding(dp(act, 16), dp(act, 14), dp(act, 16), dp(act, 14));
+                notesCard.addView(label(act, "更新说明", 12, ThemeUtil.muted(act), true));
+                TextView body = label(act, clean, 13.5f, ThemeUtil.text(act), false);
+                body.setLineSpacing(dp(act, 3), 1.1f);
+                body.setMaxLines(16);
+                body.setEllipsize(TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                bodyLp.topMargin = dp(act, 6);
+                notesCard.addView(body, bodyLp);
+                addTop(act, sheet, notesCard, 10);
+            }
+
+            if (apkUrl != null && !apkUrl.isEmpty()) {
+                addTop(act, sheet, primaryButton(act, "下载并安装", v -> {
+                    dialog.dismiss();
+                    UpdateChecker.download(act, apkUrl, version);
+                }), 16);
+                LinearLayout row = new LinearLayout(act);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                TextView later = secondaryButton(act, "稍后再说", v -> dialog.dismiss());
+                LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                leftLp.rightMargin = dp(act, 8);
+                row.addView(later, leftLp);
+                TextView page = secondaryButton(act, "发布页", v -> {
+                    dialog.dismiss();
+                    UpdateChecker.openUrl(act, htmlUrl);
+                });
+                row.addView(page, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                addTop(act, sheet, row, 10);
+            } else {
+                addTop(act, sheet, primaryButton(act, "打开发布页", v -> {
+                    dialog.dismiss();
+                    UpdateChecker.openUrl(act, htmlUrl);
+                }), 16);
+                addTop(act, sheet, secondaryButton(act, "稍后再说", v -> dialog.dismiss()), 10);
+            }
+        } else {
+            header(act, sheet, "✓", COLOR_SUCCESS, "已是最新版本", "当前版本 " + current + "，无需更新");
+            addTop(act, sheet, primaryButton(act, "知道了", v -> dialog.dismiss()), 14);
+        }
+        present(act, dialog, sheet);
+    }
 }
