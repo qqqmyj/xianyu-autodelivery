@@ -667,12 +667,12 @@ public final class FeatureSheets {
         return text;
     }
 
-    /** 顶部通知条统一 tag：检查中与结果提示共用同一个，互相替换而不叠层。 */
+    /** 通知条统一 tag：检查中与结果提示共用同一个，互相替换而不叠层。 */
     private static final String TAG_TOP_BANNER = "xy_top_banner";
 
     /**
-     * topBanner 构建从页面顶部滑入的横条通知（iOS 通知横幅风格）：
-     * 左右留 12dp、16dp 圆角、深色磨砂底，贴在顶栏下方，不遮挡页面内容。
+     * topBanner 构建从页面底部滑入的横条通知：
+     * 左右留 12dp、16dp 圆角、跟随主题的磨砂底，浮在底部导航栏上方，不遮挡页面主体。
      * 返回的容器已加入 content 并启动滑入动画；调用方往里塞图标与文案后再调 {@link #dismissTopBanner}。
      */
     private static LinearLayout topBanner(final Activity act) {
@@ -700,26 +700,26 @@ public final class FeatureSheets {
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        // 主页面顶栏含两行（导航 + 状态条）约 74dp；其余页面单行导航栏约 44dp
-        lp.topMargin = dp(act, act instanceof MainActivity ? 84 : 56);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        // 主页面网页底栏约 60dp，横条浮在底栏上方；其余页面留 24dp 贴底
+        lp.bottomMargin = dp(act, act instanceof MainActivity ? 78 : 24);
         lp.leftMargin = dp(act, 12);
         lp.rightMargin = dp(act, 12);
         content.addView(bar, lp);
 
-        // 从上方滑入
+        // 从下方滑入
         bar.setAlpha(0f);
-        bar.setTranslationY(-dp(act, 24));
+        bar.setTranslationY(dp(act, 24));
         bar.animate().alpha(1f).translationY(0f).setDuration(240).start();
         return bar;
     }
 
-    /** dismissTopBanner 延迟收上滑淡出并移除顶部通知条。 */
+    /** dismissTopBanner 延迟下滑淡出并移除通知条。 */
     private static void dismissTopBanner(final Activity act, final View bar, long delayMs) {
         bar.postDelayed(() -> {
             bar.animate()
                     .alpha(0f)
-                    .translationY(-dp(act, 18))
+                    .translationY(dp(act, 18))
                     .setDuration(200)
                     .withEndAction(() -> {
                         ViewGroup parent = (ViewGroup) bar.getParent();
@@ -729,7 +729,7 @@ public final class FeatureSheets {
         }, delayMs);
     }
 
-    /** showCheckingBanner 点击「检测更新」后的顶部提示条：进度圈 + 文案，结果返回后被替换。 */
+    /** showCheckingBanner 点击「检测更新」后的底部提示条：进度圈 + 文案，结果返回后被替换。 */
     public static void showCheckingBanner(final Activity act) {
         if (act == null || act.isFinishing()) return;
         final LinearLayout bar = topBanner(act);
@@ -750,7 +750,7 @@ public final class FeatureSheets {
 
     /**
      * showLatestHud 检查更新结果为「已是最新版本」时的轻量提示：
-     * 顶部滑入通知横条（勾选圆标 + 文案 + 右侧版本号），不弹卡片、不阻挡页面操作。
+     * 底部滑入通知横条（勾选圆标 + 文案 + 右侧版本号），不弹卡片、不阻挡页面操作。
      */
     public static void showLatestHud(final Activity act, final String current) {
         if (act == null || act.isFinishing()) return;
