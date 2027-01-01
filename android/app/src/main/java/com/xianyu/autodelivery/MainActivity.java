@@ -113,8 +113,12 @@ public class MainActivity extends Activity {
     private boolean lockDialogShowing = false;
     private String lastBackupName = null;
     private Boolean lastThemeDark = null;
-    /** versionDot 是顶栏「版本」入口右上角的更新红点，发现可用新版本时显示。 */
+    /** 顶栏「更新」图标圆钮：versionDot 为有新版时右上角的红点，其余字段用于刷新按钮配色。 */
     private View versionDot;
+    private FrameLayout updateButton;
+    private ImageView updateIcon;
+    private int updateTint = Color.parseColor("#0A84FF");
+    private String updateIdleBg = "#3A3A3C";
 
     /** networkCallback 监听默认网络在 WiFi 与移动流量之间的切换，实时同步到网页。 */
     private ConnectivityManager.NetworkCallback networkCallback = null;
@@ -277,7 +281,7 @@ public class MainActivity extends Activity {
         navRow.addView(actions, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        addVersionBadge(actions, navAccent, dark ? "#3A3A3C" : "#E9E9EB");
+        addUpdateButton(actions, navAccent, dark ? "#3A3A3C" : "#E9E9EB");
         addNavActionDivider(actions, groupLine);
         addNavAction(actions, "刷新", navAccent, v -> {
             if (maintaining) {
@@ -346,7 +350,7 @@ public class MainActivity extends Activity {
     public void refreshUpdateBadge() {
         final String available = UpdateChecker.availableVersion(this);
         mainHandler.post(() -> {
-            if (versionDot != null) versionDot.setVisibility(available.isEmpty() ? View.GONE : View.VISIBLE);
+            applyUpdateButtonState(!available.isEmpty(), updateTint, updateIdleBg);
             if (webView == null) return;
             try {
                 webView.evaluateJavascript(
@@ -357,31 +361,40 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * addVersionBadge 构建顶栏右侧的「版本号」入口：胶囊底色 + 右上角更新红点。
-     * 点击直接发起检测更新；发现新版本时红点亮起，与底栏「更多」抽屉的更新横幅一致。
+     * addUpdateButton 构建顶栏右侧的「更新」图标圆钮：去掉版本号文字，
+     * 平时低调灰底 + 蓝色下载图标；发现新版本时亮蓝底 + 白色图标 + 右上角红点。
+     * 点击直接发起检测更新，与底栏「更多」抽屉的更新横幅保持一致。
      */
-    private void addVersionBadge(LinearLayout group, int color, String badgeBg) {
-        FrameLayout badge = new FrameLayout(this);
-        TextView label = new TextView(this);
-        label.setText("v" + appVersionName());
-        label.setTextColor(color);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        label.setTypeface(null, Typeface.BOLD);
-        label.setGravity(Gravity.CENTER);
-        label.setPadding(dp(10), dp(6), dp(10), dp(6));
-        label.setBackground(roundedBg(Color.parseColor(badgeBg), dp(14)));
-        badge.addView(label, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+    private void addUpdateButton(LinearLayout group, int color, String idleBg) {
+        updateTint = color;
+        updateIdleBg = idleBg;
+        FrameLayout btn = new FrameLayout(this);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_update);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        btn.addView(icon, new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+        updateButton = btn;
+        updateIcon = icon;
         versionDot = new View(this);
         versionDot.setBackground(roundedBg(Color.parseColor("#FF3B30"), dp(4)));
         FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(dp(7), dp(7));
         dotLp.gravity = Gravity.TOP | Gravity.END;
         dotLp.setMargins(0, dp(2), dp(2), 0);
         versionDot.setVisibility(UpdateChecker.availableVersion(this).isEmpty() ? View.GONE : View.VISIBLE);
-        badge.addView(versionDot, dotLp);
-        badge.setOnClickListener(v -> UpdateChecker.check(MainActivity.this));
-        group.addView(badge, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        btn.addView(versionDot, dotLp);
+        btn.setContentDescription("检测更新");
+        btn.setOnClickListener(v -> UpdateChecker.check(MainActivity.this));
+        group.addView(btn, new LinearLayout.LayoutParams(dp(30), dp(28)));
+        applyUpdateButtonState(!UpdateChecker.availableVersion(this).isEmpty(), color, idleBg);
+    }
+
+    /** 按是否有可用新版本切换更新圆钮底色与图标颜色。 */
+    private void applyUpdateButtonState(boolean hasUpdate, int tint, String idleBg) {
+        if (updateButton == null || updateIcon == null) return;
+        updateButton.setBackground(roundedBg(
+                Color.parseColor(hasUpdate ? "#0A6FE0" : idleBg), dp(9)));
+        updateIcon.setImageTintList(ColorStateList.valueOf(hasUpdate ? Color.WHITE : tint));
+        if (versionDot != null) versionDot.setVisibility(hasUpdate ? View.VISIBLE : View.GONE);
     }
 
     private void addNavActionDivider(LinearLayout group, int color) {
