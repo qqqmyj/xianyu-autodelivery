@@ -19,6 +19,7 @@ import { useAccountSubmodules,type AccountModalType } from '../submoduleHooks';
 import type { AccountEditForm,AccountListProps } from '../types';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
 import { showToast } from '../../../../shared/browser/toast';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 
 // EditModalLoading 是编辑弹窗分片下载期间的遮罩占位，避免点击“编辑”后界面无反馈。
 const EditModalLoading: React.FC = () => (
@@ -31,6 +32,8 @@ const EditModalLoading: React.FC = () => (
 const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEditModal, onOpenChat }) => {
   // accountData 保存账号列表及其加载控制器。
   const { accounts, setAccounts, loading, loadAccounts } = useAccountsData();
+  // 原生「刷新」触发时静默重读账号列表。
+  useSoftRefresh(() => loadAccounts());
   // accountSearch 保存列表过滤关键词。
   const [accountSearch, setAccountSearch] = useState('');
   // refreshingProfileId 保存正在刷新资料的账号 ID。

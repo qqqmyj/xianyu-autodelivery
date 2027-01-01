@@ -1,0 +1,1 @@
+import{r as s}from"./react-vendor-As0-Twcc.js";const n="xianyu:soft-refresh",f=e=>{const r=s.useRef(e);r.current=e,s.useEffect(()=>{const t=()=>{r.current()};return window.addEventListener(n,t),()=>window.removeEventListener(n,t)},[])};export{f as u};

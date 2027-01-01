@@ -96,6 +96,8 @@ public class MainActivity extends Activity {
     private boolean pageError = false;
     /** pendingReloadToast 表示顶部「刷新」触发的页面重载尚未完成，加载结束后给出完成提示。 */
     private boolean pendingReloadToast = false;
+    /** refreshToken 标识最近一次刷新请求，避免连续点击时旧回调覆盖新提示。 */
+    private long refreshToken = 0;
     /** rootFrame 是最外层容器，覆盖 WebView 与顶栏。 */
     private FrameLayout rootFrame;
     private Runnable pendingAfterStorage = null;
@@ -282,8 +284,7 @@ public class MainActivity extends Activity {
             }
             if (webView != null && pageLoaded) {
                 FeatureSheets.showRefreshingBanner(this);
-                pendingReloadToast = true;
-                webView.reload();
+                softRefresh();
             } else {
                 showLoading("正在启动服务…");
                 pollUntilReady(0);
@@ -1755,6 +1756,47 @@ public class MainActivity extends Activity {
                 showError("未获得存储权限", "Android 9 及以下需要允许写入存储才能导出备份到「下载」目录。");
             }
         }
+    }
+
+    /**
+     * softRefresh 点击「刷新」时让网页只重新拉取当前页面数据，不重载整页，
+     * 因此不会出现整屏空白闪烁；网页未就绪或不支持时退回整页 reload。
+     */
+    private void softRefresh() {
+        if (webView == null) return;
+        if (pageError) {
+            pendingReloadToast = true;
+            webView.reload();
+            return;
+        }
+        final long token = ++refreshToken;
+        webView.evaluateJavascript(
+                "(function(){try{window.dispatchEvent(new Event('xianyu:soft-refresh'));"
+                        + "return window.__xianyuSoftRefresh?'1':'0';}catch(e){return '0';}})()",
+                value -> {
+                    if (token != refreshToken || isFinishing()) return;
+                    if (value == null || !value.contains("1")) {
+                        pendingReloadToast = true;
+                        if (webView != null) webView.reload();
+                        return;
+                    }
+                    // 软刷新是异步请求，稍等片刻后确认服务可用并给出完成/失败提示
+                    mainHandler.postDelayed(() -> {
+                        if (token != refreshToken || isFinishing()) return;
+                        new Thread(() -> {
+                            final boolean online = checkHealth();
+                            runOnUiThread(() -> {
+                                if (token != refreshToken || isFinishing()) return;
+                                if (online) {
+                                    FeatureSheets.showRefreshedBanner(MainActivity.this);
+                                } else {
+                                    FeatureSheets.showRefreshFailedBanner(MainActivity.this);
+                                    showLoading("服务暂时不可用，恢复后会自动重新加载\n也可点右上角「刷新」");
+                                }
+                            });
+                        }).start();
+                    }, 550);
+                });
     }
 
     private void showLoading(String text) {

@@ -14,6 +14,7 @@ import { CategoryCandidatePicker } from '../components/CategoryCandidatePicker';
 import ItemTable from '../components/ItemTable';
 import { ManualLocationPicker } from '../components/ManualLocationPicker';
 import { consumeSelectedFile } from '../../../../shared/browser/fileInput';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import { useItemPublishBatch } from '../hooks';
 import { useItemActions } from '../itemActions';
 import { matchesRuleCoverageFilter,paginateItems,TRADE_AUTOMATION_TRIGGERS,type RuleCoverageFilter } from '../ruleCoverage';
@@ -158,6 +159,11 @@ const ItemList: React.FC<ItemListProps> = ({ onConfigureDelivery, publishImagesE
     const rules = await getShippingRules();
     if (requestGeneration === shippingRulesRequestGeneration.current) setShippingRules(rules);
   }, []);
+
+  // 原生「刷新」触发时静默重读商品列表与发货规则，保留当前筛选和编辑状态。
+  useSoftRefresh(async () => {
+    await Promise.all([loadItems(), loadShippingRules()]);
+  });
 
   // batchState 是 ItemList feature 提供的批量铺货状态和动作边界。
   const batchState = useItemPublishBatch({ selectedAccount, loadItems, loadShippingRules });

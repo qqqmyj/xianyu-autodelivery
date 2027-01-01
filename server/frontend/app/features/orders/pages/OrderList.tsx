@@ -7,6 +7,7 @@ import { DeliveredCardsSection } from '../components/DeliveredCardsSection';
 import { OrderFilterBar } from '../components/OrderFilterBar';
 import { OpsCenterPanel } from '../components/OpsCenterPanel';
 import { useOrderQuery } from '../hooks';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import { useOrderActions } from '../orderActions';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
 import { openFeedbackDialog } from '../../../../shared/ui/FeedbackDialog';
@@ -49,6 +50,8 @@ const OrderList: React.FC = () => {
   const orderQuery = useOrderQuery();
   // { 解构得到当前 Hook 返回的状态和操作函数。
   const { orders, accounts, filter, setFilter, accountFilter, setAccountFilter, searchText, setSearchText, page, setPage, totalPages, loading, loadOrders, accountName, accountNickname, getItemNameById, getItemImageById } = orderQuery;
+  // 原生「刷新」触发时按当前筛选与分页静默重读订单。
+  useSoftRefresh(() => loadOrders());
 
   const navigateToItems = () => {
     window.history.pushState({}, '', '/app/items');

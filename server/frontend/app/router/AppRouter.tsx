@@ -12,6 +12,13 @@ export const AppRouter: React.FC = () => {
   const [deliveryRuleTarget, setDeliveryRuleTarget] = useState<DeliveryRuleTarget | undefined>();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
 
+  // 标记当前页面支持原生软刷新，原生桥据此决定是否退回整页重载。
+  useEffect(() => {
+    const marker = window as unknown as { __xianyuSoftRefresh?: boolean };
+    marker.__xianyuSoftRefresh = true;
+    return () => { marker.__xianyuSoftRefresh = false; };
+  }, []);
+
   useEffect(() => {
     const handlePopState = (): void => {
       setActiveRoute(routeFromLocation());

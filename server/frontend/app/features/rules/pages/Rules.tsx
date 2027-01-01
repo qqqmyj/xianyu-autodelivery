@@ -24,6 +24,7 @@ import React,{ Suspense,useEffect,useMemo,useState } from 'react';
 import { createPortal } from 'react-dom';
 import Toast from '../components/Toast';
 import { showToast } from '../../../../shared/browser/toast';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import AllItemsConfirmation from '../components/AllItemsConfirmation';
 import { AutomationIssuePanel } from '../components/AutomationIssuePanel';
 import TemplateVariantEditor from '../components/TemplateVariantEditor';
@@ -72,6 +73,8 @@ const Rules: React.FC<RulesProps> = ({ initialDeliveryTarget, onDeliveryTargetHa
     setSelectedAccountId,
     onAutomationPageChange: setAutomationPage,
   });
+  // 原生「刷新」触发时按当前页签静默重读规则数据。
+  useSoftRefresh(() => rulesData.refresh());
   // 解构数据 解构得到当前 Hook 返回的状态和操作函数。
   const {
     automationRules,

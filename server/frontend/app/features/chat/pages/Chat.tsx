@@ -20,6 +20,7 @@ import { unreadBadgeClassName,unreadBadgeLabel } from '../state';
 import { onNetworkTypeChange,readNetworkType } from '../../../../shared/browser/network';
 import type { NetworkInfo } from '../../../../shared/browser/network';
 import { showToast } from '../../../../shared/browser/toast';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 
 // composerIconButtonClass 统一输入栏图标按钮的移动端紧凑尺寸；桌面端保持舒适触控与阻尼按压手感。
 const composerIconButtonClass = 'ios-icon-btn h-9 w-9 rounded-full disabled:opacity-40 sm:h-10 sm:w-10';
@@ -44,6 +45,10 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
   const deepLinkOpenedRef = React.useRef(false);
   // sessionsRefreshing 控制会话刷新图标旋转，让点击「刷新」立即有可见反馈。
   const [sessionsRefreshing, setSessionsRefreshing] = React.useState(false);
+  // 原生「刷新」触发时静默重读当前账号会话列表，消息由实时连接持续更新。
+  useSoftRefresh(async () => {
+    if (activeAccountID) await reloadSessions(activeAccountID);
+  });
   // clearingUnread 控制「一键清红点」的加载状态，避免连续重复提交。
   const [clearingUnread, setClearingUnread] = React.useState(false);
   // network 保存当前手机真实网络制式，随 WiFi / 流量切换实时更新，与消息同步状态分开显示。

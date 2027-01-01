@@ -13,12 +13,15 @@ import { CardStockDialog } from '../components/CardStockDialog';
 import { useCardBatchActions,useCardsData } from '../hooks';
 import { ImageSourceField } from '../../../../shared/ui/ImageSourceField';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import type { CardListProps } from '../types';
 
 // CardList 渲染卡密列表组件。
 const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
   // { 解构得到当前 Hook 返回的状态和操作函数。
   const { cards, loadCards } = useCardsData();
+  // 原生「刷新」触发时静默重读卡密列表，保留当前筛选条件。
+  useSoftRefresh(() => loadCards());
   // cardActions 集中管理卡密编辑、新增、删除、筛选和模板动作。
   const cardActions = useCardActions({ cards, loadCards });
   // actionState 解构得到卡密页面动作协调器状态和方法。

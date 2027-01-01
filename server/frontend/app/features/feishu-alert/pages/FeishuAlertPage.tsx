@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import { BellRing, Check, Loader2, Send, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
 
@@ -92,6 +93,10 @@ const FeishuAlertPage: React.FC = () => {
   const [quietStart, setQuietStart] = useState('23:00');
   const [quietEnd, setQuietEnd] = useState('08:00');
   const [loading, setLoading] = useState(true);
+  // reloadKey 递增后重新执行推送渠道与系统设置的读取副作用。
+  const [reloadKey, setReloadKey] = useState(0);
+  // 原生「刷新」触发时静默重读飞书推送配置。
+  useSoftRefresh(() => setReloadKey((key) => key + 1));
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -145,7 +150,7 @@ const FeishuAlertPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -163,7 +168,7 @@ const FeishuAlertPage: React.FC = () => {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   /** setField 更新指定渠道的单个凭据字段。 */
   const setField = (type: string, key: string, value: string) => {
