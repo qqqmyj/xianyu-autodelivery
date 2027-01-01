@@ -3,6 +3,7 @@ package com.xianyu.autodelivery;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -19,6 +20,7 @@ public class ChangelogActivity extends Activity {
                     "· 今日看板新增「账单统计」：今日 / 近7天 / 近30天成交额一屏看清\\n"
                     + "· 同步列出今日 / 近7天 / 近30天的收入（已完成订单货款）、支出（已取消/退款订单金额）与结余（收入−支出，为负标红）\\n"
                     + "· 账单卡片改为 iOS 分组圆角样式：细分割线、等宽数字三列右对齐、说明小字置于卡片下方\\n"
+                    + "· 更新说明页改为 iOS 分组卡片样式：版本胶囊、最新标记、圆点列表与分组小标题\\n"
                     + "· 修复更新说明里换行符被原样显示的问题"},
             {"v1.5.8", "versionCode 126 · 2027-01-01",
                     "· 后台每分钟轻量同步在线账号最近订单，漏收事件或手动发货也能在一分钟内补进「今日单量」\\n"
@@ -556,14 +558,47 @@ public class ChangelogActivity extends Activity {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
+    /** iOS 分组卡片圆角背景 */
+    private GradientDrawable rounded(int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private GradientDrawable dot(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    private static int alpha(int color, int a) {
+        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    private TextView metaText(String text, float sp, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(color);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) v.setTypeface(null, Typeface.BOLD);
+        return v;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ThemeUtil.applySystemBars(this);
+        boolean dark = ThemeUtil.isDark(this);
+        int tint = ThemeUtil.tintText(this);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(ThemeUtil.bg(this));
 
+        // 顶部导航栏（iOS 风格：左侧蓝色返回，中间标题）
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -572,14 +607,14 @@ public class ChangelogActivity extends Activity {
 
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(ThemeUtil.tintText(this));
+        back.setTextColor(tint);
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(12), dp(12));
         back.setOnClickListener(v -> finish());
         bar.addView(back);
 
         TextView title = new TextView(this);
-        title.setText("更新说明 · 版本历史");
+        title.setText("更新说明");
         title.setTextColor(ThemeUtil.text(this));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(null, Typeface.BOLD);
@@ -590,58 +625,129 @@ public class ChangelogActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(14), dp(14), dp(14), dp(30));
+        list.setPadding(dp(14), dp(12), dp(14), dp(30));
 
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cardLp.bottomMargin = dp(12);
+
+        // 检测更新：单行列表卡片（左标题 + 副标题，右箭头）
         LinearLayout checkCard = new LinearLayout(this);
         checkCard.setOrientation(LinearLayout.HORIZONTAL);
-        checkCard.setBackgroundColor(ThemeUtil.card(this));
-        checkCard.setPadding(dp(14), dp(13), dp(14), dp(13));
+        checkCard.setGravity(Gravity.CENTER_VERTICAL);
+        checkCard.setBackground(rounded(ThemeUtil.card(this), 16));
+        checkCard.setPadding(dp(14), dp(12), dp(14), dp(12));
         checkCard.setClickable(true);
-        LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        checkLp.bottomMargin = dp(10);
-        TextView checkBtn = new TextView(this);
-        checkBtn.setText("检测更新 · 对接 GitHub 获取最新版");
-        checkBtn.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3AA5FF" : "#0A6FE0"));
-        checkBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        checkBtn.setTypeface(null, Typeface.BOLD);
-        checkCard.addView(checkBtn);
+        LinearLayout checkText = new LinearLayout(this);
+        checkText.setOrientation(LinearLayout.VERTICAL);
+        checkText.addView(metaText("检测更新", 15, tint, true));
+        TextView checkSub = metaText("对接 GitHub 获取最新版本", 11, ThemeUtil.muted(this), false);
+        checkSub.setPadding(0, dp(2), 0, 0);
+        checkText.addView(checkSub);
+        checkCard.addView(checkText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView chevron = metaText("›", 22, ThemeUtil.muted(this), false);
+        checkCard.addView(chevron);
         checkCard.setOnClickListener(v -> UpdateChecker.check(this));
-        list.addView(checkCard, checkLp);
+        list.addView(checkCard, cardLp);
 
-        for (String[] v : VERSIONS) {
+        // 分组标题
+        TextView section = metaText("版本历史", 12, ThemeUtil.muted(this), true);
+        section.setPadding(dp(4), dp(2), 0, dp(8));
+        list.addView(section);
+
+        int latestBg = alpha(tint, dark ? 44 : 28);
+        int fill = ThemeUtil.tintFill(this);
+        int dotColor = Color.parseColor(dark ? "#8E8E93" : "#C7C7CC");
+        int sepColor = ThemeUtil.separator(this);
+
+        for (int idx = 0; idx < VERSIONS.length; idx++) {
+            String[] v = VERSIONS[idx];
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundColor(ThemeUtil.card(this));
-            card.setPadding(dp(14), dp(12), dp(14), dp(12));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            cp.bottomMargin = dp(10);
+            card.setBackground(rounded(ThemeUtil.card(this), 16));
+            card.setPadding(dp(14), dp(13), dp(14), dp(12));
 
-            TextView head = new TextView(this);
-            head.setText(v[0] + "   " + v[1]);
-            head.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3AA5FF" : "#0A6FE0"));
-            head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            head.setTypeface(null, Typeface.BOLD);
+            // 头部：版本胶囊 + 「最新」标记 + 右侧版本号/日期
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView pill = metaText(v[0], 13, tint, true);
+            pill.setBackground(rounded(latestBg, 20));
+            pill.setPadding(dp(9), dp(3), dp(9), dp(3));
+            head.addView(pill);
+
+            if (idx == 0) {
+                TextView badge = metaText("最新", 10, Color.WHITE, true);
+                badge.setBackground(rounded(fill, 20));
+                badge.setPadding(dp(7), dp(2), dp(7), dp(2));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                blp.leftMargin = dp(6);
+                head.addView(badge, blp);
+            }
+
+            head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+            TextView meta = metaText(v[1], 10.5f, ThemeUtil.muted(this), false);
+            head.addView(meta);
             card.addView(head);
 
-            TextView body = new TextView(this);
-            body.setText(v[2]);
-            body.setTextColor(ThemeUtil.text(this));
-            body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            body.setLineSpacing(dp(3), 1f);
-            body.setPadding(0, dp(8), 0, 0);
-            card.addView(body);
+            // 发丝分隔线
+            View divider = new View(this);
+            divider.setBackgroundColor(sepColor);
+            LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            divLp.topMargin = dp(10);
+            divLp.bottomMargin = dp(2);
+            card.addView(divider, divLp);
 
-            list.addView(card, cp);
+            // 条目：按行解析，【分组】→ 小标题，· 开头 → 圆点列表
+            String[] lines = v[2].split("\n");
+            boolean anyRow = false;
+            for (String rawLine : lines) {
+                String line = rawLine == null ? "" : rawLine.trim();
+                if (line.isEmpty()) continue;
+                if (line.startsWith("【") && line.endsWith("】") && line.length() > 2) {
+                    TextView sec = metaText(line.substring(1, line.length() - 1), 11, ThemeUtil.muted(this), true);
+                    sec.setPadding(0, dp(9), 0, dp(1));
+                    card.addView(sec);
+                    anyRow = true;
+                    continue;
+                }
+                boolean bullet = line.startsWith("·");
+                String content = bullet ? line.substring(1).trim() : line;
+                if (content.isEmpty()) continue;
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(0, dp(4), 0, 0);
+                if (bullet) {
+                    View d = new View(this);
+                    d.setBackground(dot(dotColor));
+                    LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(5), dp(5));
+                    dlp.topMargin = dp(7);
+                    dlp.rightMargin = dp(8);
+                    row.addView(d, dlp);
+                }
+                TextView tv = metaText(content, 13, ThemeUtil.text(this), false);
+                tv.setLineSpacing(dp(2), 1f);
+                row.addView(tv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                card.addView(row);
+                anyRow = true;
+            }
+            if (!anyRow) {
+                TextView empty = metaText("本次更新为稳定性优化", 12, ThemeUtil.muted(this), false);
+                empty.setPadding(0, dp(6), 0, 0);
+                card.addView(empty);
+            }
+
+            list.addView(card, cardLp);
         }
 
-        TextView foot = new TextView(this);
-        foot.setText("作者闲鱼：爱哭小鬼\n所有版本使用同一签名，覆盖安装均保留配置");
-        foot.setTextColor(ThemeUtil.muted(this));
-        foot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        TextView foot = metaText("作者闲鱼：爱哭小鬼\n所有版本使用同一签名，覆盖安装均保留配置", 11, ThemeUtil.muted(this), false);
         foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0, dp(6), 0, 0);
+        foot.setLineSpacing(dp(2), 1f);
+        foot.setPadding(0, dp(4), 0, 0);
         list.addView(foot);
 
         scroll.addView(list);
