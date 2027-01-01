@@ -86,7 +86,6 @@ public final class FeatureSheets {
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         sheet.setBackground(bg);
         sheet.setPadding(dp(act, 20), dp(act, 8), dp(act, 20), dp(act, 24));
-        sheet.setElevation(dp(act, 14));
         sheet.setClickable(true);
         return sheet;
     }
@@ -652,6 +651,61 @@ public final class FeatureSheets {
         String text = sb.toString();
         if (text.length() > 520) text = text.substring(0, 520) + "\n…";
         return text;
+    }
+
+    /**
+     * showLatestHud 检查更新结果为「已是最新版本」时的轻量提示：
+     * 居中悬浮胶囊 + 勾选圆标，1.8 秒自动淡出，不弹底部卡片、不阻挡页面操作。
+     */
+    public static void showLatestHud(final Activity act, final String current) {
+        if (act == null || act.isFinishing()) return;
+        View cv = act.findViewById(android.R.id.content);
+        if (!(cv instanceof ViewGroup)) return;
+        final ViewGroup content = (ViewGroup) cv;
+        // 同一个 tag 只保留最新一条提示，避免连点叠出多层
+        final String tag = "xy_latest_hud";
+        View old = content.findViewWithTag(tag);
+        if (old != null) content.removeView(old);
+
+        LinearLayout hud = new LinearLayout(act);
+        hud.setTag(tag);
+        hud.setOrientation(LinearLayout.HORIZONTAL);
+        hud.setGravity(Gravity.CENTER_VERTICAL);
+        hud.setPadding(dp(act, 16), dp(act, 11), dp(act, 18), dp(act, 11));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(act, 20));
+        bg.setColor(Color.parseColor("#E61C1C1E"));
+        bg.setStroke(dp(act, 1), Color.parseColor("#26FFFFFF"));
+        hud.setBackground(bg);
+        hud.setElevation(dp(act, 10));
+        hud.setClickable(false);
+        hud.setFocusable(false);
+
+        TextView tick = label(act, "✓", 12, COLOR_SUCCESS, true);
+        tick.setGravity(Gravity.CENTER);
+        tick.setBackground(rounded(blend(COLOR_SUCCESS, Color.parseColor("#1C1C1E"), 0.20), dp(act, 11), act));
+        LinearLayout.LayoutParams tickLp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
+        tickLp.rightMargin = dp(act, 8);
+        hud.addView(tick, tickLp);
+
+        hud.addView(label(act, "已是最新版本", 14, Color.WHITE, true));
+        TextView ver = label(act, "  " + current, 12.5f, Color.parseColor("#98989D"), false);
+        hud.addView(ver);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        content.addView(hud, lp);
+        hud.setAlpha(0f);
+        hud.setScaleX(0.92f);
+        hud.setScaleY(0.92f);
+        hud.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+        hud.postDelayed(() -> hud.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
+                .setDuration(200)
+                .withEndAction(() -> {
+                    if (hud.getParent() == content) content.removeView(hud);
+                })
+                .start(), 1800);
     }
 
     /** showUpdate 检测更新结果卡片：发现新版本时展示版本对比、更新说明与下载入口；已是最新时给出确认。 */

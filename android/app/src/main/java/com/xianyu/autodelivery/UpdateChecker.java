@@ -269,7 +269,7 @@ public final class UpdateChecker {
         }
         String html = r.htmlUrl != null && r.htmlUrl.startsWith("https://") ? r.htmlUrl : releasesUrl(act);
         if (!newer(r.version, current)) {
-            FeatureSheets.showUpdate(act, current, null, null, null, null);
+            FeatureSheets.showLatestHud(act, current);
             return;
         }
         FeatureSheets.showUpdate(act, current, r.version.trim(),
