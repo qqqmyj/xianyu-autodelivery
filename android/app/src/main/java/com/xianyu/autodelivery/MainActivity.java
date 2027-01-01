@@ -10,8 +10,10 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -29,6 +31,7 @@ import android.provider.Settings;
 import android.telephony.TelephonyManager;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.PixelCopy;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -98,6 +101,12 @@ public class MainActivity extends Activity {
     private boolean pendingReloadToast = false;
     /** rootFrame 是最外层容器，覆盖 WebView 与顶栏。 */
     private FrameLayout rootFrame;
+    /** contentContainer 是 WebView 与加载层所在的内容区，刷新时用来承载旧画面快照。 */
+    private FrameLayout contentContainer;
+    /** reloadSnapshot 是刷新期间盖在内容区上的旧画面截图，新页面首帧渲染后淡出，避免整屏闪白。 */
+    private ImageView reloadSnapshot;
+    /** snapshotFallback 是快照的兜底移除任务，防止页面长时间不回调时旧画面一直挡住界面。 */
+    private Runnable snapshotFallback;
     private Runnable pendingAfterStorage = null;
     private Runnable statusTicker = null;
     private long pausedAt = 0;
@@ -283,7 +292,7 @@ public class MainActivity extends Activity {
             if (webView != null && pageLoaded) {
                 FeatureSheets.showRefreshingBanner(this);
                 pendingReloadToast = true;
-                webView.reload();
+                smoothReload();
             } else {
                 showLoading("正在启动服务…");
                 pollUntilReady(0);
@@ -444,6 +453,7 @@ public class MainActivity extends Activity {
 
         // 内容区
         FrameLayout container = new FrameLayout(this);
+        contentContainer = container;
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
@@ -474,7 +484,10 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (maintaining) return;
+                if (maintaining) {
+                    dismissReloadSnapshot(0);
+                    return;
+                }
                 pageError = false;
                 hideLoading();
                 injectStats(view);
@@ -485,6 +498,8 @@ public class MainActivity extends Activity {
                     pendingReloadToast = false;
                     FeatureSheets.showRefreshedBanner(MainActivity.this);
                 }
+                // 等页面首帧画出来再淡出旧画面快照，刷新过程不再闪空白
+                dismissReloadSnapshot(260);
             }
 
             @Override
@@ -495,6 +510,7 @@ public class MainActivity extends Activity {
                         pendingReloadToast = false;
                         FeatureSheets.showRefreshFailedBanner(MainActivity.this);
                     }
+                    dismissReloadSnapshot(0);
                     showLoading("服务暂时不可用，恢复后会自动重新加载\n也可点右上角「刷新」");
                 }
             }
@@ -1757,6 +1773,81 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * smoothReload 用当前画面快照盖住 WebView 再重载：
+     * 重载会清空整页再重新启动前端，直接 reload 会闪一下空白，快照让新旧画面自然交接。
+     */
+    private void smoothReload() {
+        if (webView == null) return;
+        if (Build.VERSION.SDK_INT < 26 || contentContainer == null
+                || contentContainer.getWidth() <= 0 || contentContainer.getHeight() <= 0
+                || reloadSnapshot != null) {
+            webView.reload();
+            return;
+        }
+        final int w = contentContainer.getWidth();
+        final int h = contentContainer.getHeight();
+        final Bitmap bmp;
+        try {
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        } catch (Throwable t) {
+            webView.reload();
+            return;
+        }
+        final int[] loc = new int[2];
+        contentContainer.getLocationInWindow(loc);
+        try {
+            PixelCopy.request(getWindow(), new Rect(loc[0], loc[1], loc[0] + w, loc[1] + h), bmp,
+                    result -> {
+                        if (isFinishing() || isDestroyed() || contentContainer == null) {
+                            bmp.recycle();
+                            return;
+                        }
+                        if (result != PixelCopy.SUCCESS) {
+                            bmp.recycle();
+                            if (webView != null) webView.reload();
+                            return;
+                        }
+                        ImageView snap = new ImageView(MainActivity.this);
+                        snap.setImageBitmap(bmp);
+                        snap.setScaleType(ImageView.ScaleType.FIT_XY);
+                        snap.setClickable(true);
+                        contentContainer.addView(snap, new FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                        reloadSnapshot = snap;
+                        if (webView != null) webView.reload();
+                        // 兜底：页面异常长时间未完成时强制移除快照
+                        if (snapshotFallback != null) mainHandler.removeCallbacks(snapshotFallback);
+                        snapshotFallback = () -> {
+                            if (reloadSnapshot == snap) dismissReloadSnapshot(0);
+                        };
+                        mainHandler.postDelayed(snapshotFallback, 8000);
+                    }, mainHandler);
+        } catch (Throwable t) {
+            bmp.recycle();
+            webView.reload();
+        }
+    }
+
+    /** dismissReloadSnapshot 淡出并移除刷新快照；delayMs 用于等新页面首帧渲染完成。 */
+    private void dismissReloadSnapshot(long delayMs) {
+        final ImageView snap = reloadSnapshot;
+        if (snap == null) return;
+        reloadSnapshot = null;
+        if (snapshotFallback != null) {
+            mainHandler.removeCallbacks(snapshotFallback);
+            snapshotFallback = null;
+        }
+        Runnable fade = () -> {
+            if (snap.getParent() == null) return;
+            snap.animate().alpha(0f).setDuration(220).withEndAction(() -> {
+                if (contentContainer != null) contentContainer.removeView(snap);
+            }).start();
+        };
+        if (delayMs > 0) mainHandler.postDelayed(fade, delayMs);
+        else fade.run();
+    }
+
     private void showLoading(String text) {
         loading.setText(text);
         loading.setVisibility(View.VISIBLE);
@@ -1877,6 +1968,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (snapshotFallback != null) mainHandler.removeCallbacks(snapshotFallback);
+        if (reloadSnapshot != null && contentContainer != null) contentContainer.removeView(reloadSnapshot);
+        reloadSnapshot = null;
         if (splashOverlay != null) splashOverlay.destroy();
         stopWallpaperPlayer();
         unregisterNetworkMonitor();
