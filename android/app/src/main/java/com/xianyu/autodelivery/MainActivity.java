@@ -904,7 +904,7 @@ public class MainActivity extends Activity {
                     + "window.__xyStatTimer=setInterval(function(){"
                     + "var d=new Date(),p=function(n){return n<10?'0'+n:''+n};"
                     + "var s=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());"
-                    + "fetch('/api/v1/analytics/orders?start_date='+s+'&end_date='+s)"
+                    + "fetch('/api/v1/analytics/orders?start_date='+s+'&end_date='+s+'&timezone_offset_minutes='+(-d.getTimezoneOffset()))"
                     + ".then(function(r){return r.json()})"
                     + ".then(function(j){var n=(j.revenue_stats&&j.revenue_stats.total_orders)||"
                     + "(j.data&&j.data.revenue_stats&&j.data.revenue_stats.total_orders)||0;"
@@ -1188,7 +1188,10 @@ public class MainActivity extends Activity {
             String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
                     .format(new java.util.Date());
             sp.edit().putString("today_date", today).putInt("today_count", count).apply();
-            mainHandler.post(MainActivity.this::updateStatusUi);
+            mainHandler.post(() -> {
+                updateStatusUi();
+                XianyuWidget.refresh(MainActivity.this);
+            });
         }
 
         /** 供网页主题同步脚本读取原生当前是否为深色（跟随系统时即系统夜间模式）。 */

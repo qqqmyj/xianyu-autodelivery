@@ -371,7 +371,7 @@ public class ServerService extends Service {
             SharedPreferences status = getSharedPreferences("status", MODE_PRIVATE);
             try {
                 JSONObject stat = ApiClient.getObject(
-                        "/api/v1/analytics/orders?start_date=" + today + "&end_date=" + today);
+                        "/api/v1/analytics/orders?start_date=" + today + "&end_date=" + today + ApiClient.tzQuery());
                 JSONObject rs = ApiClient.revenueStats(stat);
                 if (rs != null) {
                     int count = rs.optInt("total_orders", 0);

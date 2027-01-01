@@ -27,6 +27,12 @@ type pagedSoldFetcher interface {
 	FetchSoldOrdersPaged(context.Context, *PlatformRuntimeData, RefreshSoldPageHandler) (RefreshSoldFetchResult, error)
 }
 
+// limitedPagedSoldFetcher 是分页读取的可选页数上限扩展；支持它的运行时可在后台轻量同步时只抓前几页。
+type limitedPagedSoldFetcher interface {
+	// FetchSoldOrdersPagedLimited 只读取最多 maxPages 页，达到上限时返回 Partial=true 且不报错。
+	FetchSoldOrdersPagedLimited(context.Context, *PlatformRuntimeData, int, RefreshSoldPageHandler) (RefreshSoldFetchResult, error)
+}
+
 // soldDiscoveryState 保存单次账号发现在多页提交之间共享的状态，仅由发现调用的 goroutine 访问，无需加锁。
 type soldDiscoveryState struct {
 	// baseline 是最近一次通过复核的账号凭证视图；本调用自己写入新 Cookie 后会刷新它，避免把自己的写入误判为外部变化。
@@ -57,7 +63,12 @@ func (state *soldDiscoveryState) credentialUnchanged(latest *PlatformRuntimeData
 
 // fetchSoldPaged 优先使用运行时的分页能力；否则一次读取全部订单后以单页提交。
 // 读取失败时不提交任何页（与旧版“不完整快照不落库”一致），但仍返回已观察到的 Cookie 状态供续期保存。
-func (s *RefreshService) fetchSoldPaged(ctx context.Context, detail *PlatformRuntimeData, handler RefreshSoldPageHandler) (RefreshSoldFetchResult, error) {
+func (s *RefreshService) fetchSoldPaged(ctx context.Context, detail *PlatformRuntimeData, maxPages int, handler RefreshSoldPageHandler) (RefreshSoldFetchResult, error) {
+	if maxPages > 0 {
+		if limited, ok := s.runtime.(limitedPagedSoldFetcher); ok {
+			return limited.FetchSoldOrdersPagedLimited(ctx, detail, maxPages, handler)
+		}
+	}
 	// paged、ok 是运行时的可选分页能力及其是否实现。
 	if paged, ok := s.runtime.(pagedSoldFetcher); ok {
 		return paged.FetchSoldOrdersPaged(ctx, detail, handler)
@@ -70,7 +81,7 @@ func (s *RefreshService) fetchSoldPaged(ctx context.Context, detail *PlatformRun
 		return final, err
 	}
 	// handlerErr 是单页提交错误，非空时放弃本次发现但保留最终 Cookie 状态。
-	if handlerErr := handler(ctx, RefreshSoldPage(fetched)); handlerErr != nil {
+	if handlerErr := handler(ctx, RefreshSoldPage{SellerID: fetched.SellerID, Orders: fetched.Orders, CookieUpdate: fetched.CookieUpdate}); handlerErr != nil {
 		return final, handlerErr
 	}
 	return final, nil

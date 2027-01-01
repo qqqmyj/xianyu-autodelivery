@@ -251,5 +251,23 @@ func BuildRuntime(options RuntimeOptions, infrastructure RuntimeInfrastructure) 
 			return Runtime{}, fmt.Errorf("登记应用 worker 生命周期组件 %q 失败: %w", component.Name, addErr)
 		}
 	}
+	// recent-order-sync 周期性轻量同步在线账号最近一页订单，让今日单量在事件漏收时也能一分钟内补齐。
+	if addErr := lifecycleCoordinator.Add(lifecycle.NamedComponent{
+		Name: "recent-order-sync",
+		Component: lifecycle.FuncComponent{
+			StartFunc: func(ctx context.Context) error {
+				scheduler := &recentOrderSyncScheduler{
+					manager: runtimeBundle.Manager,
+					refresh: services.RefreshRecentAccount,
+					logger:  infrastructure.Logger,
+				}
+				go scheduler.Run(ctx)
+				return nil
+			},
+			CloseFunc: func(context.Context) error { return nil },
+		},
+	}); addErr != nil {
+		return Runtime{}, fmt.Errorf("登记最近订单同步组件失败: %w", addErr)
+	}
 	return Runtime{HTTPServer: httpServer, Lifecycle: lifecycleCoordinator}, nil
 }

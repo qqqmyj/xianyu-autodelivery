@@ -15,6 +15,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.5.8", "versionCode 126 · 2027-01-01",
+                    "· 后台每分钟轻量同步在线账号最近订单，漏收事件或手动发货也能在一分钟内补进「今日单量」\\\\n"
+                    + "· 「今日单量」、今日看板与通知栏统计按设备本地时区切分日期，凌晨订单不再算到前一天\\\\n"
+                    + "· 桌面小组件在网页刷新今日单数时同步刷新，数据更及时"},
             {"v1.5.7", "versionCode 125 · 2027-01-01",
                     "· 「更多」抽屉移除右上角关闭按钮，统一由下拉跟手、遮罩点击与返回键收起\\\\n"
                     + "· 更新弹窗（含「已是最新版本」）改为可下拉跟手的底部抽屉，拖动时遮罩同步淡出\\\\n"

@@ -218,6 +218,12 @@ public class ApiClient {
         return new JSONObject(request("PUT", path, body == null ? "{}" : body.toString()));
     }
 
+    /** 当前设备时区相对 UTC 的分钟偏移查询片段（东八区为 +480），让统计接口按本地日期切分「今日」。 */
+    public static String tzQuery() {
+        int minutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000;
+        return "&timezone_offset_minutes=" + minutes;
+    }
+
     /** 兼容顶层与 data 包装两种统计返回格式 */
     public static JSONObject revenueStats(JSONObject root) {
         if (root == null) return null;

@@ -181,6 +181,14 @@ func (adapter OrderRuntimeAdapter) FetchSoldOrdersPaged(ctx context.Context, det
 	return adapter.runtime.FetchSoldOrdersPaged(ctx, detail, onPage)
 }
 
+// FetchSoldOrdersPagedLimited 委托订单运行时按页数上限读取最近订单，供后台轻量补齐使用。
+func (adapter OrderRuntimeAdapter) FetchSoldOrdersPagedLimited(ctx context.Context, detail *orderapp.PlatformRuntimeData, maxPages int, onPage orderapp.RefreshSoldPageHandler) (orderapp.RefreshSoldFetchResult, error) {
+	if adapter.runtime == nil {
+		return orderapp.RefreshSoldFetchResult{}, errors.New("订单运行时未初始化")
+	}
+	return adapter.runtime.FetchSoldOrdersPagedLimited(ctx, detail, maxPages, onPage)
+}
+
 // RefreshChatConversations 委托订单运行时刷新聊天联系人缓存。
 func (adapter OrderRuntimeAdapter) RefreshChatConversations(ctx context.Context, cookieID string) error {
 	if adapter.runtime == nil {

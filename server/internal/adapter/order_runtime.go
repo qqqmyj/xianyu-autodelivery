@@ -317,7 +317,7 @@ func (r *OrderRuntime) FetchOrderDetail(ctx context.Context, detail *orderapp.Pl
 // detail 中的明文凭证只用于平台请求；返回值保留已抓订单和 Cookie 更新，只有分页完整结束才返回 nil 错误。
 // SellerID 仅声明每页实际请求共同使用的 unb，缺失时为空；身份冲突及中途失败均不得用于落库或软删除。
 func (r *OrderRuntime) FetchSoldOrders(ctx context.Context, detail *orderapp.PlatformRuntimeData) (orderapp.RefreshSoldFetchResult, error) {
-	return r.fetchSoldOrders(ctx, detail, nil)
+	return r.fetchSoldOrders(ctx, detail, nil, 0)
 }
 
 // FetchSoldOrdersPaged 与 FetchSoldOrders 使用同一分页与身份校验，但每取得并校验一页就交给 onPage 提交，不累积订单。
@@ -327,11 +327,23 @@ func (r *OrderRuntime) FetchSoldOrdersPaged(ctx context.Context, detail *orderap
 	if onPage == nil {
 		return orderapp.RefreshSoldFetchResult{}, errors.New("订单列表分页处理器不能为空")
 	}
-	return r.fetchSoldOrders(ctx, detail, onPage)
+	return r.fetchSoldOrders(ctx, detail, onPage, 0)
+}
+
+// FetchSoldOrdersPagedLimited 与 FetchSoldOrdersPaged 相同，但最多只读取 maxPages 页，用于后台轻量补齐最近订单。
+// 达到页数上限时返回 Partial=true 且不报错，调用方据此跳过缺失订单清理。
+func (r *OrderRuntime) FetchSoldOrdersPagedLimited(ctx context.Context, detail *orderapp.PlatformRuntimeData, maxPages int, onPage orderapp.RefreshSoldPageHandler) (orderapp.RefreshSoldFetchResult, error) {
+	if onPage == nil {
+		return orderapp.RefreshSoldFetchResult{}, errors.New("订单列表分页处理器不能为空")
+	}
+	if maxPages <= 0 {
+		return r.fetchSoldOrders(ctx, detail, onPage, 0)
+	}
+	return r.fetchSoldOrders(ctx, detail, onPage, maxPages)
 }
 
 // fetchSoldOrders 是两种读取方式的共同实现：onPage 为空时累积全部订单返回，否则逐页回调并只返回最终状态。
-func (r *OrderRuntime) fetchSoldOrders(ctx context.Context, detail *orderapp.PlatformRuntimeData, onPage orderapp.RefreshSoldPageHandler) (orderapp.RefreshSoldFetchResult, error) {
+func (r *OrderRuntime) fetchSoldOrders(ctx context.Context, detail *orderapp.PlatformRuntimeData, onPage orderapp.RefreshSoldPageHandler, maxPages int) (orderapp.RefreshSoldFetchResult, error) {
 	// client 固定本次同步的平台客户端，身份检查与分页调用使用同一实例。
 	client := r.mtopClient()
 	// fetcher、available 保存订单列表接口实现及其可用状态。
@@ -348,8 +360,13 @@ func (r *OrderRuntime) fetchSoldOrders(ctx context.Context, detail *orderapp.Pla
 	orders := make([]orderapp.RefreshSoldOrder, 0)
 	// sellerID 保存已观察到的请求 UID，identityComplete 要求每一页都具备可验证的相同身份。
 	sellerID, identityComplete := "", true
+	// pageLimit 是本次请求允许的最大页数；maxPages>0 表示后台轻量补齐，达到上限即视为部分成功。
+	pageLimit := orderRuntimeMaxSoldOrderPages
+	if maxPages > 0 && maxPages < pageLimit {
+		pageLimit = maxPages
+	}
 	// pageNumber 是当前请求的订单列表页码。
-	for pageNumber := 1; pageNumber <= orderRuntimeMaxSoldOrderPages; pageNumber++ {
+	for pageNumber := 1; pageNumber <= pageLimit; pageNumber++ {
 		// requestSellerID、identityErr 根据当前请求 URL 的 Cookie 作用域校验身份，响应更新不反推本页身份。
 		requestSellerID, identityErr := soldOrderRequestSellerID(client, detail.Value, session)
 		if identityErr != nil {
@@ -399,6 +416,10 @@ func (r *OrderRuntime) fetchSoldOrders(ctx context.Context, detail *orderapp.Pla
 		if !page.NextPage {
 			return orderapp.RefreshSoldFetchResult{SellerID: pageSellerID, Orders: orders, CookieUpdate: orderCookieUpdate(detail, session)}, nil
 		}
+	}
+	if pageLimit < orderRuntimeMaxSoldOrderPages {
+		// 达到调用方指定的页数上限：属于部分成功，禁止调用方据此清理缺失订单。
+		return orderapp.RefreshSoldFetchResult{Orders: orders, CookieUpdate: orderCookieUpdate(detail, session), Partial: true}, nil
 	}
 	return orderapp.RefreshSoldFetchResult{Orders: orders, CookieUpdate: orderCookieUpdate(detail, session)}, fmt.Errorf("订单列表达到 %d 页上限但 nextPage 为真，分页不完整", orderRuntimeMaxSoldOrderPages)
 }

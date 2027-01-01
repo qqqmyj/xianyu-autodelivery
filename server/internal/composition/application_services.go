@@ -298,6 +298,16 @@ func (services *Services) UpdateRunningCookie(ctx context.Context, accountID, va
 	return services.accountRuntime.UpdateCookie(ctx, accountID, value)
 }
 
+// RefreshRecentAccount 对单个账号执行轻量最近订单同步，最多读取 maxPages 页；
+// 仅供后台补齐新订单与收货状态使用，不清理缺失订单。
+func (services *Services) RefreshRecentAccount(ctx context.Context, accountID string, maxPages int) error {
+	if services == nil || services.orders == nil || services.orders.Refresh == nil {
+		return errors.New("订单刷新服务未初始化")
+	}
+	_, refreshErr := services.orders.Refresh.RefreshRecentAccount(ctx, accountID, maxPages)
+	return refreshErr
+}
+
 // RefreshRuntimeAccount 在账号运行实例首次连接闲鱼消息服务后同步该账号订单。
 // 该入口只供进程组合期注入的运行时回调使用，不是 HTTP 用户接口；订单服务内部仍会以非敏感账号归属复核用户范围。
 func (services *Services) RefreshRuntimeAccount(ctx context.Context, accountID string) error {

@@ -53,6 +53,7 @@ public class DashboardActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this, true);
         buildUi();
         refresh();
         ticker = new Runnable() {
@@ -68,7 +69,7 @@ public class DashboardActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#0F172A"));
+        root.setBackgroundColor(Color.parseColor("#1C1C1E"));
 
         // 顶部栏
         LinearLayout bar = new LinearLayout(this);
@@ -78,7 +79,7 @@ public class DashboardActivity extends Activity {
 
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(Color.parseColor("#3AA5FF"));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(10), dp(12));
         back.setOnClickListener(v -> finish());
@@ -93,7 +94,7 @@ public class DashboardActivity extends Activity {
 
         TextView refresh = new TextView(this);
         refresh.setText("刷新");
-        refresh.setTextColor(Color.parseColor("#38BDF8"));
+        refresh.setTextColor(Color.parseColor("#3AA5FF"));
         refresh.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         refresh.setPadding(dp(10), dp(12), dp(10), dp(12));
         refresh.setOnClickListener(v -> {
@@ -106,7 +107,7 @@ public class DashboardActivity extends Activity {
 
         statusText = new TextView(this);
         statusText.setText("正在加载…");
-        statusText.setTextColor(Color.parseColor("#94A3B8"));
+        statusText.setTextColor(Color.parseColor("#98989D"));
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         statusText.setPadding(dp(14), dp(2), dp(14), dp(8));
         root.addView(statusText);
@@ -119,16 +120,16 @@ public class DashboardActivity extends Activity {
         // 三个统计卡片
         LinearLayout cards = new LinearLayout(this);
         cards.setOrientation(LinearLayout.HORIZONTAL);
-        tvOrders = card(cards, "今日订单", "0", "#4ADE80");
-        tvAmount = card(cards, "今日金额", "¥0.00", "#38BDF8");
-        tvIssues = card(cards, "待处理异常", "0", "#F87171");
+        tvOrders = card(cards, "今日订单", "0", "#30D158");
+        tvAmount = card(cards, "今日金额", "¥0.00", "#3AA5FF");
+        tvIssues = card(cards, "待处理异常", "0", "#FF453A");
         content.addView(cards, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // 趋势图
         TextView chartTitle = new TextView(this);
         chartTitle.setText("近 7 天成交金额");
-        chartTitle.setTextColor(Color.parseColor("#E2E8F0"));
+        chartTitle.setTextColor(Color.parseColor("#F2F2F7"));
         chartTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         chartTitle.setTypeface(null, Typeface.BOLD);
         chartTitle.setPadding(dp(4), dp(14), 0, dp(6));
@@ -141,7 +142,7 @@ public class DashboardActivity extends Activity {
         // 异常列表
         issuesTitle = new TextView(this);
         issuesTitle.setText("待处理异常");
-        issuesTitle.setTextColor(Color.parseColor("#E2E8F0"));
+        issuesTitle.setTextColor(Color.parseColor("#F2F2F7"));
         issuesTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         issuesTitle.setTypeface(null, Typeface.BOLD);
         issuesTitle.setPadding(dp(4), dp(16), 0, dp(6));
@@ -166,7 +167,7 @@ public class DashboardActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(4), dp(12), dp(4), dp(12));
-        box.setBackgroundColor(Color.parseColor("#1E293B"));
+        box.setBackgroundColor(Color.parseColor("#2C2C2E"));
 
         TextView v = new TextView(this);
         v.setText(value);
@@ -178,7 +179,7 @@ public class DashboardActivity extends Activity {
 
         TextView l = new TextView(this);
         l.setText(label);
-        l.setTextColor(Color.parseColor("#94A3B8"));
+        l.setTextColor(Color.parseColor("#98989D"));
         l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         l.setGravity(Gravity.CENTER);
         l.setPadding(0, dp(2), 0, 0);
@@ -200,7 +201,7 @@ public class DashboardActivity extends Activity {
                 Calendar c = Calendar.getInstance();
                 String end = f.format(c.getTime());
                 JSONObject today = ApiClient.getObject(
-                        "/api/v1/analytics/orders?start_date=" + end + "&end_date=" + end);
+                        "/api/v1/analytics/orders?start_date=" + end + "&end_date=" + end + ApiClient.tzQuery());
                 JSONObject rs = ApiClient.revenueStats(today);
                 final int todayOrders = rs != null ? rs.optInt("total_orders", 0) : 0;
                 final double todayAmount = rs != null ? rs.optDouble("total_amount", 0) : 0;
@@ -208,7 +209,7 @@ public class DashboardActivity extends Activity {
                 c.add(Calendar.DAY_OF_MONTH, -6);
                 String start = f.format(c.getTime());
                 JSONObject week = ApiClient.getObject(
-                        "/api/v1/analytics/orders?start_date=" + start + "&end_date=" + end);
+                        "/api/v1/analytics/orders?start_date=" + start + "&end_date=" + end + ApiClient.tzQuery());
                 JSONArray daily = ApiClient.dailyStats(week);
                 Map<String, DayStat> map = new HashMap<>();
                 if (daily != null) {
@@ -262,7 +263,7 @@ public class DashboardActivity extends Activity {
         tvAmount.setText("¥" + String.format(Locale.CHINA, "%.2f", amount));
         int totalIssues = (runs != null ? runs.length() : 0) + (tasks != null ? tasks.length() : 0);
         tvIssues.setText(String.valueOf(totalIssues));
-        tvIssues.setTextColor(Color.parseColor(totalIssues > 0 ? "#F87171" : "#4ADE80"));
+        tvIssues.setTextColor(Color.parseColor(totalIssues > 0 ? "#FF453A" : "#30D158"));
         chart.setData(days);
         statusText.setText("更新于 " + stamp + " · 每 15 秒自动刷新");
         if (manualRefresh) {
@@ -275,7 +276,7 @@ public class DashboardActivity extends Activity {
         if (totalIssues == 0) {
             TextView ok = new TextView(this);
             ok.setText("✓ 暂无待处理异常，自动发货运行正常");
-            ok.setTextColor(Color.parseColor("#4ADE80"));
+            ok.setTextColor(Color.parseColor("#30D158"));
             ok.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             ok.setPadding(dp(4), dp(6), dp(4), dp(6));
             issuesBox.addView(ok);
@@ -315,7 +316,7 @@ public class DashboardActivity extends Activity {
                           String kind, long id) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(Color.parseColor("#1E293B"));
+        box.setBackgroundColor(Color.parseColor("#2C2C2E"));
         box.setPadding(dp(12), dp(10), dp(12), dp(8));
         LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -331,7 +332,7 @@ public class DashboardActivity extends Activity {
 
         TextView m = new TextView(this);
         m.setText(AlertCenter.truncate(msg, 160));
-        m.setTextColor(Color.parseColor("#FCA5A5"));
+        m.setTextColor(Color.parseColor("#FF6961"));
         m.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         m.setPadding(0, dp(3), 0, dp(2));
         box.addView(m);
@@ -342,7 +343,7 @@ public class DashboardActivity extends Activity {
 
         TextView tm = new TextView(this);
         tm.setText(time == null ? "" : time);
-        tm.setTextColor(Color.parseColor("#64748B"));
+        tm.setTextColor(Color.parseColor("#8E8E93"));
         tm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
         bottom.addView(tm, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -359,7 +360,7 @@ public class DashboardActivity extends Activity {
                 }
                 TextView btn = new TextView(this);
                 btn.setText(label);
-                btn.setTextColor("retry".equals(res) ? Color.parseColor("#38BDF8") : Color.parseColor("#94A3B8"));
+                btn.setTextColor("retry".equals(res) ? Color.parseColor("#3AA5FF") : Color.parseColor("#98989D"));
                 btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 btn.setPadding(dp(10), dp(6), dp(4), dp(6));
                 btn.setOnClickListener(v -> confirmResolve(kind, id, res, label));
@@ -446,7 +447,7 @@ public class DashboardActivity extends Activity {
             double max = 0;
             for (DayStat d : data) if (d.amount > max) max = d.amount;
             if (max <= 0) {
-                paint.setColor(Color.parseColor("#64748B"));
+                paint.setColor(Color.parseColor("#8E8E93"));
                 paint.setTextSize(11 * density);
                 paint.setTextAlign(Paint.Align.CENTER);
                 canvas.drawText("近 7 天暂无成交", w / 2f, h / 2f, paint);
@@ -462,17 +463,17 @@ public class DashboardActivity extends Activity {
                 float barH = Math.max(2 * density, chartH * ratio);
                 float left = cx - barW / 2f;
                 float right = cx + barW / 2f;
-                paint.setColor(Color.parseColor(d.amount > 0 ? "#38BDF8" : "#334155"));
+                paint.setColor(Color.parseColor(d.amount > 0 ? "#3AA5FF" : "#3A3A3C"));
                 canvas.drawRoundRect(left, bottom - barH, right, bottom, 3 * density, 3 * density, paint);
 
                 paint.setTextAlign(Paint.Align.CENTER);
-                paint.setColor(Color.parseColor("#CBD5E1"));
+                paint.setColor(Color.parseColor("#D1D1D6"));
                 paint.setTextSize(9 * density);
                 if (d.amount > 0) {
                     String val = "¥" + formatAmount(d.amount);
                     canvas.drawText(val, cx, bottom - barH - 3 * density, paint);
                 }
-                paint.setColor(Color.parseColor("#64748B"));
+                paint.setColor(Color.parseColor("#8E8E93"));
                 paint.setTextSize(9 * density);
                 String label = d.date != null && d.date.length() >= 10
                         ? d.date.substring(5).replace('-', '/') : "";

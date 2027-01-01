@@ -75,6 +75,8 @@ type RefreshSoldFetchResult struct {
 	Orders []RefreshSoldOrder
 	// CookieUpdate 是请求期间观察到的 Cookie 会话变化。
 	CookieUpdate RefreshCookieUpdate
+	// Partial 表示本次只读取了指定页数上限内的订单，不是完整快照，调用方不得据此清理缺失订单。
+	Partial bool
 }
 
 // RefreshCookieUpdate 描述平台请求观察到的 Cookie Jar 更新。
@@ -457,6 +459,40 @@ type refreshDiscoveryResult struct {
 // 凭证锁保护请求前快照和请求后复核至数据库提交，外部列表请求及运行时更新均在锁外；SQL 事务由仓储拥有。
 // 每次调用登记账号发现代次并在所有返回路径清理，ctx 传递给平台；取消或被新请求取代的结果不得提交。
 func (s *RefreshService) discoverAccount(ctx context.Context, userID int64, cookieID string) (int, int, refreshDiscoveryResult, error) {
+	return s.discoverAccountLimited(ctx, userID, cookieID, 0)
+}
+
+// RefreshRecentAccount 轻量同步单个账号最近的已售订单：只读取前 maxPages 页，用于后台补齐漏掉的新订单与收货状态。
+// 该路径不刷新订单详情、不清理由分页不完整导致的缺失订单，失败只返回错误由调用方记录日志。
+func (s *RefreshService) RefreshRecentAccount(ctx context.Context, cookieID string, maxPages int) (RefreshResult, error) {
+	if s == nil || s.repository == nil || s.runtime == nil {
+		return RefreshResult{}, errors.New("订单刷新依赖未初始化")
+	}
+	// normalizedCookieID 是去除空白后的账号标识。
+	normalizedCookieID := strings.TrimSpace(cookieID)
+	if normalizedCookieID == "" {
+		return RefreshResult{}, errors.New("账号标识不能为空")
+	}
+	// ownerID、ownerErr 保存账号归属用户标识。
+	ownerID, ownerErr := s.repository.GetOwnerID(ctx, normalizedCookieID)
+	if ownerErr != nil {
+		return RefreshResult{}, ownerErr
+	}
+	if !s.runtime.SoldAvailable() {
+		return RefreshResult{}, errors.New("当前 MTop 客户端不支持订单列表发现")
+	}
+	// discovered、updated、result、discoverErr 保存本次轻量发现结果。
+	discovered, updated, result, discoverErr := s.discoverAccountLimited(ctx, ownerID, normalizedCookieID, maxPages)
+	if discoverErr != nil {
+		return RefreshResult{}, discoverErr
+	}
+	// summary 是本次轻量同步的统计摘要。
+	summary := RefreshSummary{Discovered: discovered, ListUpdated: updated, Restored: result.Restored, Reassigned: result.Reassigned}
+	return finishOrderRefresh(summary, result.Results, fmt.Sprintf("最近订单同步完成，发现 %d 个新订单", discovered)), nil
+}
+
+// discoverAccountLimited 按 maxPages 页数上限执行账号订单发现；maxPages<=0 表示完整分页。
+func (s *RefreshService) discoverAccountLimited(ctx context.Context, userID int64, cookieID string, maxPages int) (int, int, refreshDiscoveryResult, error) {
 	// emptyResult 保存发现失败时的默认结果。
 	emptyResult := refreshDiscoveryResult{NewOrderIDs: make(map[string]struct{})}
 	if ctx.Err() != nil {
@@ -484,7 +520,7 @@ func (s *RefreshService) discoverAccount(ctx context.Context, userID int64, cook
 	// state 保存多页提交之间共享的统计、基线凭证和完整快照集合。
 	state := &soldDiscoveryState{baseline: latest, result: emptyResult, activeIDs: make(map[string]struct{})}
 	// fetchResult、discoveryErr 保存锁外分页读取的最终身份、Cookie 状态及错误；每页在 handler 内即时提交。
-	fetchResult, discoveryErr := s.fetchSoldPaged(ctx, latest, func(pageCtx context.Context, page RefreshSoldPage) error {
+	fetchResult, discoveryErr := s.fetchSoldPaged(ctx, latest, maxPages, func(pageCtx context.Context, page RefreshSoldPage) error {
 		// commitErr 保存本页提交错误，非空时终止后续分页。
 		commitErr := s.commitSoldPage(pageCtx, userID, cookieID, generation, state, page)
 		if commitErr == nil {
@@ -521,9 +557,9 @@ func (s *RefreshService) discoverAccount(ctx context.Context, userID int64, cook
 		}
 		return state.discovered, state.updated, result, discoveryErr
 	}
-	// writeErr 保存已隔离归属冲突；存在冲突时不得清理缺失订单。
+	// writeErr 保存已隔离归属冲突；存在冲突或仅读取了部分分页时不得清理缺失订单。
 	writeErr := state.blockedErr
-	if writeErr == nil {
+	if writeErr == nil && !fetchResult.Partial {
 		// deleted、deleteErr 保存完整快照成功处理后的缺失清理结果，有冲突或写入失败时不清理。
 		deleted, deleteErr := s.repository.SoftDeleteMissingOrders(ctx, cookieID, state.activeIDs)
 		result.SoftDeleted = deleted
