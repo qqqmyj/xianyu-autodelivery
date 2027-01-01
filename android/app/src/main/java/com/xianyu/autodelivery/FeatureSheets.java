@@ -691,8 +691,9 @@ public final class FeatureSheets {
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(act, 16));
         boolean dark = ThemeUtil.isDark(act);
-        bg.setColor(Color.parseColor(dark ? "#F41C1C1E" : "#F4FFFFFF"));
-        bg.setStroke(dp(act, 1), Color.parseColor(dark ? "#24FFFFFF" : "#1A000000"));
+        // 方案 B：分组灰底（不透明）+ 灰色描边，贴合 iOS 分组列表的填充色
+        bg.setColor(Color.parseColor(dark ? "#2C2C2E" : "#F2F2F7"));
+        bg.setStroke(dp(act, 1), Color.parseColor(dark ? "#48484A" : "#D1D1D6"));
         bar.setBackground(bg);
         bar.setElevation(dp(act, 8));
         bar.setClickable(false);
@@ -757,9 +758,10 @@ public final class FeatureSheets {
         final LinearLayout bar = topBanner(act);
         if (bar == null) return;
 
-        TextView tick = label(act, "✓", 12, success(act), true);
+        // 方案 B：实心绿圆 + 白色勾
+        TextView tick = label(act, "✓", 12, Color.WHITE, true);
         tick.setGravity(Gravity.CENTER);
-        tick.setBackground(rounded(blend(success(act), ThemeUtil.card(act), 0.18), dp(act, 11), act));
+        tick.setBackground(rounded(success(act), dp(act, 11), act));
         LinearLayout.LayoutParams tickLp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
         tickLp.rightMargin = dp(act, 10);
         bar.addView(tick, tickLp);
