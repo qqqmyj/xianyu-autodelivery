@@ -96,16 +96,8 @@ public class MainActivity extends Activity {
     private boolean pageError = false;
     /** pendingReloadToast 表示顶部「刷新」触发的页面重载尚未完成，加载结束后给出完成提示。 */
     private boolean pendingReloadToast = false;
-    /** rootFrame 是最外层容器，Apple 风格的 HUD 浮层挂在这里，覆盖 WebView 与顶栏。 */
+    /** rootFrame 是最外层容器，覆盖 WebView 与顶栏。 */
     private FrameLayout rootFrame;
-    /** hudView 是 Apple 风格的玻璃 HUD，替代系统 Toast 的圆角黑框与 App 图标。 */
-    private LinearLayout hudView;
-    /** hudTextView 显示 HUD 文案（正在刷新 / 已刷新 / 刷新失败）。 */
-    private TextView hudTextView;
-    /** hudSpinner 是 HUD 左侧的白色加载指示器，完成态隐藏。 */
-    private ProgressBar hudSpinner;
-    /** hudHideRunnable 是 HUD 自动淡出的延时任务，新提示到来时取消旧任务。 */
-    private Runnable hudHideRunnable;
     private Runnable pendingAfterStorage = null;
     private Runnable statusTicker = null;
     private long pausedAt = 0;
@@ -285,11 +277,11 @@ public class MainActivity extends Activity {
         addNavActionDivider(actions, groupLine);
         addNavAction(actions, "刷新", navAccent, v -> {
             if (maintaining) {
-                showHud("配置维护中…", false, 1300);
+                FeatureSheets.showNoticeBanner(this, "配置维护中…");
                 return;
             }
             if (webView != null && pageLoaded) {
-                showHud("正在刷新…", true, 0);
+                FeatureSheets.showRefreshingBanner(this);
                 pendingReloadToast = true;
                 webView.reload();
             } else {
@@ -491,7 +483,7 @@ public class MainActivity extends Activity {
                 WallpaperPrefs.inject(MainActivity.this, view);
                 if (pendingReloadToast) {
                     pendingReloadToast = false;
-                    showHud("已刷新", false, 900);
+                    FeatureSheets.showRefreshedBanner(MainActivity.this);
                 }
             }
 
@@ -501,7 +493,7 @@ public class MainActivity extends Activity {
                     pageError = true;
                     if (pendingReloadToast) {
                         pendingReloadToast = false;
-                        showHud("刷新失败，等待服务恢复…", false, 1600);
+                        FeatureSheets.showRefreshFailedBanner(MainActivity.this);
                     }
                     showLoading("服务暂时不可用，恢复后会自动重新加载\n也可点右上角「刷新」");
                 }
@@ -535,78 +527,6 @@ public class MainActivity extends Activity {
         syncWallpaperVideoLayer();
         PressFeedback.install(this);
         splashOverlay = SplashOverlay.attach(this, outer);
-    }
-
-    /** ensureHud 懒创建 Apple 风格 HUD：跟随深浅主题的半透明圆角胶囊 + 可选转圈。 */
-    private void ensureHud() {
-        if (hudView != null || rootFrame == null) return;
-        boolean dark = ThemeUtil.isDark(this);
-        hudView = new LinearLayout(this);
-        hudView.setOrientation(LinearLayout.HORIZONTAL);
-        hudView.setGravity(Gravity.CENTER);
-        hudView.setPadding(dp(18), dp(13), dp(20), dp(13));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor(dark ? "#D91C1C1E" : "#F2FFFFFF"));
-        bg.setStroke(dp(1), Color.parseColor(dark ? "#24FFFFFF" : "#1A000000"));
-        hudView.setBackground(bg);
-        hudView.setElevation(dp(10));
-        hudView.setVisibility(View.GONE);
-        hudView.setAlpha(0f);
-
-        hudSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
-        hudSpinner.setIndeterminate(true);
-        hudSpinner.setIndeterminateTintList(ColorStateList.valueOf(ThemeUtil.text(this)));
-        LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(dp(16), dp(16));
-        spinnerLp.rightMargin = dp(8);
-        hudView.addView(hudSpinner, spinnerLp);
-
-        hudTextView = new TextView(this);
-        hudTextView.setTextColor(ThemeUtil.text(this));
-        hudTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        hudTextView.setTypeface(null, Typeface.BOLD);
-        hudTextView.setSingleLine(true);
-        hudView.addView(hudTextView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        rootFrame.addView(hudView, lp);
-    }
-
-    /** showHud 显示一条 HUD；autoHideMs 大于 0 时到时自动淡出，转圈状态不自动隐藏。 */
-    private void showHud(String text, boolean spinner, long autoHideMs) {
-        if (rootFrame == null) return;
-        ensureHud();
-        if (hudHideRunnable != null) {
-            mainHandler.removeCallbacks(hudHideRunnable);
-            hudHideRunnable = null;
-        }
-        hudTextView.setText(text);
-        hudSpinner.setVisibility(spinner ? View.VISIBLE : View.GONE);
-        if (hudView.getVisibility() != View.VISIBLE) {
-            hudView.setVisibility(View.VISIBLE);
-            hudView.setAlpha(0f);
-        }
-        hudView.animate().cancel();
-        hudView.animate().alpha(1f).setDuration(160).start();
-        if (autoHideMs > 0) {
-            hudHideRunnable = () -> {
-                hudHideRunnable = null;
-                hideHud();
-            };
-            mainHandler.postDelayed(hudHideRunnable, autoHideMs);
-        }
-    }
-
-    /** hideHud 淡出并隐藏 HUD，避免残留遮挡页面。 */
-    private void hideHud() {
-        if (hudView == null) return;
-        hudView.animate().cancel();
-        hudView.animate().alpha(0f).setDuration(200).withEndAction(() -> {
-            if (hudView != null) hudView.setVisibility(View.GONE);
-        }).start();
     }
 
     /**

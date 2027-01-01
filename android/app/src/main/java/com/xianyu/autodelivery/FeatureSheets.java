@@ -730,21 +730,41 @@ public final class FeatureSheets {
         }, delayMs);
     }
 
-    /** showCheckingBanner 点击「检测更新」后的底部提示条：进度圈 + 文案，结果返回后被替换。 */
-    public static void showCheckingBanner(final Activity act) {
-        if (act == null || act.isFinishing()) return;
+    /** spinnerBanner 构建带转圈的底部通知条（正在检查更新 / 正在刷新等处理中状态）。 */
+    private static LinearLayout spinnerBanner(final Activity act, String text) {
         final LinearLayout bar = topBanner(act);
-        if (bar == null) return;
-
+        if (bar == null) return null;
         ProgressBar pb = new ProgressBar(act, null, android.R.attr.progressBarStyleSmall);
         pb.setIndeterminate(true);
         pb.setIndeterminateTintList(ColorStateList.valueOf(ThemeUtil.muted(act)));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(act, 18), dp(act, 18));
         plp.rightMargin = dp(act, 10);
         bar.addView(pb, plp);
-
-        bar.addView(label(act, "正在检查更新…", 14, ThemeUtil.text(act), false),
+        bar.addView(label(act, text, 14, ThemeUtil.text(act), false),
                 new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return bar;
+    }
+
+    /** resultBanner 构建带实心圆标的结果通知条：成功为实心绿圆白勾，否则橙色圆白感叹。 */
+    private static LinearLayout resultBanner(final Activity act, String text, boolean ok) {
+        final LinearLayout bar = topBanner(act);
+        if (bar == null) return null;
+        TextView badge = label(act, ok ? "✓" : "!", 12, Color.WHITE, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(rounded(ok ? success(act) : warning(act), dp(act, 11), act));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
+        blp.rightMargin = dp(act, 10);
+        bar.addView(badge, blp);
+        bar.addView(label(act, text, 14, ThemeUtil.text(act), true),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return bar;
+    }
+
+    /** showCheckingBanner 点击「检测更新」后的底部提示条：进度圈 + 文案，结果返回后被替换。 */
+    public static void showCheckingBanner(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = spinnerBanner(act, "正在检查更新…");
+        if (bar == null) return;
         // 兜底：若结果长时间没回来（如页面被销毁），不残留这条提示
         dismissTopBanner(act, bar, 6000);
     }
@@ -755,23 +775,45 @@ public final class FeatureSheets {
      */
     public static void showLatestHud(final Activity act, final String current) {
         if (act == null || act.isFinishing()) return;
-        final LinearLayout bar = topBanner(act);
+        final LinearLayout bar = resultBanner(act, "已是最新版本", true);
         if (bar == null) return;
-
-        // 方案 B：实心绿圆 + 白色勾
-        TextView tick = label(act, "✓", 12, Color.WHITE, true);
-        tick.setGravity(Gravity.CENTER);
-        tick.setBackground(rounded(success(act), dp(act, 11), act));
-        LinearLayout.LayoutParams tickLp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
-        tickLp.rightMargin = dp(act, 10);
-        bar.addView(tick, tickLp);
-
-        bar.addView(label(act, "已是最新版本", 14, ThemeUtil.text(act), true),
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView ver = label(act, current, 12.5f, ThemeUtil.muted(act), false);
         bar.addView(ver);
 
+        dismissTopBanner(act, bar, 2000);
+    }
+
+    /** showRefreshingBanner 点击「刷新」后的底部提示条：转圈 + 「正在刷新…」，页面加载结束后由结果条替换。 */
+    public static void showRefreshingBanner(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = spinnerBanner(act, "正在刷新…");
+        if (bar == null) return;
+        // 兜底：页面长时间未回调时自动收起
+        dismissTopBanner(act, bar, 8000);
+    }
+
+    /** showRefreshedBanner 页面刷新完成：实心绿勾 + 「已刷新」。 */
+    public static void showRefreshedBanner(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = resultBanner(act, "已刷新", true);
+        if (bar == null) return;
+        dismissTopBanner(act, bar, 2000);
+    }
+
+    /** showRefreshFailedBanner 页面刷新失败/服务不可用：橙色感叹圆标 + 文案。 */
+    public static void showRefreshFailedBanner(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = resultBanner(act, "刷新失败，等待服务恢复…", false);
+        if (bar == null) return;
+        dismissTopBanner(act, bar, 2600);
+    }
+
+    /** showNoticeBanner 普通轻量提示（如「配置维护中…」）：橙色感叹圆标 + 文案。 */
+    public static void showNoticeBanner(final Activity act, String text) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = resultBanner(act, text, false);
+        if (bar == null) return;
         dismissTopBanner(act, bar, 2000);
     }
 
