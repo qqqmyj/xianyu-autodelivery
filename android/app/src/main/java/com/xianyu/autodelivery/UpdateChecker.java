@@ -80,7 +80,7 @@ public final class UpdateChecker {
             toast(act, "尚未配置更新源", Toast.LENGTH_LONG);
             return;
         }
-        toast(act, "正在检查更新…", Toast.LENGTH_SHORT);
+        FeatureSheets.showCheckingBanner(act);
         IO.execute(() -> {
             Result result = fetch(repo);
             MAIN.post(() -> showResult(act, result));

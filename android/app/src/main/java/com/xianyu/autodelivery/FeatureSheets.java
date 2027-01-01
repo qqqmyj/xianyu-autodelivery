@@ -22,6 +22,7 @@ import android.view.WindowManager;
 import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -653,59 +654,109 @@ public final class FeatureSheets {
         return text;
     }
 
+    /** 顶部通知条统一 tag：检查中与结果提示共用同一个，互相替换而不叠层。 */
+    private static final String TAG_TOP_BANNER = "xy_top_banner";
+
+    /**
+     * topBanner 构建从页面顶部滑入的横条通知（iOS 通知横幅风格）：
+     * 左右留 12dp、16dp 圆角、深色磨砂底，贴在顶栏下方，不遮挡页面内容。
+     * 返回的容器已加入 content 并启动滑入动画；调用方往里塞图标与文案后再调 {@link #dismissTopBanner}。
+     */
+    private static LinearLayout topBanner(final Activity act) {
+        View cv = act.findViewById(android.R.id.content);
+        if (!(cv instanceof ViewGroup)) return null;
+        final ViewGroup content = (ViewGroup) cv;
+        View old = content.findViewWithTag(TAG_TOP_BANNER);
+        if (old != null) content.removeView(old);
+
+        final LinearLayout bar = new LinearLayout(act);
+        bar.setTag(TAG_TOP_BANNER);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(act, 14), dp(act, 12), dp(act, 16), dp(act, 12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(act, 16));
+        bg.setColor(Color.parseColor("#F21C1C1E"));
+        bg.setStroke(dp(act, 1), Color.parseColor("#24FFFFFF"));
+        bar.setBackground(bg);
+        bar.setElevation(dp(act, 8));
+        bar.setClickable(false);
+        bar.setFocusable(false);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        // 主页面顶栏含两行（导航 + 状态条）约 74dp；其余页面单行导航栏约 44dp
+        lp.topMargin = dp(act, act instanceof MainActivity ? 84 : 56);
+        lp.leftMargin = dp(act, 12);
+        lp.rightMargin = dp(act, 12);
+        content.addView(bar, lp);
+
+        // 从上方滑入
+        bar.setAlpha(0f);
+        bar.setTranslationY(-dp(act, 24));
+        bar.animate().alpha(1f).translationY(0f).setDuration(240).start();
+        return bar;
+    }
+
+    /** dismissTopBanner 延迟收上滑淡出并移除顶部通知条。 */
+    private static void dismissTopBanner(final Activity act, final View bar, long delayMs) {
+        bar.postDelayed(() -> {
+            bar.animate()
+                    .alpha(0f)
+                    .translationY(-dp(act, 18))
+                    .setDuration(200)
+                    .withEndAction(() -> {
+                        ViewGroup parent = (ViewGroup) bar.getParent();
+                        if (parent != null) parent.removeView(bar);
+                    })
+                    .start();
+        }, delayMs);
+    }
+
+    /** showCheckingBanner 点击「检测更新」后的顶部提示条：进度圈 + 文案，结果返回后被替换。 */
+    public static void showCheckingBanner(final Activity act) {
+        if (act == null || act.isFinishing()) return;
+        final LinearLayout bar = topBanner(act);
+        if (bar == null) return;
+
+        ProgressBar pb = new ProgressBar(act, null, android.R.attr.progressBarStyleSmall);
+        pb.setIndeterminate(true);
+        pb.setIndeterminateTintList(ColorStateList.valueOf(Color.parseColor("#98989D")));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(act, 18), dp(act, 18));
+        plp.rightMargin = dp(act, 10);
+        bar.addView(pb, plp);
+
+        bar.addView(label(act, "正在检查更新…", 14, Color.parseColor("#D1D1D6"), false),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 兜底：若结果长时间没回来（如页面被销毁），不残留这条提示
+        dismissTopBanner(act, bar, 6000);
+    }
+
     /**
      * showLatestHud 检查更新结果为「已是最新版本」时的轻量提示：
-     * 居中悬浮胶囊 + 勾选圆标，1.8 秒自动淡出，不弹底部卡片、不阻挡页面操作。
+     * 顶部滑入通知横条（勾选圆标 + 文案 + 右侧版本号），不弹卡片、不阻挡页面操作。
      */
     public static void showLatestHud(final Activity act, final String current) {
         if (act == null || act.isFinishing()) return;
-        View cv = act.findViewById(android.R.id.content);
-        if (!(cv instanceof ViewGroup)) return;
-        final ViewGroup content = (ViewGroup) cv;
-        // 同一个 tag 只保留最新一条提示，避免连点叠出多层
-        final String tag = "xy_latest_hud";
-        View old = content.findViewWithTag(tag);
-        if (old != null) content.removeView(old);
-
-        LinearLayout hud = new LinearLayout(act);
-        hud.setTag(tag);
-        hud.setOrientation(LinearLayout.HORIZONTAL);
-        hud.setGravity(Gravity.CENTER_VERTICAL);
-        hud.setPadding(dp(act, 16), dp(act, 11), dp(act, 18), dp(act, 11));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(act, 20));
-        bg.setColor(Color.parseColor("#E61C1C1E"));
-        bg.setStroke(dp(act, 1), Color.parseColor("#26FFFFFF"));
-        hud.setBackground(bg);
-        hud.setElevation(dp(act, 10));
-        hud.setClickable(false);
-        hud.setFocusable(false);
+        final LinearLayout bar = topBanner(act);
+        if (bar == null) return;
 
         TextView tick = label(act, "✓", 12, COLOR_SUCCESS, true);
         tick.setGravity(Gravity.CENTER);
         tick.setBackground(rounded(blend(COLOR_SUCCESS, Color.parseColor("#1C1C1E"), 0.20), dp(act, 11), act));
         LinearLayout.LayoutParams tickLp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
-        tickLp.rightMargin = dp(act, 8);
-        hud.addView(tick, tickLp);
+        tickLp.rightMargin = dp(act, 10);
+        bar.addView(tick, tickLp);
 
-        hud.addView(label(act, "已是最新版本", 14, Color.WHITE, true));
-        TextView ver = label(act, "  " + current, 12.5f, Color.parseColor("#98989D"), false);
-        hud.addView(ver);
+        bar.addView(label(act, "已是最新版本", 14, Color.WHITE, true),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        content.addView(hud, lp);
-        hud.setAlpha(0f);
-        hud.setScaleX(0.92f);
-        hud.setScaleY(0.92f);
-        hud.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
-        hud.postDelayed(() -> hud.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
-                .setDuration(200)
-                .withEndAction(() -> {
-                    if (hud.getParent() == content) content.removeView(hud);
-                })
-                .start(), 1800);
+        TextView ver = label(act, current, 12.5f, Color.parseColor("#98989D"), false);
+        bar.addView(ver);
+
+        dismissTopBanner(act, bar, 2000);
     }
 
     /** showUpdate 检测更新结果卡片：发现新版本时展示版本对比、更新说明与下载入口；已是最新时给出确认。 */
