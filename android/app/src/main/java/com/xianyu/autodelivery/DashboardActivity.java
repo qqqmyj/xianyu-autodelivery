@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** 今日看板：今日订单/金额、近 7 天趋势、待处理异常（可直接重试/忽略）。 */
+/** 今日看板：今日订单/金额、账单统计、近 7 天趋势、待处理异常（可直接重试/忽略）。 */
 public class DashboardActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TextView tvOrders, tvAmount, tvIssues, statusText, issuesTitle;
@@ -39,11 +39,20 @@ public class DashboardActivity extends Activity {
     /** manualRefresh 区分用户手动点「刷新」与每 15 秒自动刷新，仅手动时弹完成提示。 */
     private boolean manualRefresh = false;
     private Runnable ticker;
+    /** 账单统计数值格：行 0=成交额 / 1=收入 / 2=支出，列 0=今日 / 1=近7天 / 2=近30天。 */
+    private final TextView[][] billCells = new TextView[3][3];
 
     private static class DayStat {
         String date;
         int orders;
         double amount;
+    }
+
+    /** 账单统计三项指标（今日 / 近7天 / 近30天）。 */
+    private static class BillStats {
+        final double[] gmv = new double[3];
+        final double[] income = new double[3];
+        final double[] expense = new double[3];
     }
 
     private int dp(int v) {
@@ -126,6 +135,18 @@ public class DashboardActivity extends Activity {
         content.addView(cards, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        // 账单统计
+        TextView billTitle = new TextView(this);
+        billTitle.setText("账单统计");
+        billTitle.setTextColor(Color.parseColor("#F2F2F7"));
+        billTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        billTitle.setTypeface(null, Typeface.BOLD);
+        billTitle.setPadding(dp(4), dp(14), 0, dp(6));
+        content.addView(billTitle);
+
+        content.addView(buildBillCard(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         // 趋势图
         TextView chartTitle = new TextView(this);
         chartTitle.setText("近 7 天成交金额");
@@ -191,6 +212,76 @@ public class DashboardActivity extends Activity {
         return v;
     }
 
+    /** 账单统计卡片：行=成交额/收入/支出，列=今日/近7天/近30天，右侧金额右对齐成表格。 */
+    private LinearLayout buildBillCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(Color.parseColor("#2C2C2E"));
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(billText("", 10, "#8E8E93", false), billLp(0.95f));
+        String[] columns = {"今日", "近7天", "近30天"};
+        for (String column : columns) {
+            TextView c = billText(column, 10, "#8E8E93", false);
+            c.setGravity(Gravity.END);
+            head.addView(c, billLp(1f));
+        }
+        card.addView(head);
+
+        View line = new View(this);
+        line.setBackgroundColor(Color.parseColor("#3A3A3C"));
+        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lineLp.topMargin = dp(6);
+        lineLp.bottomMargin = dp(2);
+        card.addView(line, lineLp);
+
+        String[] rows = {"成交额", "收入", "支出"};
+        String[] colors = {"#3AA5FF", "#30D158", "#FF453A"};
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(6), 0, dp(6));
+            row.addView(billText(rows[r], 11, "#D1D1D6", false), billLp(0.95f));
+            for (int c = 0; c < 3; c++) {
+                TextView v = billText("¥0.00", 12, colors[r], true);
+                v.setGravity(Gravity.END);
+                billCells[r][c] = v;
+                row.addView(v, billLp(1f));
+            }
+            card.addView(row);
+        }
+
+        TextView note = new TextView(this);
+        note.setText("成交额=已付款有效订单金额；收入=已完成订单货款；支出=已取消/退款订单金额");
+        note.setTextColor(Color.parseColor("#8E8E93"));
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        note.setPadding(0, dp(6), 0, 0);
+        card.addView(note);
+        return card;
+    }
+
+    private LinearLayout.LayoutParams billLp(float weight) {
+        return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight);
+    }
+
+    private TextView billText(String text, float sp, String color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(Color.parseColor(color));
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        if (bold) v.setTypeface(null, Typeface.BOLD);
+        return v;
+    }
+
+    private static String money(double v) {
+        return "¥" + String.format(Locale.CHINA, "%,.2f", v);
+    }
+
     private void refresh() {
         if (loading) return;
         loading = true;
@@ -241,8 +332,56 @@ public class DashboardActivity extends Activity {
                 final JSONArray runs = issues.optJSONArray("runs");
                 final JSONArray tasks = issues.optJSONArray("pending_tasks");
 
+                // 近 7 天成交额（有效订单口径，与上方「今日金额」一致）
+                JSONObject weekRs = ApiClient.revenueStats(week);
+                final double weekAmount = weekRs != null ? weekRs.optDouble("total_amount", 0) : 0;
+
+                // 近 30 天订单：取近 30 天成交额
+                Calendar monthCal = Calendar.getInstance();
+                monthCal.add(Calendar.DAY_OF_MONTH, -29);
+                String start30 = f.format(monthCal.getTime());
+                JSONObject month = ApiClient.getObject(
+                        "/api/v1/analytics/orders?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
+                JSONObject monthRs = ApiClient.revenueStats(month);
+                final double monthAmount = monthRs != null ? monthRs.optDouble("total_amount", 0) : 0;
+
+                // 账单统计：成交额按今日/近7天/近30天；收入=已完成订单货款，支出=已取消/退款订单金额
+                final BillStats bill = new BillStats();
+                bill.gmv[0] = todayAmount;
+                bill.gmv[1] = weekAmount;
+                bill.gmv[2] = monthAmount;
+                // 销售统计单独容错，接口异常时仅账单的收支显示为 0，不影响看板其余内容
+                try {
+                    JSONObject sales = ApiClient.getObject(
+                            "/api/v1/analytics/sales?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
+                    bill.income[2] = sales.optDouble("received_amount", 0);
+                    bill.expense[2] = sales.optDouble("refunded_amount", 0);
+                    Calendar weekCal = Calendar.getInstance();
+                    weekCal.add(Calendar.DAY_OF_MONTH, -6);
+                    String start7 = f.format(weekCal.getTime());
+                    JSONArray salesDaily = sales.optJSONArray("daily");
+                    if (salesDaily != null) {
+                        for (int i = 0; i < salesDaily.length(); i++) {
+                            JSONObject d = salesDaily.optJSONObject(i);
+                            if (d == null) continue;
+                            String ds = d.optString("date", "");
+                            double received = d.optDouble("received_amount", 0);
+                            double refunded = d.optDouble("refunded_amount", 0);
+                            if (ds.equals(end)) {
+                                bill.income[0] = received;
+                                bill.expense[0] = refunded;
+                            }
+                            if (ds.compareTo(start7) >= 0 && ds.compareTo(end) <= 0) {
+                                bill.income[1] += received;
+                                bill.expense[1] += refunded;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+
                 final String stamp = new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(new java.util.Date());
-                mainHandler.post(() -> render(todayOrders, todayAmount, days, runs, tasks, stamp));
+                mainHandler.post(() -> render(todayOrders, todayAmount, days, bill, runs, tasks, stamp));
             } catch (Exception e) {
                 mainHandler.post(() -> {
                     loading = false;
@@ -256,11 +395,17 @@ public class DashboardActivity extends Activity {
         }, "dashboard-load").start();
     }
 
-    private void render(int orders, double amount, List<DayStat> days,
+    private void render(int orders, double amount, List<DayStat> days, BillStats bill,
                         JSONArray runs, JSONArray tasks, String stamp) {
         loading = false;
         tvOrders.setText(String.valueOf(orders));
         tvAmount.setText("¥" + String.format(Locale.CHINA, "%.2f", amount));
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                double value = r == 0 ? bill.gmv[c] : (r == 1 ? bill.income[c] : bill.expense[c]);
+                billCells[r][c].setText(money(value));
+            }
+        }
         int totalIssues = (runs != null ? runs.length() : 0) + (tasks != null ? tasks.length() : 0);
         tvIssues.setText(String.valueOf(totalIssues));
         tvIssues.setTextColor(Color.parseColor(totalIssues > 0 ? "#FF453A" : "#30D158"));
