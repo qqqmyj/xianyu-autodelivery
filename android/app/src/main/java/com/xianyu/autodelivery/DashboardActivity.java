@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,8 +40,8 @@ public class DashboardActivity extends Activity {
     /** manualRefresh 区分用户手动点「刷新」与每 15 秒自动刷新，仅手动时弹完成提示。 */
     private boolean manualRefresh = false;
     private Runnable ticker;
-    /** 账单统计数值格：行 0=成交额 / 1=收入 / 2=支出，列 0=今日 / 1=近7天 / 2=近30天。 */
-    private final TextView[][] billCells = new TextView[3][3];
+    /** 账单统计数值格：行 0=成交额 / 1=收入 / 2=支出 / 3=结余，列 0=今日 / 1=近7天 / 2=近30天。 */
+    private final TextView[][] billCells = new TextView[4][3];
 
     private static class DayStat {
         String date;
@@ -212,16 +213,26 @@ public class DashboardActivity extends Activity {
         return v;
     }
 
-    /** 账单统计卡片：行=成交额/收入/支出，列=今日/近7天/近30天，右侧金额右对齐成表格。 */
+    /** 账单统计卡片（iOS 分组风格）：圆角卡片 + 细分割线，行=成交额/收入/支出/结余，列=今日/近7天/近30天。 */
     private LinearLayout buildBillCard() {
+        LinearLayout wrapper = new LinearLayout(this);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(Color.parseColor("#2C2C2E"));
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        // iOS 风格圆角卡片背景
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setColor(Color.parseColor("#2C2C2E"));
+        bg.setCornerRadius(dp(16));
+        card.setBackground(bg);
+        card.setPadding(dp(14), dp(4), dp(14), dp(4));
+        card.setClipToOutline(true);
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, dp(10), 0, dp(8));
         head.addView(billText("", 10, "#8E8E93", false), billLp(0.95f));
         String[] columns = {"今日", "近7天", "近30天"};
         for (String column : columns) {
@@ -231,38 +242,52 @@ public class DashboardActivity extends Activity {
         }
         card.addView(head);
 
-        View line = new View(this);
-        line.setBackgroundColor(Color.parseColor("#3A3A3C"));
-        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        lineLp.topMargin = dp(6);
-        lineLp.bottomMargin = dp(2);
-        card.addView(line, lineLp);
+        card.addView(billDivider(), billDividerLp());
 
-        String[] rows = {"成交额", "收入", "支出"};
-        String[] colors = {"#3AA5FF", "#30D158", "#FF453A"};
-        for (int r = 0; r < 3; r++) {
+        String[] rows = {"成交额", "收入", "支出", "结余"};
+        String[] colors = {"#3AA5FF", "#30D158", "#FF453A", "#FFD60A"};
+        for (int r = 0; r < 4; r++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(6), 0, dp(6));
-            row.addView(billText(rows[r], 11, "#D1D1D6", false), billLp(0.95f));
+            row.setPadding(0, dp(10), 0, dp(10));
+            boolean net = r == 3;
+            row.addView(billText(rows[r], 12, net ? "#FFFFFF" : "#D1D1D6", net), billLp(0.95f));
             for (int c = 0; c < 3; c++) {
-                TextView v = billText("¥0.00", 12, colors[r], true);
+                TextView v = billText("¥0.00", net ? 13.5f : 13, colors[r], true);
                 v.setGravity(Gravity.END);
+                // 等宽数字，三列金额右对齐时小数位整齐
+                v.setFontFeatureSettings("tnum");
                 billCells[r][c] = v;
                 row.addView(v, billLp(1f));
             }
             card.addView(row);
+            if (r < 3) card.addView(billDivider(), billDividerLp());
         }
 
+        wrapper.addView(card, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // iOS 分组表格 footer：放在卡片外的小字说明
         TextView note = new TextView(this);
-        note.setText("成交额=已付款有效订单金额；收入=已完成订单货款；支出=已取消/退款订单金额");
+        note.setText("成交额=已付款订单；收入=已完成货款；支出=已取消/退款；结余=收入−支出");
         note.setTextColor(Color.parseColor("#8E8E93"));
-        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
-        note.setPadding(0, dp(6), 0, 0);
-        card.addView(note);
-        return card;
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        note.setLineSpacing(dp(2), 1f);
+        note.setPadding(dp(6), dp(6), dp(6), 0);
+        wrapper.addView(note, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return wrapper;
+    }
+
+    private View billDivider() {
+        View line = new View(this);
+        line.setBackgroundColor(Color.parseColor("#3A3A3C"));
+        return line;
+    }
+
+    private LinearLayout.LayoutParams billDividerLp() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
     }
 
     private LinearLayout.LayoutParams billLp(float weight) {
@@ -400,11 +425,14 @@ public class DashboardActivity extends Activity {
         loading = false;
         tvOrders.setText(String.valueOf(orders));
         tvAmount.setText("¥" + String.format(Locale.CHINA, "%.2f", amount));
-        for (int r = 0; r < 3; r++) {
-            for (int c = 0; c < 3; c++) {
-                double value = r == 0 ? bill.gmv[c] : (r == 1 ? bill.income[c] : bill.expense[c]);
-                billCells[r][c].setText(money(value));
-            }
+        for (int c = 0; c < 3; c++) {
+            billCells[0][c].setText(money(bill.gmv[c]));
+            billCells[1][c].setText(money(bill.income[c]));
+            billCells[2][c].setText(money(bill.expense[c]));
+            // 结余 = 收入 − 支出，为负时标红提示倒挂
+            double net = bill.income[c] - bill.expense[c];
+            billCells[3][c].setText(money(net));
+            billCells[3][c].setTextColor(Color.parseColor(net < 0 ? "#FF453A" : "#FFD60A"));
         }
         int totalIssues = (runs != null ? runs.length() : 0) + (tasks != null ? tasks.length() : 0);
         tvIssues.setText(String.valueOf(totalIssues));
