@@ -36,10 +36,22 @@ import java.util.Locale;
  * 统一为圆角底部卡片 + 分组列表 + 状态胶囊，替代系统默认的纯文字列表弹窗，与网页「更多」抽屉风格一致。
  */
 public final class FeatureSheets {
-    private static final int COLOR_SUCCESS = Color.parseColor("#34C759");
-    private static final int COLOR_WARNING = Color.parseColor("#FF9F0A");
-    private static final int COLOR_DANGER = Color.parseColor("#FF3B30");
-    private static final int COLOR_GRAY = Color.parseColor("#8E8E93");
+    /** 语义色跟随深浅主题：深色用高亮 systemDark 色板，浅色用高对比 systemLight 色板。 */
+    private static int success(Activity act) {
+        return Color.parseColor(ThemeUtil.isDark(act) ? "#30D158" : "#248A3D");
+    }
+
+    private static int warning(Activity act) {
+        return Color.parseColor(ThemeUtil.isDark(act) ? "#FF9F0A" : "#C96A00");
+    }
+
+    private static int danger(Activity act) {
+        return Color.parseColor(ThemeUtil.isDark(act) ? "#FF453A" : "#D70015");
+    }
+
+    private static int gray(Activity act) {
+        return Color.parseColor(ThemeUtil.isDark(act) ? "#8E8E93" : "#6E6E73");
+    }
 
     private FeatureSheets() {
     }
@@ -195,7 +207,8 @@ public final class FeatureSheets {
                                         java.util.function.IntConsumer onPick) {
         LinearLayout seg = new LinearLayout(act);
         seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setBackground(rounded(ThemeUtil.card(act), dp(act, 12), act));
+        seg.setBackground(rounded(ThemeUtil.isDark(act)
+                ? ThemeUtil.card(act) : Color.parseColor("#E5E5EA"), dp(act, 12), act));
         seg.setPadding(dp(act, 3), dp(act, 3), dp(act, 3), dp(act, 3));
         int selectedBg = ThemeUtil.isDark(act) ? Color.parseColor("#48484A") : Color.WHITE;
         for (int i = 0; i < options.length; i++) {
@@ -413,14 +426,14 @@ public final class FeatureSheets {
         lastLp.topMargin = dp(act, 3);
         statusTexts.addView(lastView, lastLp);
         if (err != null && !err.isEmpty()) {
-            TextView errView = label(act, "上次失败：" + err, 11.5f, COLOR_DANGER, false);
+            TextView errView = label(act, "上次失败：" + err, 11.5f, danger(act), false);
             LinearLayout.LayoutParams errLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             errLp.topMargin = dp(act, 4);
             statusTexts.addView(errView, errLp);
         }
         status.addView(statusTexts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        status.addView(pill(act, enabled ? "已开启" : "已关闭", enabled ? COLOR_SUCCESS : COLOR_GRAY));
+        status.addView(pill(act, enabled ? "已开启" : "已关闭", enabled ? success(act) : gray(act)));
         addTop(act, sheet, status, 0);
 
         // 设置卡：总开关 / 周期 / 仅充电 / 仅 WiFi。
@@ -491,10 +504,10 @@ public final class FeatureSheets {
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
         DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
-        header(act, sheet, "健", COLOR_SUCCESS, "保活健康", "最近 7 天服务运行与自动拉起记录");
+        header(act, sheet, "健", success(act), "保活健康", "最近 7 天服务运行与自动拉起记录");
 
         // 状态横幅：运行良好 / 建议优化。
-        int tone = healthy ? COLOR_SUCCESS : COLOR_WARNING;
+        int tone = healthy ? success(act) : warning(act);
         LinearLayout banner = new LinearLayout(act);
         banner.setOrientation(LinearLayout.VERTICAL);
         banner.setBackground(rounded(blend(tone, ThemeUtil.card(act), 0.14), dp(act, 18), act));
@@ -513,7 +526,7 @@ public final class FeatureSheets {
         LinearLayout stats = new LinearLayout(act);
         stats.setOrientation(LinearLayout.HORIZONTAL);
         String[] labels = {"检测到停止", "自动拉起", "开机自启"};
-        int[] colors = {counts[0] > 0 ? COLOR_WARNING : ThemeUtil.text(act), COLOR_SUCCESS, brand(act)};
+        int[] colors = {counts[0] > 0 ? warning(act) : ThemeUtil.text(act), success(act), brand(act)};
         for (int i = 0; i < 3; i++) {
             LinearLayout tile = new LinearLayout(act);
             tile.setOrientation(LinearLayout.VERTICAL);
@@ -545,7 +558,7 @@ public final class FeatureSheets {
                 times[2] > 0 ? formatTime(times[2]) : "无", 12.5f, ThemeUtil.muted(act), false)));
         addTop(act, sheet, details, 12);
 
-        TextView reset = label(act, "清零统计", 14, COLOR_DANGER, true);
+        TextView reset = label(act, "清零统计", 14, danger(act), true);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(0, dp(act, 13), 0, dp(act, 13));
         reset.setBackground(rounded(ThemeUtil.subtle(act), dp(act, 15), act));
@@ -571,7 +584,7 @@ public final class FeatureSheets {
         final Dialog dialog = new Dialog(act, R.style.SheetDialog);
         DragSheet sheet = sheetRoot(act);
         addGrabber(act, sheet);
-        header(act, sheet, "件", COLOR_WARNING, "桌面小组件", "显示内容与点击后打开的页面");
+        header(act, sheet, "件", warning(act), "桌面小组件", "显示内容与点击后打开的页面");
 
         LinearLayout display = card(act);
         display.addView(row(act, "显示今日单量", "在小组件上展示今天的发货单数", toggle(act, showCount, (button, checked) -> {
@@ -677,8 +690,9 @@ public final class FeatureSheets {
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(act, 16));
-        bg.setColor(Color.parseColor("#F21C1C1E"));
-        bg.setStroke(dp(act, 1), Color.parseColor("#24FFFFFF"));
+        boolean dark = ThemeUtil.isDark(act);
+        bg.setColor(Color.parseColor(dark ? "#F41C1C1E" : "#F4FFFFFF"));
+        bg.setStroke(dp(act, 1), Color.parseColor(dark ? "#24FFFFFF" : "#1A000000"));
         bar.setBackground(bg);
         bar.setElevation(dp(act, 8));
         bar.setClickable(false);
@@ -723,12 +737,12 @@ public final class FeatureSheets {
 
         ProgressBar pb = new ProgressBar(act, null, android.R.attr.progressBarStyleSmall);
         pb.setIndeterminate(true);
-        pb.setIndeterminateTintList(ColorStateList.valueOf(Color.parseColor("#98989D")));
+        pb.setIndeterminateTintList(ColorStateList.valueOf(ThemeUtil.muted(act)));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(act, 18), dp(act, 18));
         plp.rightMargin = dp(act, 10);
         bar.addView(pb, plp);
 
-        bar.addView(label(act, "正在检查更新…", 14, Color.parseColor("#D1D1D6"), false),
+        bar.addView(label(act, "正在检查更新…", 14, ThemeUtil.text(act), false),
                 new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         // 兜底：若结果长时间没回来（如页面被销毁），不残留这条提示
         dismissTopBanner(act, bar, 6000);
@@ -743,17 +757,17 @@ public final class FeatureSheets {
         final LinearLayout bar = topBanner(act);
         if (bar == null) return;
 
-        TextView tick = label(act, "✓", 12, COLOR_SUCCESS, true);
+        TextView tick = label(act, "✓", 12, success(act), true);
         tick.setGravity(Gravity.CENTER);
-        tick.setBackground(rounded(blend(COLOR_SUCCESS, Color.parseColor("#1C1C1E"), 0.20), dp(act, 11), act));
+        tick.setBackground(rounded(blend(success(act), ThemeUtil.card(act), 0.18), dp(act, 11), act));
         LinearLayout.LayoutParams tickLp = new LinearLayout.LayoutParams(dp(act, 22), dp(act, 22));
         tickLp.rightMargin = dp(act, 10);
         bar.addView(tick, tickLp);
 
-        bar.addView(label(act, "已是最新版本", 14, Color.WHITE, true),
+        bar.addView(label(act, "已是最新版本", 14, ThemeUtil.text(act), true),
                 new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView ver = label(act, current, 12.5f, Color.parseColor("#98989D"), false);
+        TextView ver = label(act, current, 12.5f, ThemeUtil.muted(act), false);
         bar.addView(ver);
 
         dismissTopBanner(act, bar, 2000);
@@ -770,9 +784,9 @@ public final class FeatureSheets {
             header(act, sheet, "新", brand(act), "发现新版本 " + version, "当前版本 " + current + "，建议立即更新");
 
             LinearLayout versions = card(act);
-            versions.addView(row(act, "当前版本", current, pill(act, "使用中", COLOR_GRAY)));
+            versions.addView(row(act, "当前版本", current, pill(act, "使用中", gray(act))));
             divider(act, versions);
-            versions.addView(row(act, "最新版本", version, pill(act, "可更新", COLOR_SUCCESS)));
+            versions.addView(row(act, "最新版本", version, pill(act, "可更新", success(act))));
             addTop(act, sheet, versions, 0);
 
             String clean = formatReleaseNotes(notes);
@@ -819,7 +833,7 @@ public final class FeatureSheets {
                 addTop(act, sheet, secondaryButton(act, "稍后再说", v -> dialog.dismiss()), 10);
             }
         } else {
-            header(act, sheet, "✓", COLOR_SUCCESS, "已是最新版本", "当前版本 " + current + "，无需更新");
+            header(act, sheet, "✓", success(act), "已是最新版本", "当前版本 " + current + "，无需更新");
             addTop(act, sheet, primaryButton(act, "知道了", v -> dialog.dismiss()), 14);
         }
         present(act, dialog, sheet);

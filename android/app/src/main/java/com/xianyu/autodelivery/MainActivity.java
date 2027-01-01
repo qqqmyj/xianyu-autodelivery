@@ -537,9 +537,10 @@ public class MainActivity extends Activity {
         splashOverlay = SplashOverlay.attach(this, outer);
     }
 
-    /** ensureHud 懒创建 Apple 风格 HUD：半透明深色圆角胶囊 + 可选白色转圈，不带 App 图标与描边。 */
+    /** ensureHud 懒创建 Apple 风格 HUD：跟随深浅主题的半透明圆角胶囊 + 可选转圈。 */
     private void ensureHud() {
         if (hudView != null || rootFrame == null) return;
+        boolean dark = ThemeUtil.isDark(this);
         hudView = new LinearLayout(this);
         hudView.setOrientation(LinearLayout.HORIZONTAL);
         hudView.setGravity(Gravity.CENTER);
@@ -547,7 +548,8 @@ public class MainActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor("#D91C1C1E"));
+        bg.setColor(Color.parseColor(dark ? "#D91C1C1E" : "#F2FFFFFF"));
+        bg.setStroke(dp(1), Color.parseColor(dark ? "#24FFFFFF" : "#1A000000"));
         hudView.setBackground(bg);
         hudView.setElevation(dp(10));
         hudView.setVisibility(View.GONE);
@@ -555,13 +557,13 @@ public class MainActivity extends Activity {
 
         hudSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
         hudSpinner.setIndeterminate(true);
-        hudSpinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
+        hudSpinner.setIndeterminateTintList(ColorStateList.valueOf(ThemeUtil.text(this)));
         LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(dp(16), dp(16));
         spinnerLp.rightMargin = dp(8);
         hudView.addView(hudSpinner, spinnerLp);
 
         hudTextView = new TextView(this);
-        hudTextView.setTextColor(Color.WHITE);
+        hudTextView.setTextColor(ThemeUtil.text(this));
         hudTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         hudTextView.setTypeface(null, Typeface.BOLD);
         hudTextView.setSingleLine(true);
