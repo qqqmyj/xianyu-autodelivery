@@ -11,6 +11,7 @@ func (s *Server) mountVersionedItems(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 		r.Get("/api/v1/items", s.listItems)
 		r.Get("/api/v1/items/cookie/{cookie_id}", s.listItemsByCookie)
 		r.Get("/api/v1/items/{cookie_id}/{item_id}", s.getItem)

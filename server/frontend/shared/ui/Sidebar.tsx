@@ -18,7 +18,6 @@ import {
   LogOut,
   MessageSquare,
   PackagePlus,
-  ShieldCheck,
   ShoppingBag,
   Users,
   Zap,
@@ -68,13 +67,13 @@ const Sidebar: React.FC<SidebarProps> = ({
     { id: 'feishu', icon: BellRing, label: '消息提醒' },
   ];
 
-  // Pro 效率扩展入口（开源版点击滑出说明抽屉）
+  // Pro / Max 商业版能力入口（点击打开「授权与套餐」弹窗）
   const proItems: { id: ProFeatureKey; icon: typeof Bot; label: string }[] = [
-    { id: 'pro-analytics', icon: BarChart3, label: '全域数据大盘' },
-    { id: 'pro-publish', icon: Layers, label: '模板批量套版' },
-    { id: 'pro-market-radar', icon: Flame, label: '超强擦亮投流' },
-    { id: 'pro-multi-shop', icon: ShieldCheck, label: '多店防关联' },
-    { id: 'pro-ai-sales', icon: Bot, label: 'AI 销冠与看店' },
+    { id: 'pro-ai-sales', icon: Bot, label: 'AI 智能回复与学习' },
+    { id: 'pro-multi-shop', icon: BellRing, label: '飞书消息提醒' },
+    { id: 'pro-market-radar', icon: Flame, label: '自动评价 / 求花 / 擦亮' },
+    { id: 'pro-analytics', icon: BarChart3, label: '账单统计看板' },
+    { id: 'pro-publish', icon: Layers, label: '多店批量配置' },
   ];
 
   const displayVersion = /^\d+\.\d+(\.\d+)?$/.test(buildInfo.version)
@@ -177,7 +176,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <div className="mx-2 my-3 h-px bg-line/70" />
           {!collapsed && (
             <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-muted">
-              Pro 效率扩展
+              Pro / Max 商业版
             </div>
           )}
 

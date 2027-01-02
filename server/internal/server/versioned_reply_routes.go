@@ -11,6 +11,7 @@ func (s *Server) mountVersionedReplyRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 
 		// 指定商品回复使用独立资源前缀，避免与账号级关键词规则混淆。
 		r.Get("/api/v1/reply-rules/items", s.listItemReplies)

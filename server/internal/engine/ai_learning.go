@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/llmclient"
 	"xianyu-go/internal/netguard"
 )
@@ -58,6 +59,9 @@ func NormalizeLearningScope(chatLimit, perChatLimit int) (int, int) {
 // LearnChatKnowledge 读取账号最近聊天记录并调用模型提炼待确认问答，不直接写入知识库。
 // chatLimit 与 perChatLimit 控制读取的会话数与每会话最近消息条数，传 0 时使用默认值。
 func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, chatLimit, perChatLimit int, logger *slog.Logger) ([]db.AIKnowledgeCandidate, error) {
+	if !license.HasFeature(license.FeatureAI) {
+		return nil, errors.New(license.UpgradeMessage(license.FeatureAI))
+	}
 	cookieID = strings.TrimSpace(cookieID)
 	if cookieID == "" {
 		return nil, errors.New("缺少账号标识")

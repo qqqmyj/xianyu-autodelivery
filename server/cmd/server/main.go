@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"xianyu-go/internal/auth"
 	compositionruntime "xianyu-go/internal/composition/runtime"
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/logging"
 	"xianyu-go/internal/logsafe"
 	"xianyu-go/internal/netguard"
@@ -53,6 +55,8 @@ type serverOptions struct {
 	adminPassword         string
 	service               bool
 	showVersion           bool
+	// deviceID 是离线授权绑定的设备标识；为空时读取环境变量或系统机器码。
+	deviceID string
 }
 
 // defaultDBPath 保存默认 SQLite 数据库的相对路径；桌面运行时会根据 dataDir 重定位。
@@ -222,7 +226,11 @@ func parseOptions() serverOptions {
 	flag.StringVar(&opts.adminPassword, "admin-password", "", "初始化/重置 admin 密码；也可用 XIANYU_ADMIN_PASSWORD 环境变量")
 	flag.BoolVar(&opts.service, "service", false, "以 Windows Service 模式运行")
 	flag.BoolVar(&opts.showVersion, "version", false, "显示版本和构建信息后退出")
+	flag.StringVar(&opts.deviceID, "device-id", "", "设备标识（离线授权绑定用）；缺省读取 XIANYU_DEVICE_ID 或系统机器码")
 	flag.Parse()
+	if strings.TrimSpace(opts.deviceID) == "" {
+		opts.deviceID = strings.TrimSpace(os.Getenv("XIANYU_DEVICE_ID"))
+	}
 	return opts
 }
 
@@ -461,6 +469,10 @@ func openServerInfrastructure(ctx context.Context, startup serverStartupConfig, 
 func buildServerRuntime(opts serverOptions, infrastructure serverInfrastructure) (serverRuntime, error) {
 	// publicBaseURL 是通知中“查看链接”使用的管理后台对外根地址；未配置时通知省略链接字段。
 	publicBaseURL := strings.TrimSpace(os.Getenv("XIANYU_PUBLIC_URL"))
+	// licenseCtx 限制启动时读取授权设置的时间，失败只按免费版继续启动，不阻断主流程。
+	licenseCtx, licenseCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	initLicenseManager(licenseCtx, infrastructure.store, opts.deviceID, infrastructure.logger)
+	licenseCancel()
 	// runtime、buildErr 分别是组合层返回的完整运行时快照及其装配失败原因。
 	runtime, buildErr := compositionruntime.BuildRuntime(compositionruntime.RuntimeOptions{
 		NoBrowser: opts.noBrowser, SecureCookie: opts.secure, WebDir: opts.webDir, Addr: opts.addr,
@@ -470,6 +482,50 @@ func buildServerRuntime(opts serverOptions, infrastructure serverInfrastructure)
 		return serverRuntime{}, buildErr
 	}
 	return serverRuntime{httpServer: runtime.HTTPServer, lifecycleCoordinator: runtime.Lifecycle}, nil
+}
+
+// initLicenseManager 初始化离线授权管理器并设为进程当前授权；无可用设备标识时生成并持久化随机种子。
+func initLicenseManager(ctx context.Context, store *db.Store, rawDeviceID string, logger *slog.Logger) {
+	raw := strings.TrimSpace(rawDeviceID)
+	if raw == "" {
+		raw = readMachineID()
+	}
+	if raw == "" && store != nil && store.Settings != nil {
+		seed, seedErr := store.Settings.Get(ctx, license.SettingKeyDeviceSeed)
+		if seedErr == nil && strings.TrimSpace(seed) == "" {
+			buf := make([]byte, 16)
+			if _, randErr := rand.Read(buf); randErr == nil {
+				seed = hex.EncodeToString(buf)
+				_ = store.Settings.Set(ctx, license.SettingKeyDeviceSeed, seed)
+			}
+		}
+		raw = strings.TrimSpace(seed)
+	}
+	if raw == "" {
+		raw = "xianyu-unknown-device"
+	}
+	var settings license.Store
+	if store != nil && store.Settings != nil {
+		settings = store.Settings
+	}
+	manager := license.NewManager(raw, settings)
+	manager.Load(ctx)
+	license.SetActive(manager)
+	if logger != nil {
+		snap := manager.ActiveSnapshot()
+		logger.Info("离线授权状态", "plan", snap.Plan, "device_code", snap.DeviceCode, "expires", snap.ExpiresText)
+	}
+}
+
+// readMachineID 读取 Linux 机器码；Android 由启动参数显式传入设备标识，不读取该文件。
+func readMachineID() string {
+	for _, path := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
+		data, err := os.ReadFile(path)
+		if err == nil && strings.TrimSpace(string(data)) != "" {
+			return strings.TrimSpace(string(data))
+		}
+	}
+	return ""
 }
 
 // runServerLifecycle 启动应用组件和 HTTP 监听，等待退出后执行有限时长的 HTTP 与组件逆序关闭。

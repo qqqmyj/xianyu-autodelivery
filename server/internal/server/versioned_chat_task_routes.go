@@ -11,6 +11,7 @@ func (s *Server) mountVersionedChatTaskRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 
 		r.Get("/api/v1/chat/sessions", s.listChatSessions)
 		r.Delete("/api/v1/chat/sessions", s.deleteChatSession)

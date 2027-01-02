@@ -15,6 +15,7 @@ func (s *Server) mountVersionedSettingsCardNotificationRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 		r.Use(auth.RequireAdmin)
 		r.Get("/api/v1/settings/system", s.allSettings)
 		r.Put("/api/v1/settings/system", s.setSettings)
@@ -28,6 +29,7 @@ func (s *Server) mountVersionedSettingsCardNotificationRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 
 		r.Get("/api/v1/settings/ai-reply", s.listAIReply)
 		r.Get("/api/v1/settings/ai-reply/{cookie_id}", s.getAIReply)

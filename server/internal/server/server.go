@@ -182,7 +182,10 @@ func (s *Server) Router() chi.Router {
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 		r.Put("/account/credentials", s.updateCredentials)
+		// 离线授权：查询状态、激活授权码与移除本机授权。
+		s.mountLicense(r)
 
 		// 账号 cookie
 		s.mountCookies(r)

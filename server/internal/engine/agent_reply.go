@@ -12,6 +12,7 @@ import (
 
 	"xianyu-go/internal/agentclient"
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/llmclient"
 	"xianyu-go/internal/netguard"
 )
@@ -72,6 +73,10 @@ func NewAgentReplier(cookieID string, store *db.Store, delivery ReplyDelivery, l
 
 // Reply 实现 APIReplier：返回 nil 表示不接手；返回 Skip 表示已接手且已自行发送。
 func (a *AgentReplier) Reply(ctx context.Context, m ChatMessage) (*ReplyResult, error) {
+	// 外部 Agent 智能回复属于 Pro 功能，未授权时不接手。
+	if !license.HasFeature(license.FeatureAI) {
+		return nil, nil
+	}
 	if a == nil || a.store == nil || a.store.AgentReply == nil || a.delivery == nil || m.ChatID == "" {
 		return nil, nil
 	}

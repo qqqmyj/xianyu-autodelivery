@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.provider.Settings;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
@@ -557,7 +558,8 @@ public class ServerService extends Service {
                     "-no-browser",
                     "-ensure-admin",
                     "-admin-email", ADMIN_EMAIL,
-                    "-admin-password", ADMIN_PASSWORD
+                    "-admin-password", ADMIN_PASSWORD,
+                    "-device-id", resolveDeviceId()
             );
             pb.directory(workdir);
             pb.redirectErrorStream(true);
@@ -577,6 +579,24 @@ public class ServerService extends Service {
             Log.e(TAG, "spawn failed", e);
             return null;
         }
+    }
+
+    /** resolveDeviceId 返回用于离线授权绑定的稳定设备标识：优先 ANDROID_ID，异常时退回持久化随机值。 */
+    private String resolveDeviceId() {
+        try {
+            String androidID = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (androidID != null && !androidID.trim().isEmpty()) {
+                return androidID.trim();
+            }
+        } catch (Exception ignored) {
+        }
+        android.content.SharedPreferences sp = getSharedPreferences("xianyu_license", MODE_PRIVATE);
+        String fallback = sp.getString("device_fallback", "");
+        if (fallback == null || fallback.isEmpty()) {
+            fallback = java.util.UUID.randomUUID().toString().replace("-", "");
+            sp.edit().putString("device_fallback", fallback).apply();
+        }
+        return fallback;
     }
 
     @Override

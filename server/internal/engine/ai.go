@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/llmclient"
 	"xianyu-go/internal/netguard"
 )
@@ -128,6 +129,9 @@ func NewAIReplier(cookieID string, store *db.Store, logger *slog.Logger) *AIRepl
 
 // OmniEnabled 判断该账号是否开启全能 AI，供回复引擎决定是否让 AI 优先于关键词回复。
 func (a *AIReplierImpl) OmniEnabled(ctx context.Context, cookieID string) bool {
+	if !license.HasFeature(license.FeatureAI) {
+		return false
+	}
 	if a == nil || a.store == nil || a.store.AIReply == nil || cookieID == "" {
 		return false
 	}
@@ -140,6 +144,10 @@ func (a *AIReplierImpl) OmniEnabled(ctx context.Context, cookieID string) bool {
 
 // Reply 实现 AIReplier 接口。
 func (a *AIReplierImpl) Reply(ctx context.Context, m ChatMessage) (*ReplyResult, error) {
+	// 未授权 AI 功能时直接不接手，交由关键词/默认回复兜底。
+	if !license.HasFeature(license.FeatureAI) {
+		return nil, nil
+	}
 	// itemSettings 保存当前商品的三态覆盖和专属资料；没有商品标识时保持继承账号。
 	itemSettings := db.ItemAISettingsRow{CookieID: a.cookieID, ItemID: m.ItemID, Override: db.ItemAIOverrideInherit}
 	if m.ItemID != "" && a.store.ItemAISettings != nil {

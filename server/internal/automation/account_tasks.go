@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"xianyu-go/internal/db"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/xianyu/cookierefresh"
 	"xianyu-go/internal/xianyu/mtop"
 )
@@ -197,6 +198,10 @@ func (c *accountTaskCoordinator) runAccountTask(ctx context.Context, accountID, 
 
 // runConfiguredAccountTask 封装运行Configured账号任务业务协调。
 func (c *accountTaskCoordinator) runConfiguredAccountTask(ctx context.Context, settings db.AccountTaskSettings, taskType string) (AccountTaskSummary, error) {
+	// 自动评价、自动求花与每日擦亮属于 Pro 功能，未授权时不再执行（含定时任务）。
+	if !license.HasFeature(license.FeatureAutoTasks) {
+		return AccountTaskSummary{TaskType: taskType}, errors.New(license.UpgradeMessage(license.FeatureAutoTasks))
+	}
 	if // blocked、err 用于本次流程后续判断的blocked、err
 	blocked, err := c.accountTaskSessionBlocked(ctx, settings.CookieID); err != nil {
 		return AccountTaskSummary{TaskType: taskType}, err
@@ -231,6 +236,10 @@ func (c *accountTaskCoordinator) runConfiguredAccountTask(ctx context.Context, s
 // scanAccountTasks 封装scan账号任务列表业务协调。
 func (c *accountTaskCoordinator) scanAccountTasks(ctx context.Context) {
 	if c.client() == nil || c.repository == nil {
+		return
+	}
+	// 自动评价、求花、收花与擦亮仅在 Pro / Max 授权下运行；未授权时直接跳过扫描，避免反复记录失败日志。
+	if !license.HasFeature(license.FeatureAutoTasks) {
 		return
 	}
 	// settings、err 用于本次流程后续判断的settings、err
@@ -652,6 +661,9 @@ func (c *accountTaskCoordinator) runAutoFlower(ctx context.Context, settings db.
 // runAutoFlowerImmediately 在发货成功后立即对指定订单推送官方求花卡片。
 // 它与定时扫描共用 auto_flower 幂等键和 Cookie 凭证会话，买家确认收货后不会重复求花。
 func (c *accountTaskCoordinator) runAutoFlowerImmediately(ctx context.Context, settings db.AccountTaskSettings, orderID string) error {
+	if !license.HasFeature(license.FeatureAutoTasks) {
+		return errors.New(license.UpgradeMessage(license.FeatureAutoTasks))
+	}
 	if c.repository == nil {
 		return fmt.Errorf("账号任务存储未初始化")
 	}
@@ -721,6 +733,9 @@ func (c *accountTaskCoordinator) runAutoFlowerForOrder(ctx context.Context, sett
 // includeShipped=false 时只扫描已确认收货订单（定时自动补收），true 时同时包含已发货订单（手动批量收花）。
 func (c *accountTaskCoordinator) runReceiveFlower(ctx context.Context, settings db.AccountTaskSettings, includeShipped bool) (AccountTaskSummary, error) {
 	summary := AccountTaskSummary{TaskType: TaskReceiveFlower}
+	if !license.HasFeature(license.FeatureAutoTasks) {
+		return summary, errors.New(license.UpgradeMessage(license.FeatureAutoTasks))
+	}
 	if c.repository == nil {
 		return summary, fmt.Errorf("账号任务存储未初始化")
 	}
@@ -761,6 +776,9 @@ func (c *accountTaskCoordinator) runReceiveFlower(ctx context.Context, settings 
 // runReceiveFlowerImmediately 在收到「收到小红花」系统消息后立刻收下指定订单的小红花。
 // 与定时/批量收花共用同一幂等键，避免重复调用平台接口。
 func (c *accountTaskCoordinator) runReceiveFlowerImmediately(ctx context.Context, settings db.AccountTaskSettings, orderID string) error {
+	if !license.HasFeature(license.FeatureAutoTasks) {
+		return errors.New(license.UpgradeMessage(license.FeatureAutoTasks))
+	}
 	if c.repository == nil {
 		return fmt.Errorf("账号任务存储未初始化")
 	}

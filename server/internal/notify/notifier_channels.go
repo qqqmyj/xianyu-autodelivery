@@ -21,11 +21,16 @@ import (
 
 	"xianyu-go/internal/db"
 	"xianyu-go/internal/feishu"
+	"xianyu-go/internal/license"
 	"xianyu-go/internal/logsafe"
 )
 
 // send 根据渠道类型将已格式化通知发送到外部服务；渠道配置错误直接返回供 outbox 重试分类。
 func (n *Notifier) send(ch db.NotificationChannel, message string) error {
+	// 未授权飞书提醒时不真正外发（静默跳过避免 outbox 重试堆积），授权后续费即可恢复。
+	if !license.HasFeature(license.FeatureNotify) {
+		return nil
+	}
 	// cfg 用于本次流程后续判断的cfg
 	cfg := parseConfig(ch.Config)
 	switch ch.Type {

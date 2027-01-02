@@ -51,6 +51,8 @@ export interface MobileNavProps {
   onSelectTheme?: (preference: ThemePreference) => void;
   /** glassSettings 是由应用壳按需加载的底栏玻璃设置组件；省略时抽屉不展示该项。 */
   glassSettings?: React.ComponentType;
+  /** onOpenLicense 由应用壳提供，打开网页内的授权与套餐弹窗（不经过原生桥）。 */
+  onOpenLicense?: () => void;
 }
 
 /** MobileNavItem 描述一个移动端导航入口的稳定标识、中文标签和图标。 */
@@ -91,6 +93,7 @@ const MobileNav: React.FC<MobileNavProps> = ({
   themePreference,
   onSelectTheme,
   glassSettings: GlassSettings,
+  onOpenLicense,
   onNavigate,
   onLogout,
 }) => {
@@ -390,6 +393,10 @@ const MobileNav: React.FC<MobileNavProps> = ({
   /** handleOpenNativeTool 由原生工具磁贴触发，先收起抽屉再调用原生桥打开对应页面或弹窗。 */
   const handleOpenNativeTool = (key: string): void => {
     setMoreOpen(false);
+    if (key === 'license') {
+      onOpenLicense?.();
+      return;
+    }
     openNativeTool(key);
   };
 

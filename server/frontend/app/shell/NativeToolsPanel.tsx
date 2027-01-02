@@ -1,7 +1,7 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Archive, BatteryCharging, ChevronRight, CirclePause, HeartPulse, History, Info, LayoutDashboard,
+  Archive, BatteryCharging, ChevronRight, CirclePause, HeartPulse, History, Info, KeyRound, LayoutDashboard,
   LayoutGrid, LockKeyhole, MessageSquareText, Moon, ReceiptText, RefreshCw, RotateCcw, ScrollText,
   ShieldCheck, Sparkles, Stethoscope, Timer,
 } from 'lucide-react';
@@ -38,8 +38,9 @@ const backupToolItems: NativeToolItem[] = [
   { key: 'autobackup', label: '自动备份', icon: Timer, tone: 'bg-info-50 text-info-600' },
 ];
 
-/** settingToolItems 是「设置与诊断」分区的十二个入口。 */
+/** settingToolItems 是「设置与诊断」分区的十三个入口。 */
 const settingToolItems: NativeToolItem[] = [
+  { key: 'license', label: '授权与套餐', icon: KeyRound, tone: 'bg-amber-50 text-amber-600' },
   { key: 'hang', label: '挂机设置', icon: Moon, tone: 'bg-brand/10 text-brand' },
   { key: 'battery', label: '防杀后台', icon: BatteryCharging, tone: 'bg-warning-50 text-warning-600' },
   { key: 'splash', label: '开屏设置', icon: Sparkles, tone: 'bg-accent-50 text-accent-600' },

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"xianyu-go/internal/license"
 )
 
 // DisableReasonManual 用于本次流程后续判断的Disable原因Manual
@@ -218,6 +220,16 @@ func (c *Cookies) UpdateSettings(ctx context.Context, cookieID string, input Acc
 func (c *Cookies) CreateOwned(ctx context.Context, cookieID, cookieValue string, userID int64) error {
 	if cookieID == "" || userID <= 0 {
 		return errors.New("账号 ID 和 user_id 不能为空")
+	}
+	// 离线授权开启时，新增账号数量不能超过当前套餐上限（免费 1 / Pro 10 / Max 50）。
+	if limit := license.AccountLimit(); limit > 0 {
+		var owned int
+		if err := c.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM cookies WHERE user_id=?`, userID).Scan(&owned); err != nil {
+			return fmt.Errorf("统计账号数量失败: %w", err)
+		}
+		if owned >= limit {
+			return fmt.Errorf("%w：当前套餐最多支持 %d 个闲鱼账号，请升级 Pro / Max 或删除多余账号后重试", license.ErrAccountLimit, limit)
+		}
 	}
 	// encrypted、err 用于本次流程后续判断的encrypted、err
 	encrypted, err := c.codec.encrypt("cookie", cookieID, cookieValue)

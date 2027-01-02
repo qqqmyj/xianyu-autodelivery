@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { Item } from '../features/items/api';
 import Sidebar from '../../shared/ui/Sidebar';
-import ProFeatureDrawer, { type ProFeatureKey } from '../../shared/ui/ProFeatureDrawer';
+import LicenseDialog from '../features/license/LicenseDialog';
 import { AppErrorBoundary, FeedbackDialog } from '../../shared/ui/FeedbackDialog';
 import MobileNav from './MobileNav';
 
@@ -142,7 +142,7 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
   onDeliveryTargetHandled,
 }) => {
   const [buildInfo, setBuildInfo] = useState<BuildInfo>({ version: '1.0.0', commit: 'oss' });
-  const [proFeature, setProFeature] = useState<ProFeatureKey | null>(null);
+  const [licenseOpen, setLicenseOpen] = useState(false);
   const { hasUnreadChatMessage } = useChatTitleNotification();
 
   useEffect(() => {
@@ -193,7 +193,7 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
           collapsed={collapsed}
           onToggleCollapsed={onToggleCollapsed}
           onNavigate={onNavigate}
-          onOpenPro={setProFeature}
+          onOpenPro={() => setLicenseOpen(true)}
           onLogout={onLogout}
           buildInfo={buildInfo}
           hasUnreadChatMessage={hasUnreadChatMessage}
@@ -225,7 +225,7 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
         </div>
       </main>
 
-      <ProFeatureDrawer feature={proFeature} onClose={() => setProFeature(null)} />
+      <LicenseDialog open={licenseOpen} onClose={() => setLicenseOpen(false)} />
       <FeedbackDialog version={buildInfo.version} />
 
       <MobileNav
@@ -238,6 +238,7 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
         themePreference={themePreference}
         onSelectTheme={selectThemePreference}
         glassSettings={GlassSettings}
+        onOpenLicense={() => setLicenseOpen(true)}
       />
     </div>
   );

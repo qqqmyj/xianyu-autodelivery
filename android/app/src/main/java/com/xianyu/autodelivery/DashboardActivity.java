@@ -40,6 +40,8 @@ public class DashboardActivity extends Activity {
     /** manualRefresh 区分用户手动点「刷新」与每 15 秒自动刷新，仅手动时弹完成提示。 */
     private boolean manualRefresh = false;
     private Runnable ticker;
+    /** billSection 是账单统计整块区域（标题 + 卡片 + 说明），免费版隐藏。 */
+    private LinearLayout billSection;
     /** 账单统计数值格：行 0=成交额 / 1=收入 / 2=支出 / 3=结余，列 0=今日 / 1=近7天 / 2=近30天。 */
     private final TextView[][] billCells = new TextView[4][3];
 
@@ -136,16 +138,20 @@ public class DashboardActivity extends Activity {
         content.addView(cards, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // 账单统计
+        // 账单统计（Pro / Max 权益，免费版隐藏整块区域）
+        billSection = new LinearLayout(this);
+        billSection.setOrientation(LinearLayout.VERTICAL);
         TextView billTitle = new TextView(this);
         billTitle.setText("账单统计");
         billTitle.setTextColor(Color.parseColor("#F2F2F7"));
         billTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         billTitle.setTypeface(null, Typeface.BOLD);
         billTitle.setPadding(dp(4), dp(14), 0, dp(6));
-        content.addView(billTitle);
+        billSection.addView(billTitle);
 
-        content.addView(buildBillCard(), new LinearLayout.LayoutParams(
+        billSection.addView(buildBillCard(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        content.addView(billSection, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // 趋势图
@@ -313,6 +319,14 @@ public class DashboardActivity extends Activity {
         statusText.setText("正在刷新…");
         new Thread(() -> {
             try {
+                // 账单统计属于 Pro / Max 权益：读取授权状态决定是否请求 30 天与销售统计接口；授权接口异常时保持旧行为。
+                boolean planLicensed = true;
+                try {
+                    JSONObject license = ApiClient.getObject("/api/v1/license");
+                    planLicensed = license.optBoolean("licensed", false) || license.optBoolean("active", false);
+                } catch (Exception ignored) {
+                }
+                final boolean allowBill = planLicensed;
                 SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
                 Calendar c = Calendar.getInstance();
                 String end = f.format(c.getTime());
@@ -361,52 +375,52 @@ public class DashboardActivity extends Activity {
                 JSONObject weekRs = ApiClient.revenueStats(week);
                 final double weekAmount = weekRs != null ? weekRs.optDouble("total_amount", 0) : 0;
 
-                // 近 30 天订单：取近 30 天成交额
-                Calendar monthCal = Calendar.getInstance();
-                monthCal.add(Calendar.DAY_OF_MONTH, -29);
-                String start30 = f.format(monthCal.getTime());
-                JSONObject month = ApiClient.getObject(
-                        "/api/v1/analytics/orders?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
-                JSONObject monthRs = ApiClient.revenueStats(month);
-                final double monthAmount = monthRs != null ? monthRs.optDouble("total_amount", 0) : 0;
-
                 // 账单统计：成交额按今日/近7天/近30天；收入=已完成订单货款，支出=已取消/退款订单金额
                 final BillStats bill = new BillStats();
                 bill.gmv[0] = todayAmount;
                 bill.gmv[1] = weekAmount;
-                bill.gmv[2] = monthAmount;
-                // 销售统计单独容错，接口异常时仅账单的收支显示为 0，不影响看板其余内容
-                try {
-                    JSONObject sales = ApiClient.getObject(
-                            "/api/v1/analytics/sales?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
-                    bill.income[2] = sales.optDouble("received_amount", 0);
-                    bill.expense[2] = sales.optDouble("refunded_amount", 0);
-                    Calendar weekCal = Calendar.getInstance();
-                    weekCal.add(Calendar.DAY_OF_MONTH, -6);
-                    String start7 = f.format(weekCal.getTime());
-                    JSONArray salesDaily = sales.optJSONArray("daily");
-                    if (salesDaily != null) {
-                        for (int i = 0; i < salesDaily.length(); i++) {
-                            JSONObject d = salesDaily.optJSONObject(i);
-                            if (d == null) continue;
-                            String ds = d.optString("date", "");
-                            double received = d.optDouble("received_amount", 0);
-                            double refunded = d.optDouble("refunded_amount", 0);
-                            if (ds.equals(end)) {
-                                bill.income[0] = received;
-                                bill.expense[0] = refunded;
-                            }
-                            if (ds.compareTo(start7) >= 0 && ds.compareTo(end) <= 0) {
-                                bill.income[1] += received;
-                                bill.expense[1] += refunded;
+                if (allowBill) {
+                    // 近 30 天订单：取近 30 天成交额
+                    Calendar monthCal = Calendar.getInstance();
+                    monthCal.add(Calendar.DAY_OF_MONTH, -29);
+                    final String start30 = f.format(monthCal.getTime());
+                    JSONObject month = ApiClient.getObject(
+                            "/api/v1/analytics/orders?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
+                    JSONObject monthRs = ApiClient.revenueStats(month);
+                    bill.gmv[2] = monthRs != null ? monthRs.optDouble("total_amount", 0) : 0;
+                    // 销售统计单独容错，接口异常时仅账单的收支显示为 0，不影响看板其余内容
+                    try {
+                        JSONObject sales = ApiClient.getObject(
+                                "/api/v1/analytics/sales?start_date=" + start30 + "&end_date=" + end + ApiClient.tzQuery());
+                        bill.income[2] = sales.optDouble("received_amount", 0);
+                        bill.expense[2] = sales.optDouble("refunded_amount", 0);
+                        Calendar weekCal = Calendar.getInstance();
+                        weekCal.add(Calendar.DAY_OF_MONTH, -6);
+                        String start7 = f.format(weekCal.getTime());
+                        JSONArray salesDaily = sales.optJSONArray("daily");
+                        if (salesDaily != null) {
+                            for (int i = 0; i < salesDaily.length(); i++) {
+                                JSONObject d = salesDaily.optJSONObject(i);
+                                if (d == null) continue;
+                                String ds = d.optString("date", "");
+                                double received = d.optDouble("received_amount", 0);
+                                double refunded = d.optDouble("refunded_amount", 0);
+                                if (ds.equals(end)) {
+                                    bill.income[0] = received;
+                                    bill.expense[0] = refunded;
+                                }
+                                if (ds.compareTo(start7) >= 0 && ds.compareTo(end) <= 0) {
+                                    bill.income[1] += received;
+                                    bill.expense[1] += refunded;
+                                }
                             }
                         }
+                    } catch (Exception ignored) {
                     }
-                } catch (Exception ignored) {
                 }
 
                 final String stamp = new SimpleDateFormat("HH:mm:ss", Locale.CHINA).format(new java.util.Date());
-                mainHandler.post(() -> render(todayOrders, todayAmount, days, bill, runs, tasks, stamp));
+                mainHandler.post(() -> render(todayOrders, todayAmount, days, bill, runs, tasks, stamp, allowBill));
             } catch (Exception e) {
                 mainHandler.post(() -> {
                     loading = false;
@@ -421,18 +435,23 @@ public class DashboardActivity extends Activity {
     }
 
     private void render(int orders, double amount, List<DayStat> days, BillStats bill,
-                        JSONArray runs, JSONArray tasks, String stamp) {
+                        JSONArray runs, JSONArray tasks, String stamp, boolean showBill) {
         loading = false;
         tvOrders.setText(String.valueOf(orders));
         tvAmount.setText("¥" + String.format(Locale.CHINA, "%.2f", amount));
-        for (int c = 0; c < 3; c++) {
-            billCells[0][c].setText(money(bill.gmv[c]));
-            billCells[1][c].setText(money(bill.income[c]));
-            billCells[2][c].setText(money(bill.expense[c]));
-            // 结余 = 收入 − 支出，为负时标红提示倒挂
-            double net = bill.income[c] - bill.expense[c];
-            billCells[3][c].setText(money(net));
-            billCells[3][c].setTextColor(Color.parseColor(net < 0 ? "#FF453A" : "#FFD60A"));
+        if (billSection != null) {
+            billSection.setVisibility(showBill ? View.VISIBLE : View.GONE);
+        }
+        if (showBill) {
+            for (int c = 0; c < 3; c++) {
+                billCells[0][c].setText(money(bill.gmv[c]));
+                billCells[1][c].setText(money(bill.income[c]));
+                billCells[2][c].setText(money(bill.expense[c]));
+                // 结余 = 收入 − 支出，为负时标红提示倒挂
+                double net = bill.income[c] - bill.expense[c];
+                billCells[3][c].setText(money(net));
+                billCells[3][c].setTextColor(Color.parseColor(net < 0 ? "#FF453A" : "#FFD60A"));
+            }
         }
         int totalIssues = (runs != null ? runs.length() : 0) + (tasks != null ? tasks.length() : 0);
         tvIssues.setText(String.valueOf(totalIssues));
