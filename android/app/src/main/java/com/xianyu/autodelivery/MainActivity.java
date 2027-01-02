@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFICATION = 1001;
     private static final int REQ_OPEN_BACKUP = 2002;
     private static final int REQ_WRITE_STORAGE = 2003;
+    private static final int REQ_FILE_CHOOSER = 21003;
     private static final int REQ_PICK_WALLPAPER = 2004;
     private static final int REQ_PICK_VIDEO_WALLPAPER = 2005;
     private static final int MAX_POLL_ATTEMPTS = 180;
@@ -464,7 +465,26 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new StatusBridge(), "XianyuStatus");
         webView.addJavascriptInterface(new WallpaperBridge(), "XianyuWallpaper");
         webView.addJavascriptInterface(new ToolsBridge(), "XianyuTools");
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                }
+                fileChooserCallback = callback;
+                try {
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType("image/*");
+                    startActivityForResult(Intent.createChooser(pick, "选择图片"), REQ_FILE_CHOOSER);
+                } catch (android.content.ActivityNotFoundException e) {
+                    fileChooserCallback = null;
+                    Toast.makeText(MainActivity.this, "未找到可用的文件选择器", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -1679,10 +1699,24 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // fileChooserCallback 保存 WebView 文件选择器回调，用于聊天发送图片等 <input type=file> 场景。
+    private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (LockManager.handleCredentialResult(requestCode, resultCode)) {
+            return;
+        }
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (fileChooserCallback != null) {
+                Uri[] uris = null;
+                if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                    uris = new Uri[]{data.getData()};
+                }
+                fileChooserCallback.onReceiveValue(uris);
+                fileChooserCallback = null;
+            }
             return;
         }
         if (requestCode == REQ_PICK_WALLPAPER || requestCode == REQ_PICK_VIDEO_WALLPAPER) {

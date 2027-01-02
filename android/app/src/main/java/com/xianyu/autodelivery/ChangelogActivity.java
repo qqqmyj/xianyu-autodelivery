@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.9", "versionCode 137 · 2027-01-02",
+                    "· 移除账号卡片上的「令牌剩 X 天」提示徽章与令牌过期的系统通知提醒，界面更简洁\\n"
+                    + "· 修复聊天「发送图片」点击无反应的问题：原生 WebView 此前未实现文件选择器，现在点击后可直接从相册选图发送"},
             {"v1.6.8", "versionCode 136 · 2027-01-02",
                     "· 修复 /api/v1/analytics 账单统计入口未挂载授权门禁的问题，免费版不再绕过限制访问订单与销售统计\\n"
                     + "· 完整验证授权链路：激活 Pro / Max 后 AI 智能回复与学习、自动评价 / 求花 / 收花 / 擦亮、飞书提醒、账单统计立即生效，账号上限同步提升；移除授权或到期后自动回落免费版，已保存配置保留"},

@@ -1,7 +1,7 @@
 import { AlertCircle,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Globe,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
 import React from 'react';
 import type { AccountDetail } from '../api';
-import { accountRuntimePresentation, tokenRemainingDays } from '../runtime';
+import { accountRuntimePresentation } from '../runtime';
 
 // AccountCardProps 描述账号卡片展示所需的数据和动作。
 export interface AccountCardProps {
@@ -48,10 +48,6 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
 }: AccountCardProps) {
   // runtime 保存账号运行状态的展示样式。
   const runtime = accountRuntimePresentation(account);
-  // tokenDays 是登录令牌剩余有效天数，用于到期前提醒用户重新授权。
-  const tokenDays = tokenRemainingDays(account);
-  // tokenWarn 表示令牌将在 3 天内过期或已经过期。
-  const tokenWarn = tokenDays !== null && tokenDays <= 3;
   // requiresLogin 表示当前账号是否需要重新授权。
   const requiresLogin = account.runtime_state === 'auth_expired' || account.runtime_state === 'verification_required';
   // 自动收花默认开启（数据库默认值为 1），因此仅显式关闭时隐藏标签。
@@ -97,15 +93,6 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             {receiveFlowerOn && <span className="tag-pill bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
             {account.auto_rate_enabled && <span className="tag-pill bg-neutral-100 text-neutral-700"><MessageCircle className="h-3 w-3" strokeWidth={2.1} />自动评价</span>}
             {account.auto_polish_enabled && <span className="tag-pill bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
-            {tokenDays !== null && (tokenWarn || tokenDays <= 14) && (
-              <span
-                className={`tag-pill ${tokenWarn ? 'bg-danger-100 text-danger-700' : 'bg-canvas text-ink/70'}`}
-                title={account.token_expires_at ? `预计过期时间：${account.token_expires_at}` : '根据平台令牌有效期估算'}
-              >
-                <Clock className="h-3 w-3" strokeWidth={2.1} />
-                {tokenDays <= 0 ? '令牌已过期' : `令牌剩 ${tokenDays} 天`}
-              </span>
-            )}
             {account.proxy_id ? (
               account.proxy_summary?.kill_switched ? (
                 <span

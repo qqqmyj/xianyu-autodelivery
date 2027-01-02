@@ -1,7 +1,7 @@
 import { useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import type { AccountDetail } from './api';
 import { getAccountDetails,getAccountRuntimeStatuses,getAllAISettings } from './api';
-import { mergeAccountRuntimeStatuses, notifyExpiringTokens } from './runtime';
+import { mergeAccountRuntimeStatuses } from './runtime';
 import type { AccountAISettingsState } from './types';
 
 // AccountsDataResult 暴露账号列表、加载状态和可复用的刷新动作。
@@ -103,7 +103,6 @@ export const useAccountsData = (): AccountsDataResult => {
             // current 是运行状态轮询开始前的最新账号列表。
             current => {
               const merged = mergeAccountRuntimeStatuses(current, statuses);
-              notifyExpiringTokens(merged);
               return merged;
             },
           );
