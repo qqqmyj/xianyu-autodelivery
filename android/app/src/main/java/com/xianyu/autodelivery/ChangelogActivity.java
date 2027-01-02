@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.8", "versionCode 136 · 2027-01-02",
+                    "· 修复 /api/v1/analytics 账单统计入口未挂载授权门禁的问题，免费版不再绕过限制访问订单与销售统计\\n"
+                    + "· 完整验证授权链路：激活 Pro / Max 后 AI 智能回复与学习、自动评价 / 求花 / 收花 / 擦亮、飞书提醒、账单统计立即生效，账号上限同步提升；移除授权或到期后自动回落免费版，已保存配置保留"},
             {"v1.6.7", "versionCode 135 · 2027-01-02",
                     "· 打开 AI 设置、自动任务、飞书提醒页面时不再自动弹出「免费版已默认关闭收费功能」提示\\n"
                     + "· 仅在点击开启收费功能开关（AI 智能回复、自动评价 / 求花 / 收花 / 擦亮、飞书提醒）时才弹出升级提示，页面保持简洁"},

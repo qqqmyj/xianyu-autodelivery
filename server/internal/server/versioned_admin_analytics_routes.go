@@ -8,10 +8,11 @@ import (
 
 // mountVersionedAdminAnalyticsRoutes 挂载管理员和统计分析的 `/api/v1` 兼容入口。
 func (s *Server) mountVersionedAdminAnalyticsRoutes(r chi.Router) {
-	// 普通用户只能访问自己的仪表盘和订单分析数据。
+	// 普通用户只能访问自己的仪表盘和订单分析数据；订单/销售统计属于 Pro 功能。
 	r.Group(func(r chi.Router) {
 		r.Use(s.Auth.Middleware)
 		r.Use(auth.RequireAuth)
+		r.Use(s.licenseFeatureGate)
 		r.Get("/api/v1/analytics/dashboard", s.dashboardStats)
 		r.Get("/api/v1/analytics/orders", s.orderAnalytics)
 		r.Get("/api/v1/analytics/orders/valid", s.validOrders)
