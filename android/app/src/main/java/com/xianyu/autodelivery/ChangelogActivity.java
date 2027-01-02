@@ -16,6 +16,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.8.6", "versionCode 154 · 2027-01-03",
+                    "· 修复「还没送花就回复感谢」：卖家自己发出的求花卡片与求花提醒不再被误判成收到小红花\\n"
+                    + "· 收花识别改为优先排除求花文案（可以送我闲鱼小红花吗 / 送给Ta / 鼓励我一下），只认「收下/领取」按钮或明确已赠送文案\\n"
+                    + "· 同步避免求花卡片误触发自动收花扫描"},
             {"v1.8.5", "versionCode 153 · 2027-01-03",
                     "· 「统一好评文案」改为可折叠区块，默认收起，标题右侧直接预览当前文案，不占弹窗高度\\n"
                     + "· 点箭头展开即可编辑文案，与「收到花后回复感谢」「买家评价后回复感谢」交互保持一致\\n"

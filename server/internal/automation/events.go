@@ -613,40 +613,64 @@ func isOrderCompletedEvent(f rawFields) bool {
 }
 
 // isFlowerReceivedEvent 判定卖家收到买家赠送小红花的系统卡片。
-// 平台实际文案如「你人真不错，送你闲鱼小红花」「买卖换真心，鼓励你一下~」「立即收下」，
-// 且部分协议会以买家方向下发而不带系统标记；非系统消息必须有卡片按钮或平台固定句式作为证据，
-// 避免把普通聊天里提到的「小红花」误当作送花事件。
+// 卖家自己发出的求花卡片（「可以送我闲鱼小红花吗」「送给Ta」）与求花文字提醒
+// 同样包含「小红花」「买卖换真心」，必须先排除，否则还没送花就会误触发收花与感谢回复。
 func isFlowerReceivedEvent(f rawFields) bool {
 	if f.orderRole == "buyer" {
 		return false
 	}
+	// message 汇总卡片内层标题、按钮文案与各处通知文案，用于区分求花卡片和收花卡片。
 	message := strings.Join([]string{f.text, f.reminderContent, f.redReminder, f.reminderNotice,
 		f.title, f.detail, f.taskName, f.cardTitle, f.buttonText}, "\n")
-	if !isFlowerCardCopy(message) {
-		return false
-	}
-	if isSystemEvent(f) {
-		return true
-	}
-	return strings.Contains(f.buttonText, "收下") || strings.Contains(f.buttonText, "领取") ||
-		strings.Contains(f.cardTitle, "小红花") ||
-		strings.Contains(message, "送你闲鱼小红花") || strings.Contains(message, "买卖换真心")
-}
-
-// isFlowerCardCopy 判断文案是否属于闲鱼赠送小红花卡片的常见表述。
-func isFlowerCardCopy(message string) bool {
 	if !strings.Contains(message, "小红花") {
 		return false
 	}
+	if isFlowerRequestCard(f, message) {
+		return false
+	}
+	// 收花卡片带「收下/领取」操作按钮，是最稳定的正向凭证。
+	if strings.Contains(f.buttonText, "收下") || strings.Contains(f.buttonText, "领取") {
+		return true
+	}
+	// 没有操作按钮时，仅接受系统卡片且明确表达「买家已赠送」的文案，避免普通聊天误触发。
+	if !isSystemEvent(f) {
+		return false
+	}
+	return containsFlowerReceivedCopy(message)
+}
+
+// isFlowerRequestCard 判断消息是否属于卖方向买家索要小红花的求花卡片或求花文字提醒。
+// 求花卡片按钮为「送给Ta」，文案为「可以送我闲鱼小红花吗」「买卖换真心，鼓励我一下」；
+// 收花卡片则是「送你闲鱼小红花」「鼓励你一下」与「收下/领取」按钮，二者不能混用。
+func isFlowerRequestCard(f rawFields, message string) bool {
+	for _, marker := range []string{"送给Ta", "送给TA", "送给ta"} {
+		if strings.Contains(f.buttonText, marker) || strings.Contains(message, marker) {
+			return true
+		}
+	}
 	for _, phrase := range []string{
-		"送你闲鱼小红花", "送我闲鱼小红花", "送你小红花", "送我小红花", "送一朵小红花",
-		"送出一朵小红花", "赠送小红花", "收到小红花", "收到一朵小红花", "买卖换真心",
+		"可以送我闲鱼小红花吗", "可以送我小红花吗", "可以送我",
+		"送我闲鱼小红花", "送我小红花", "送我一只小红花", "送我朵小红花", "送我小花",
+		"求一朵小红花", "求个小花", "鼓励我一下", "麻烦送我",
 	} {
 		if strings.Contains(message, phrase) {
 			return true
 		}
 	}
-	return strings.Contains(message, "收下") || strings.Contains(message, "领取")
+	return false
+}
+
+// containsFlowerReceivedCopy 判断文案是否明确表达「买家已向卖家赠送小红花」。
+func containsFlowerReceivedCopy(message string) bool {
+	for _, phrase := range []string{
+		"送你闲鱼小红花", "送你小红花", "送你一朵小红花", "送出一朵小红花", "赠送小红花",
+		"收到小红花", "收到一朵小红花", "已赠送小红花", "已送给你",
+	} {
+		if strings.Contains(message, phrase) {
+			return true
+		}
+	}
+	return false
 }
 
 // flowerOrderIDPattern 匹配闲鱼 10~24 位订单号，避免把手机号段或时间数字误当成订单。

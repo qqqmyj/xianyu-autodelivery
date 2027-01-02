@@ -518,6 +518,57 @@ func TestExtractTaskFromWS_PlainChatMentioningFlowerIgnored(t *testing.T) {
 	}
 }
 
+// TestExtractTaskFromWS_FlowerRequestCardIgnored 验证卖家发出的求花卡片不会被误判为收到小红花。
+// 求花卡片与收花卡片都含「小红花」「买卖换真心」，但买家尚未送花时不能触发收花或感谢回复。
+func TestExtractTaskFromWS_FlowerRequestCardIgnored(t *testing.T) {
+	raw := mustMap(t, `{
+	  "1": {
+	    "2": "62904549781@goofish",
+	    "7": 1,
+	    "10": {
+	      "reminderContent": "可以送我闲鱼小红花吗～",
+	      "reminderNotice": "买卖换真心，鼓励我一下",
+	      "extJson": "{\"contentType\":\"31\"}"
+	    },
+	    "6": {"3": {"5": "{\"dxCard\":{\"item\":{\"main\":{\"exContent\":{\"title\":\"可以送我闲鱼小红花吗～\",\"button\":{\"text\":\"送给Ta\"}}}}}}"}}
+	  }
+	}`)
+	if task := ExtractTaskFromWS("acc1", "cookie", raw); task != nil {
+		t.Fatalf("求花卡片不应触发收花或感谢回复: %+v", task)
+	}
+}
+
+// TestExtractTaskFromWS_FlowerRequestCardTitleIgnored 验证缺少按钮文案时，仅卡片标题带求花话术也不会误判。
+func TestExtractTaskFromWS_FlowerRequestCardTitleIgnored(t *testing.T) {
+	raw := mustMap(t, `{
+	  "1": {
+	    "2": "62904549781@goofish",
+	    "10": {
+	      "reminderContent": "可以送我闲鱼小红花吗～",
+	      "reminderNotice": "买卖换真心，鼓励我一下"
+	    },
+	    "6": {"3": {"5": "{\"dxCard\":{\"item\":{\"main\":{\"exContent\":{\"title\":\"可以送我闲鱼小红花吗～\"}}}}}}"}}
+	  }
+	}`)
+	if task := ExtractTaskFromWS("acc1", "cookie", raw); task != nil {
+		t.Fatalf("求花卡片标题不应触发收花: %+v", task)
+	}
+}
+
+// TestExtractTaskFromWS_FlowerHintTextIgnored 验证卖家的求花文字提醒与感谢文案不会被当成收花事件。
+func TestExtractTaskFromWS_FlowerHintTextIgnored(t *testing.T) {
+	for _, text := range []string{
+		"交易完成啦～如果方便，麻烦送我一只小红花支持一下，谢谢老板！",
+		"已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！",
+		"谢谢老板的小红花～祝老板生意兴隆，天天开心！",
+	} {
+		raw := mustMap(t, `{"1":{"2":"62904549781@goofish","7":1,"10":{"reminderContent":"`+text+`"}}}`)
+		if task := ExtractTaskFromWS("acc1", "cookie", raw); task != nil {
+			t.Fatalf("求花/感谢文案不应触发收花或感谢回复: %s => %+v", text, task)
+		}
+	}
+}
+
 // mustMap 封装mustMap业务协调。
 func mustMap(t *testing.T, s string) map[string]any {
 	t.Helper()
