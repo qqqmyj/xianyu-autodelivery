@@ -71,14 +71,18 @@ describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证�
     expect(screen.getByLabelText('评价后感谢')).toBeTruthy();
   });
 
-  test('已开启感谢回复时自动展开对应区块并展示状态', /* 当前回调验证已生效配置不会被折叠隐藏。 */ () => {
+  test('已开启感谢回复时区块仍默认折叠，只显示已开启状态，点击后再展开', /* 当前回调验证开启后也不会自动占用弹窗高度。 */ () => {
     formStateRef.current = { ...formStateRef.current, flower_thanks_enabled: true, rate_thanks_enabled: true };
     render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
-    expect(screen.getByLabelText('收到花后感谢').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByLabelText('评价后感谢').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getAllByText('已开启感谢回复')).toHaveLength(2);
+    expect(screen.getByText('收到花后回复感谢')).toBeTruthy();
+    expect(screen.getByText('买家评价后回复感谢')).toBeTruthy();
+    expect(screen.queryByText('收到花后回复感谢（可选）')).toBeNull();
+    expect(screen.queryByLabelText('收花感谢文案')).toBeNull();
+    expect(screen.queryByLabelText('评价感谢文案')).toBeNull();
+    fireEvent.click(screen.getByText('收到花后回复感谢'));
+    expect(screen.getByLabelText('收到花后感谢').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByLabelText('收花感谢文案')).toBeTruthy();
-    expect(screen.getByLabelText('评价感谢文案')).toBeTruthy();
   });
 
   test('评价时机与求花时机的选中项使用柔和浅色描边', /* 当前回调验证时机分段控件与账号卡片标签配色一致。 */ () => {

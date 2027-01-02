@@ -40,11 +40,6 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   // rateContentOpen 控制「统一好评文案」编辑框是否展开，默认收起并在标题右侧预览当前文案。
   const [rateContentOpen, setRateContentOpen] = useState(false);
 
-  useEffect(/* 当前回调在已开启感谢回复时自动展开对应折叠区块，避免用户看不到已生效的配置。 */ () => {
-    if (form.flower_thanks_enabled === true) setFlowerThanksOpen(true);
-    if (form.rate_thanks_enabled === true) setRateThanksOpen(true);
-  }, [form.flower_thanks_enabled, form.rate_thanks_enabled]);
-
   useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
     if (saved && !prevSaved.current) {
       prevSaved.current = true;
@@ -148,7 +143,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <button type="button" onClick={() => setRateThanksOpen(current => !current)}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${rateThanksOpen ? 'rotate-180' : ''}`} />
-                买家评价后回复感谢{rateThanksOpen ? '' : '（可选）'}
+                买家评价后回复感谢{rateThanksOpen || form.rate_thanks_enabled === true ? '' : '（可选）'}
               </button>
               <span className="text-[11px] text-muted">
                 {form.rate_thanks_enabled === true ? '已开启感谢回复' : '默认不回复'}
@@ -278,7 +273,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <button type="button" onClick={() => setFlowerThanksOpen(current => !current)}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${flowerThanksOpen ? 'rotate-180' : ''}`} />
-                收到花后回复感谢{flowerThanksOpen ? '' : '（可选）'}
+                收到花后回复感谢{flowerThanksOpen || form.flower_thanks_enabled === true ? '' : '（可选）'}
               </button>
               <span className="text-[11px] text-muted">
                 {form.flower_thanks_enabled === true ? '已开启感谢回复' : '默认不回复'}
