@@ -135,10 +135,10 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
             <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '自动评价')}
+              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">批量处理所有待评价订单（单次最多 200 单）；最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
+              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '批量评价')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
-                {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
+                {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量评价
               </button>
             </div>
           </section>

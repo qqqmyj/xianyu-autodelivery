@@ -90,6 +90,7 @@ const FeishuAlertPage: React.FC = () => {
   const [notifyChat, setNotifyChat] = useState(true);
   const [notifyRefund, setNotifyRefund] = useState(true);
   const [notifyDelivery, setNotifyDelivery] = useState(true);
+  const [notifyReview, setNotifyReview] = useState(true);
   const [accountCount, setAccountCount] = useState(0);
   const [minLevel, setMinLevel] = useState<'info' | 'warn' | 'error'>('info');
   const [quietEnabled, setQuietEnabled] = useState(false);
@@ -138,6 +139,7 @@ const FeishuAlertPage: React.FC = () => {
               setNotifyChat(evs.includes('chat_message_received') || evs.includes('chat_manual_requested'));
               setNotifyRefund(evs.includes('manual_intervention_required'));
               setNotifyDelivery(evs.includes('automation_order_paid') || evs.includes('account_offline'));
+              setNotifyReview(evs.includes('buyer_reviewed_reminder'));
             }
           }
         }
@@ -196,6 +198,7 @@ const FeishuAlertPage: React.FC = () => {
     if (notifyChat) types.push('chat_message_received', 'chat_manual_requested');
     if (notifyRefund) types.push('manual_intervention_required', 'delivery_result');
     if (notifyDelivery) types.push('automation_order_paid', 'account_offline', 'security_verification');
+    if (notifyReview) types.push('buyer_reviewed_reminder');
     return types.join(',');
   };
 
@@ -575,11 +578,12 @@ const FeishuAlertPage: React.FC = () => {
                 <span className="text-[13px] font-semibold text-ink">推送哪些关键提醒</span>
                 <span className="text-[11px] text-muted">右侧可实时预览</span>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[
                   { checked: notifyChat, onChange: setNotifyChat, title: '新消息进线', desc: '买家咨询或人工客服' },
                   { checked: notifyRefund, onChange: setNotifyRefund, title: '退款与售后', desc: '退款申请与人工介入' },
                   { checked: notifyDelivery, onChange: setNotifyDelivery, title: '发货与账号', desc: '付款发货、掉线、风控' },
+                  { checked: notifyReview, onChange: setNotifyReview, title: '买家评价', desc: '买家写完评价后提醒，可回评' },
                 ].map((opt) => (
                   <div
                     key={opt.title}
@@ -697,6 +701,12 @@ const FeishuAlertPage: React.FC = () => {
                 color: 'bg-emerald-600',
                 title: '✅ 付款发货成功 · 网盘资源已自动发给买家',
                 rows: [['店铺', '闲鱼1号店'], ['时间', '14:40:02']],
+              },
+              {
+                active: enabled && notifyReview,
+                color: 'bg-amber-500',
+                title: '⭐ 买家已评价 · 可以去回评啦',
+                rows: [['店铺', '闲鱼1号店'], ['时间', '14:46:31']],
               },
             ].map((card) => (
               <div

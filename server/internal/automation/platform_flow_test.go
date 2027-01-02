@@ -122,6 +122,8 @@ type platformFlow struct {
 	center *Center
 	// sender 是在线发送器替身。
 	sender *platformSender
+	// notifyProbe 记录经真实中心送达的买家评价事实提醒。
+	notifyProbe *buyerReviewedReminderProbe
 	// adminID 是本地账号所属管理员主键。
 	adminID int64
 }
@@ -149,11 +151,13 @@ func newPlatformFlow(t *testing.T) *platformFlow {
 	client := gateway.Client()
 	// sender 是在线发送器替身。
 	sender := &platformSender{gateway: gateway}
+	// notifyProbe 记录买家评价事实提醒是否经真实中心送达。
+	notifyProbe := &buyerReviewedReminderProbe{}
 	// center 是注入了真实协议客户端的自动化中心。
 	center := NewWithDependencies(store, platformSenderProvider{sender: sender}, nil, CenterDependencies{
-		MTop: client, AccountTaskClient: client, OrderDetailFetcher: platformOrderDetailFetcher{client: client, store: store},
+		MTop: client, AccountTaskClient: client, OrderDetailFetcher: platformOrderDetailFetcher{client: client, store: store}, Notifier: notifyProbe,
 	})
-	return &platformFlow{t: t, ctx: ctx, gateway: gateway, store: store, center: center, sender: sender, adminID: admin.ID}
+	return &platformFlow{t: t, ctx: ctx, gateway: gateway, store: store, center: center, sender: sender, adminID: admin.ID, notifyProbe: notifyProbe}
 }
 
 // exec 执行一条夹具 SQL，失败时终止用例。
@@ -764,6 +768,10 @@ func TestPlatformFlowAutoRateWaitsForBuyerReview(t *testing.T) {
 	flow.gateway.BuyerRate(orderID)
 	flow.gateway.ResetCalls()
 	flow.mustDeliver(flow.gateway.BuyerReviewedEvent(orderID), TriggerBuyerReviewed)
+	// 评价提醒应与回评同轮送达：买家评价事实提醒按订单携带。
+	if flow.notifyProbe.calls != 1 || len(flow.notifyProbe.reminders) != 1 || !strings.Contains(flow.notifyProbe.reminders[0], orderID) {
+		t.Fatalf("买家评价应触发事实提醒: reminders=%v", flow.notifyProbe.reminders)
+	}
 	// rated 是平台侧被回评订单的事实。
 	rated := flow.gateway.Order(orderID)
 	if !rated.SellerRated || rated.SellerFeedback != "感谢支持" {
@@ -807,6 +815,10 @@ func TestPlatformFlowAutoRateBuyerReviewIsSoleTrigger(t *testing.T) {
 	// rated 是平台侧订单事实：等待期内卖家始终未评价。
 	if rated := flow.gateway.Order(orderID); rated.SellerRated {
 		t.Fatalf("买家未评价时卖家不得提前评价: %+v", rated)
+	}
+	// 等待期内不得发出买家评价提醒。
+	if flow.notifyProbe.calls != 0 {
+		t.Fatalf("买家未评价时不应提醒: reminders=%v", flow.notifyProbe.reminders)
 	}
 
 	// 买家评价事件是唯一触发条件：事件到达后立即回评且只评一次。

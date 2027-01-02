@@ -35,6 +35,24 @@ type manualInterventionNotifier interface {
 	NotifyManualIntervention(ctx context.Context, triggerType, accountID, orderID, itemID, buyerID, action, reason, chatID, idempotencyKey string)
 }
 
+// buyerReviewedReminderNotifier 定义「买家已完成评价」事实提醒能力；与自动回评设置解耦。
+type buyerReviewedReminderNotifier interface {
+	// NotifyBuyerReviewedReminder 按订单幂等发送买家评价提醒。
+	NotifyBuyerReviewedReminder(ctx context.Context, accountID, buyerID, orderID, itemID string)
+}
+
+// notifyBuyerReviewedReminder 在买家评价事件到达时发送事实提醒；通知器未实现该能力时静默跳过。
+func (n deliveryNotifier) notifyBuyerReviewedReminder(ctx context.Context, accountID, buyerID, orderID, itemID string) {
+	if n.current == nil {
+		return
+	}
+	// notifier 是当前通知器实例。
+	notifier := n.current()
+	if reminder, ok := notifier.(buyerReviewedReminderNotifier); ok && notifier != nil {
+		reminder.NotifyBuyerReviewedReminder(ctx, accountID, buyerID, orderID, itemID)
+	}
+}
+
 // notifyResult 根据规则执行终态发送通知；只要运行进入 success，就通知自动化已完成，避免 sent_count 为零时静默丢失结果。
 // runID 与 status 会传给持久化 outbox，防止恢复扫描对同一运行重复排队。
 func (n deliveryNotifier) notifyResult(ctx context.Context, task Task, runID int64, status string, sent int, errMsg string) {

@@ -38,6 +38,8 @@ const (
 	EventAutomationBuyerReviewed = "automation_buyer_reviewed"
 	// EventAutomationReviewMissingTimeout 表示“求评价”自动化任务的终态通知。
 	EventAutomationReviewMissingTimeout = "automation_review_missing_timeout"
+	// EventBuyerReviewedReminder 表示“买家已评价”事实提醒：买家给卖家写完评价后立即推送，与自动化任务终态分开筛选。
+	EventBuyerReviewedReminder = "buyer_reviewed_reminder"
 	// EventManualDeliveryResult 表示人工发货结果通知；它与四种自动化任务分开筛选。
 	EventManualDeliveryResult = "manual_delivery_result"
 	// EventManualInterventionRequired 表示自动化已停止且必须由用户人工判断或处理。
@@ -302,6 +304,29 @@ func (n *Notifier) automationRunEvent(eventType string, runID int64, accountID, 
 		},
 		SubscriptionFallbackTypes: fallbackTypes,
 	}, idempotencyKey, true
+}
+
+// NotifyBuyerReviewedReminder 将「买家已完成评价」事实提醒写入通知渠道。
+// 幂等键绑定订单号：同一订单的重复评价事件或恢复重放不会重复提醒；订单事实变化时保留独立通知。
+// 它与自动回评解耦：无论账号是否启用自动评价，买家评价都提醒卖家。
+func (n *Notifier) NotifyBuyerReviewedReminder(ctx context.Context, accountID, buyerID, orderID, itemID string) {
+	if n == nil || strings.TrimSpace(accountID) == "" || strings.TrimSpace(orderID) == "" {
+		return
+	}
+	// message 汇总买家与订单事实，提醒卖家买家已写完评价、可以回评。
+	message := fmt.Sprintf("买家 %s 已完成评价（订单 %s），可以去回评啦", fallback(buyerID, "未知"), orderID)
+	n.notifyEvent(ctx, NotificationEvent{
+		AccountID: accountID,
+		Type:      EventBuyerReviewedReminder,
+		Level:     "info",
+		Title:     "买家已评价",
+		Body:      message,
+		Fields: map[string]string{
+			"订单ID": orderID,
+			"商品ID": itemID,
+			"买家ID": buyerID,
+		},
+	}, fmt.Sprintf("buyer-review:%s", strings.TrimSpace(orderID)))
 }
 
 // NotifyManualIntervention 将没有 automation_run 主键的自动化异常按稳定业务键写入人工处理通知。

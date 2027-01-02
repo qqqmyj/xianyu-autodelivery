@@ -40,6 +40,8 @@ func eventLabel(eventType string) string {
 		return "付款发货"
 	case EventAutomationBuyerReviewed:
 		return "评价赠品"
+	case EventBuyerReviewedReminder:
+		return "买家评价"
 	case EventAutomationReviewMissingTimeout:
 		return "求评价"
 	case EventManualDeliveryResult:

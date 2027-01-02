@@ -395,8 +395,10 @@ func (c *Center) handleTask(ctx context.Context, task Task) (bool, error) {
 		return true, nil
 	}
 	if task.TriggerType == TriggerBuyerReviewed {
-		// 买家写完评价后，若账号选择「买家评价后再回评」，立即对该订单回评；
-		// 失败只记日志，不影响订单事实落库与评价赠品规则执行。
+		// 买家写完评价后先发事实提醒（与自动回评设置解耦，按订单幂等）；
+		// 再若账号选择「买家评价后再回评」，立即对该订单回评。
+		// 提醒或回评失败都只记日志，不影响订单事实落库与评价赠品规则执行。
+		c.notifications.notifyBuyerReviewedReminder(ctx, task.AccountID, task.BuyerID, task.OrderID, task.ItemID)
 		if rateErr := c.afterBuyerReviewedRate(ctx, task); rateErr != nil && c.logger != nil {
 			c.logger.Warn("买家评价后自动回评失败", "account", task.AccountID, "order_id", task.OrderID, "err", rateErr)
 		}
