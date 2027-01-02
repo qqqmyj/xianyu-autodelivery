@@ -1,3 +1,4 @@
+import { showToast } from '../../shared/browser/toast';
 import React,{ useEffect,useRef,useState } from 'react';
 import WallpaperDialog from './WallpaperDialog';
 import NativeToolsPanel from './NativeToolsPanel';
@@ -465,6 +466,7 @@ const MobileNav: React.FC<MobileNavProps> = ({
         return;
       }
       saveRememberedAdmin(savedAdmin?.username || 'admin', newPassword);
+      showToast('密码已修改，请重新登录', 'success', 2400);
       setPasswordOpen(false);
       setCurrentPassword('');
       setNewPassword('');

@@ -1,3 +1,4 @@
+import { showToast } from '../../shared/browser/toast';
 import React, { useEffect, useState } from 'react';
 import { readSidebarCollapsed, writeSidebarCollapsed } from '../../shared/browser/sidebarState';
 import { SessionGate } from '../features/session/pages/SessionGate';
@@ -46,6 +47,7 @@ export const AppRouter: React.FC = () => {
       await signOut();
     } catch (error) {
       console.error('退出登录失败', error);
+      showToast('退出登录失败：' + (error instanceof Error ? error.message : '请重试'), 'error');
     }
   };
 

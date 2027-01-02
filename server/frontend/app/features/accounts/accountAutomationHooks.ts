@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import type { AccountTaskSettings,AccountTaskSummary } from './api';
 import { getAccountTaskSettings,runAccountTask,updateAccountTaskSettings } from './accountAutomationApi';
@@ -139,9 +140,15 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
       setSummary(result.summary);
       setForm(stored);
       onSaved(stored);
+      showToast(result.summary.failed > 0
+        ? `任务完成：成功 ${result.summary.success}，失败 ${result.summary.failed}，跳过 ${result.summary.skipped}`
+        : `任务完成：发现 ${result.summary.found} 项，成功 ${result.summary.success}，跳过 ${result.summary.skipped}`,
+      result.summary.failed > 0 ? 'error' : 'success', 2400);
     } catch (/* runError 表示执行错误。 */ runError) {
       if (isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal) && !isAccountTaskAbortError(runError)) {
-        setError(accountTaskErrorMessage(runError, '任务执行失败'));
+        const message = accountTaskErrorMessage(runError, '任务执行失败');
+        setError(message);
+        showToast(message, 'error', 2800);
         setRetryAction(/* 当前回调处理用户交互或异步状态变化。 */ () => /* 当前回调处理用户交互或异步状态变化。 */ () => run(taskType));
       }
     } finally {

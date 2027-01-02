@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import {
 cancelItemPublishBatch,
@@ -281,6 +282,7 @@ export const useItemPublishBatch = (options: ItemPublishBatchOptions): ItemPubli
       if (!isCurrentBatchOperation(request.requestGeneration, request.controller)) return;
       setBatchDetail(detail);
       setBatchPhase(result?.status === 'canceling' || detail.status === 'canceling' ? 'running' : 'done');
+      showToast('已请求取消批量铺货任务', 'success');
     } catch (error: any /* 取消失败错误 */) {
       if (!isCurrentBatchOperation(request.requestGeneration, request.controller)) return;
       alert(error?.message || '取消失败');

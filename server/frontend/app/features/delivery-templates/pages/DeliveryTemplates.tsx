@@ -1,3 +1,4 @@
+import { showToast } from '../../../../shared/browser/toast';
 import { Edit3, FileStack, Plus, Save, Trash2, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -99,6 +100,7 @@ const DeliveryTemplates: React.FC<DeliveryTemplatesProps> = ({ libraryImageChoos
       setEditingID(null);
       setDraft(emptyDraft());
       setEditorOpen(false);
+      showToast(editingID ? '发货模板已更新' : '发货模板已添加', 'success');
     } catch (/* error 是模板保存失败原因。 */ error) {
       alert(`保存发货模板失败：${(error as Error).message}`);
     }
@@ -109,6 +111,7 @@ const DeliveryTemplates: React.FC<DeliveryTemplatesProps> = ({ libraryImageChoos
     if (!confirm('确定删除这个发货模板吗？被自动化规则引用的模板无法删除。')) return;
     try {
       await deleteTemplate(id);
+      showToast('发货模板已删除', 'success');
     } catch (/* error 是模板删除失败原因。 */ error) {
       alert(`删除发货模板失败：${(error as Error).message}`);
     }

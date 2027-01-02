@@ -48,12 +48,26 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
 
   /** 保存时立即给出按下反馈，并在文案缺失时明确告知原因。 */
   const handleSave = (): void => {
+    if (!autoTasksAllowed) {
+      showPaidFeatureHint('自动任务设置');
+      return;
+    }
     if (form.auto_rate_enabled && !form.rate_content.trim()) {
       showToast('请先填写统一好评文案再保存', 'error', 2200);
       return;
     }
     showToast('正在保存…', 'info', 700);
     void save();
+  };
+
+  /** handleRunTask 执行手动任务；免费版点击时明确提示升级而不是静默禁用。 */
+  const handleRunTask = (taskType: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'auto_polish', label: string): void => {
+    if (!autoTasksAllowed) {
+      showPaidFeatureHint(label);
+      return;
+    }
+    showToast(`正在执行${label}…`, 'info', 1200);
+    void run(taskType);
   };
 
   return (
@@ -83,7 +97,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-              <button type="button" disabled={!autoTasksAllowed || running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_rate')}
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '自动评价')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                 {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
               </button>
@@ -153,7 +167,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               </div>
             )}
             <div className="mt-3 flex items-center justify-end">
-              <button type="button" disabled={!autoTasksAllowed || running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_flower')}
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_flower', '立即求花')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-surface-subtle px-3 py-2 text-xs font-extrabold text-ink hover:bg-gray-200/60 disabled:opacity-50">
                 {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
               </button>
@@ -169,7 +183,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <p className="mt-2 text-xs leading-5 text-muted">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
-              <button type="button" disabled={!autoTasksAllowed || running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('receive_flower')}
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                 {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
               </button>
@@ -190,7 +204,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             </label>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">上次完成：{form.last_polish_at ? new Date(form.last_polish_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-              <button type="button" disabled={!autoTasksAllowed || running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => void run('auto_polish')}
+              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_polish', '立即擦亮')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-100 disabled:opacity-50">
                 {running === 'auto_polish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}立即擦亮
               </button>
@@ -219,7 +233,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
           <div className="flex w-full gap-2.5">
             <button type="button" onClick={onClose} disabled={saving || running !== ''}
               className="flex-1 rounded-xl bg-surface-subtle px-5 py-2.5 text-sm font-bold text-ink transition-colors hover:opacity-80 disabled:opacity-50">关闭</button>
-            <button type="button" onClick={handleSave} disabled={!autoTasksAllowed || saving || running !== ''}
+            <button type="button" onClick={handleSave} disabled={saving || running !== ''}
               className="ios-btn-primary flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? '保存中…' : '保存'}
             </button>

@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import {
 clearDefaultReplyRecords,
@@ -452,7 +453,7 @@ export const useRuleActions = ({
 
   // handleToggleAutomation 切换规则启用状态并刷新列表。
   const handleToggleAutomation = useCallback(/* toggleRuleAction 切换自动化规则状态。 */ async (rule: ShippingRule) => {
-    try { await updateShippingRule({ ...rule, enabled: !rule.enabled }); await loadAutomationRules(); } catch (/* error 表示自动化规则状态更新异常。 */ error) { alert('操作失败：' + (error as Error).message); }
+    try { await updateShippingRule({ ...rule, enabled: !rule.enabled }); await loadAutomationRules(); showToast(rule.enabled ? '规则已停用' : '规则已启用', 'success'); } catch (/* error 表示自动化规则状态更新异常。 */ error) { alert('操作失败：' + (error as Error).message); }
   }, [loadAutomationRules]);
 
   // handleResolveRunIssue 处理自动化运行的人工恢复决策。
