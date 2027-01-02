@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import { BellRing, Check, Loader2, Send, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
+import { hasPaidFeature,openLicenseDialog,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
 
 /** ChannelRecord 是通知渠道列表接口返回的脱敏摘要。 */
 interface ChannelRecord {
@@ -47,13 +48,15 @@ const ToggleSwitch: React.FC<{
   checked: boolean;
   onChange: (next: boolean) => void;
   ariaLabel: string;
-}> = ({ checked, onChange, ariaLabel }) => (
+  disabled?: boolean;
+}> = ({ checked, onChange, ariaLabel, disabled }) => (
   <button
     type="button"
     role="switch"
     aria-checked={checked}
     aria-label={ariaLabel}
-    onClick={() => onChange(!checked)}
+    disabled={disabled}
+    onClick={disabled ? undefined : () => onChange(!checked)}
     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-start rounded-full p-0 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand/15 ${
       checked ? 'bg-emerald-500' : 'bg-neutral-300'
     }`}
@@ -92,6 +95,8 @@ const FeishuAlertPage: React.FC = () => {
   const [quietEnabled, setQuietEnabled] = useState(false);
   const [quietStart, setQuietStart] = useState('23:00');
   const [quietEnd, setQuietEnd] = useState('08:00');
+  const license = useLicense();
+  const notifyAllowed = hasPaidFeature(license, PAID_FEATURES.notify);
   const [loading, setLoading] = useState(true);
   // reloadKey 递增后重新执行推送渠道与系统设置的读取副作用。
   const [reloadKey, setReloadKey] = useState(0);
@@ -506,6 +511,14 @@ const FeishuAlertPage: React.FC = () => {
         </div>
       </PageHeader>
 
+      {!notifyAllowed && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+          <div className="font-extrabold">免费版已默认关闭飞书 / 外部消息提醒（收费功能）</div>
+          <p className="mt-0.5">进线、退款与发货的外部渠道推送属于 Pro / Max 商业版；系统通知栏常驻与桌面小组件可免费正常使用。</p>
+          <button type="button" onClick={openLicenseDialog} className="mt-1.5 font-bold text-amber-800 underline">查看授权与套餐 →</button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex h-48 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted" />
@@ -643,7 +656,7 @@ const FeishuAlertPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
               <div className="flex items-center gap-2">
-                <ToggleSwitch checked={enabled} onChange={setEnabled} ariaLabel="启用消息提醒总开关" />
+                <ToggleSwitch checked={notifyAllowed && enabled} onChange={setEnabled} disabled={!notifyAllowed} ariaLabel="启用消息提醒总开关" />
                 <span className="text-xs font-medium text-ink">启用提醒总开关</span>
               </div>
               <div className="flex items-center gap-2">
@@ -658,7 +671,7 @@ const FeishuAlertPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={!notifyAllowed || saving}
                   className="ios-btn-primary inline-flex h-9 items-center gap-1.5 rounded-[9px] px-4 text-xs"
                 >
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}

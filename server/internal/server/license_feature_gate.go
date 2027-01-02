@@ -18,15 +18,19 @@ func licenseFeatureForRequest(r *http.Request) string {
 	case strings.HasPrefix(p, "/api/v1/ai-"),
 		strings.HasPrefix(p, "/api/v1/settings/ai-"),
 		strings.HasPrefix(p, "/api/v1/agent-replies"),
-		strings.HasPrefix(p, "/ai-reply-"),
 		strings.HasPrefix(p, "/ai-models"),
 		strings.HasPrefix(p, "/ai-test"),
 		strings.Contains(p, "/ai-settings"):
 		return license.FeatureAI
-	// 飞书渠道、应用绑定、消息通知记录属于 Pro 功能。
-	case strings.HasPrefix(p, "/api/v1/notifications/"),
-		strings.HasPrefix(p, "/notification-channels"),
-		strings.HasPrefix(p, "/message-notifications"):
+	// AI 回复设置写入属于 Pro 功能；读取允许（免费版按关闭展示）。
+	case (strings.Contains(p, "/ai-reply-settings") || strings.Contains(p, "/settings/ai-reply")) &&
+		(r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete):
+		return license.FeatureAI
+	// 飞书渠道、应用绑定等写入属于 Pro 功能；读取允许（免费版按关闭展示）。
+	case (strings.HasPrefix(p, "/api/v1/notifications/") ||
+		strings.HasPrefix(p, "/notification-channels") ||
+		strings.HasPrefix(p, "/message-notifications")) &&
+		r.Method != http.MethodGet:
 		return license.FeatureNotify
 	// 自动评价、自动求花与每日擦亮的配置/手动执行属于 Pro 功能，读取仍允许。
 	case (strings.HasPrefix(p, "/api/account-tasks") || strings.HasPrefix(p, "/api/v1/account-tasks")) &&

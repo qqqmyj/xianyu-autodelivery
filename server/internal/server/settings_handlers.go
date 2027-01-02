@@ -409,7 +409,7 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, settingsapp.ErrConfigNotFound) {
 			// 未保存配置使用与旧接口一致的默认值。
-			writeJSON(w, http.StatusOK, aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16, AIOmniEnabled: false, AIToolsEnabled: true})
+			writeJSON(w, http.StatusOK, applyFreePlanAIReply(aiReplySettingsResponse{AIEnabled: false, AutoAdjustPriceEnabled: false, MaxDiscountPercent: 10, MaxDiscountAmount: 100, MaxBargainRounds: 3, CustomPrompts: "", AIMode: "bargain_only", PersonaID: "warm_seller", AITemperature: 0.7, ChatContextLimit: 16, AIOmniEnabled: false, AIToolsEnabled: true}))
 			return
 		}
 		if writeSettingsAccountError(w, err) {
@@ -425,9 +425,9 @@ func (s *Server) getAIReply(w http.ResponseWriter, r *http.Request) {
 	// CustomPrompts 仍返回原始提示词文本。
 	// 该响应仅静态化 JSON 结构，不改变存储或校验逻辑。
 	// 旧客户端可以继续直接读取这些字段。
-	writeJSON(w, http.StatusOK, aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled,
+	writeJSON(w, http.StatusOK, applyFreePlanAIReply(aiReplySettingsResponse{CookieID: cfg.CookieID, AIEnabled: cfg.AIEnabled, AutoAdjustPriceEnabled: cfg.AutoAdjustPriceEnabled, MaxDiscountPercent: cfg.MaxDiscountPercent, MaxDiscountAmount: cfg.MaxDiscountAmount, MaxBargainRounds: cfg.MaxBargainRounds, CustomPrompts: cfg.CustomPrompts, AIMode: cfg.AIMode, OrderContextEnabled: cfg.OrderContextEnabled,
 		PersonaID: cfg.PersonaID, PersonaCustom: cfg.PersonaCustom, ShopKnowledge: cfg.ShopKnowledge, AITemperature: cfg.AITemperature, ChatContextLimit: cfg.ChatContextLimit, AIOmniEnabled: cfg.AIOmniEnabled,
-		AIToolsEnabled: cfg.AIToolsEnabled, AIDailyBudget: cfg.AIDailyBudget, AIStreamEnabled: cfg.AIStreamEnabled, AIProtocol: cfg.AIProtocol})
+		AIToolsEnabled: cfg.AIToolsEnabled, AIDailyBudget: cfg.AIDailyBudget, AIStreamEnabled: cfg.AIStreamEnabled, AIProtocol: cfg.AIProtocol}))
 }
 
 // setAIReply 封装setAI回复业务协调。

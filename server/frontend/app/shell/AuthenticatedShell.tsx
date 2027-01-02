@@ -146,6 +146,12 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
   const { hasUnreadChatMessage } = useChatTitleNotification();
 
   useEffect(() => {
+    const openDialog = (): void => setLicenseOpen(true);
+    window.addEventListener('xianyu:open-license', openDialog);
+    return () => window.removeEventListener('xianyu:open-license', openDialog);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     /** nativeVersion 优先读独立 APK 注入的权威版本号，避免内核未注入构建信息时显示 dev/unknown。 */
     const nativeVersion = (() => {

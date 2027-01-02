@@ -4,6 +4,7 @@ import automationapp "xianyu-go/internal/application/automation"
 
 // newApplicationAccountTaskSettingsResponse 将应用层账号任务设置转换为 HTTP DTO。
 func newApplicationAccountTaskSettingsResponse(settings automationapp.AccountTaskSettings) accountTaskSettingsResponse {
+	settings = applyFreePlanAccountTasks(settings)
 	return accountTaskSettingsResponse{
 		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
 		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerTrigger: settings.AutoFlowerTrigger, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,

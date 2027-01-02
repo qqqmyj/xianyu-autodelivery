@@ -80,7 +80,7 @@ type AccountTaskStore struct {
 
 // defaultAccountTaskSettings 封装default账号任务设置业务协调。
 func defaultAccountTaskSettings(cookieID string) AccountTaskSettings {
-	return AccountTaskSettings{CookieID: cookieID, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: true, AutoReceiveFlowerEnabled: true, RateContent: "不错的买家，交易愉快", PolishTime: "03:00"}
+	return AccountTaskSettings{CookieID: cookieID, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: false, AutoReceiveFlowerEnabled: false, RateContent: "不错的买家，交易愉快", PolishTime: "03:00"}
 }
 
 // Get 读取当前值。

@@ -41,6 +41,14 @@ const (
 	// FeatureBatch 表示多店批量配置。
 	FeatureBatch = "batch"
 
+	// 以下为免费版自带功能权限，所有套餐均默认开启。
+	FeatureAutoDelivery = "auto_delivery"
+	FeatureKeywordReply = "keyword_reply"
+	FeatureInventory    = "inventory"
+	FeatureOrders       = "orders"
+	FeatureItems        = "items"
+	FeatureSystemNotify = "system_notify"
+
 	// FreeMaxAccounts 是免费版允许的账号数量。
 	FreeMaxAccounts = 1
 	// ProMaxAccounts 是 Pro 版允许的账号数量。
@@ -127,6 +135,14 @@ func TierMaxAccounts(tier string) int {
 // TierFeatures 返回套餐包含的功能开关。
 func TierFeatures(tier string) map[string]bool {
 	features := map[string]bool{
+		// 免费功能权限：所有套餐（含未激活的免费版）均开放。
+		FeatureAutoDelivery: true,
+		FeatureKeywordReply: true,
+		FeatureInventory:    true,
+		FeatureOrders:       true,
+		FeatureItems:        true,
+		FeatureSystemNotify: true,
+		// 商业版功能：免费版默认全部关闭，激活 Pro / Max 后按套餐开启。
 		FeatureAI:        false,
 		FeatureNotify:    false,
 		FeatureAutoTasks: false,

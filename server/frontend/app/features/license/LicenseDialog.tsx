@@ -1,8 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { BadgeCheck, Check, Copy, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react';
-import { activateLicense, getLicenseStatus } from './api';
-import type { LicenseStatus } from './api';
+import { activateLicense, getLicenseStatus } from '../../../shared/browser/licenseStatus';
+import type { LicenseStatus } from '../../../shared/browser/licenseStatus';
 
 // LicenseDialogProps 描述授权与套餐弹窗的打开状态与关闭回调。
 export interface LicenseDialogProps {
@@ -177,7 +177,28 @@ export const LicenseDialog: React.FC<LicenseDialogProps> = ({ open, onClose }) =
               </div>
 
               <div className="ios-card px-4 py-3.5">
-                <div className="text-[11px] font-bold text-muted">套餐权益</div>
+                <div className="text-[11px] font-bold text-muted">免费功能权限（默认开放）</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    { key: 'auto_delivery', label: '自动发货 / 自动免拼' },
+                    { key: 'keyword_reply', label: '关键词自动回复' },
+                    { key: 'inventory', label: '发货库存' },
+                    { key: 'orders', label: '订单管理' },
+                    { key: 'items', label: '商品管理' },
+                    { key: 'system_notify', label: '系统通知栏与小组件' },
+                  ].map((row) => (
+                    <span key={row.key} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                      <Check className="h-3 w-3" />{row.label}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2.5 text-[11px] leading-4 text-muted">
+                  免费版永久支持 1 个闲鱼账号与上述全部免费功能；下方所有收费功能在免费版默认关闭，激活授权后自动生效。
+                </p>
+              </div>
+
+              <div className="ios-card px-4 py-3.5">
+                <div className="text-[11px] font-bold text-muted">收费功能权益（Pro / Max）</div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {FEATURE_ROWS.map((row) => {
                     const enabled = Boolean(status.features?.[row.key]);

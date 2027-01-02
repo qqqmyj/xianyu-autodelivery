@@ -317,6 +317,8 @@ func (s *Server) listCookieDetails(w http.ResponseWriter, r *http.Request) {
 				tasks = loadedTasks
 			}
 		}
+		// 免费版下收费自动任务开关按关闭展示，不改动已保存数据。
+		tasks = applyFreePlanAccountTasks(tasks)
 		// enabled、statusErr 保存当前账号启用状态及查询错误。
 		enabled, statusErr := s.accountSummaryApplication().StatusOwned(r.Context(), sess.UserID, summary.ID)
 		result = append(result, cookieSummaryResponse{
@@ -381,6 +383,8 @@ func (s *Server) getCookieDetails(w http.ResponseWriter, r *http.Request) {
 			tasks = loadedTasks
 		}
 	}
+	// 免费版下收费自动任务开关按关闭展示，不改动已保存数据。
+	tasks = applyFreePlanAccountTasks(tasks)
 	// enabled、statusErr 保存当前账号启用状态及查询错误。
 	enabled, statusErr := s.accountSummaryApplication().StatusOwned(r.Context(), sess.UserID, cid)
 	writeJSON(w, http.StatusOK, cookieDetailResponse{

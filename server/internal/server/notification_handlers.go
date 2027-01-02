@@ -174,7 +174,7 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request) {
 		writeInternalErr(w, r, http.StatusInternalServerError, "查询失败", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, newNotificationChannelResponses(chs))
+	writeJSON(w, http.StatusOK, applyFreePlanNotificationChannels(newNotificationChannelResponses(chs)))
 }
 
 // createChannel 封装create渠道业务协调。

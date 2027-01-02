@@ -254,6 +254,18 @@ func FeatureName(feature string) string {
 		return "账单统计"
 	case FeatureBatch:
 		return "多店批量配置"
+	case FeatureAutoDelivery:
+		return "自动发货"
+	case FeatureKeywordReply:
+		return "关键词自动回复"
+	case FeatureInventory:
+		return "发货库存"
+	case FeatureOrders:
+		return "订单管理"
+	case FeatureItems:
+		return "商品管理"
+	case FeatureSystemNotify:
+		return "系统通知栏与桌面小组件"
 	default:
 		return "该功能"
 	}

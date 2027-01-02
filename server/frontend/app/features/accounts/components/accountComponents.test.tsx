@@ -7,6 +7,15 @@ import { AccountCard } from './AccountCard';
 import { AccountDeleteDialog } from './AccountDeleteDialog';
 import { AccountQRCodeModal } from './AccountQRCodeModal';
 
+// 组件测试按已授权 Pro 状态渲染，验证收费功能解锁后的交互。
+vi.mock('../../../../shared/browser/licenseStatus', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../../shared/browser/licenseStatus')>();
+  return {
+    ...actual,
+    useLicense: () => ({ features: { ai: true, auto_tasks: true, notify: true, billing: true } }),
+  };
+});
+
 // accountFixture 是账号组件测试使用的最小非敏感账号摘要。
 const accountFixture = {
   id: 'account-1',

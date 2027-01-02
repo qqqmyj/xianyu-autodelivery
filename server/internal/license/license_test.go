@@ -213,3 +213,29 @@ func TestGlobalActiveHelpers(t *testing.T) {
 		t.Fatalf("pro manager gating wrong: limit=%d ai=%v", AccountLimit(), HasFeature(FeatureAI))
 	}
 }
+
+func TestFreeFeaturesAlwaysEnabledAndPaidOffByDefault(t *testing.T) {
+	free := TierFeatures(TierFree)
+	for _, feature := range []string{FeatureAutoDelivery, FeatureKeywordReply, FeatureInventory, FeatureOrders, FeatureItems, FeatureSystemNotify} {
+		if !free[feature] {
+			t.Fatalf("free feature %s should be enabled", feature)
+		}
+		if FeatureName(feature) == "该功能" {
+			t.Fatalf("free feature %s should have a display name", feature)
+		}
+	}
+	for _, feature := range []string{FeatureAI, FeatureNotify, FeatureAutoTasks, FeatureBilling, FeatureBatch} {
+		if free[feature] {
+			t.Fatalf("paid feature %s must be off by default on free tier", feature)
+		}
+	}
+	pro := TierFeatures(TierPro)
+	for _, feature := range []string{FeatureAI, FeatureNotify, FeatureAutoTasks, FeatureBilling} {
+		if !pro[feature] {
+			t.Fatalf("pro should enable %s", feature)
+		}
+	}
+	if pro[FeatureBatch] {
+		t.Fatal("batch should be Max-only")
+	}
+}
