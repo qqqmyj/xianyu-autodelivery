@@ -99,6 +99,16 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
                 <MessageCircle className="h-3 w-3" strokeWidth={2.1} />{account.rate_trigger === 'confirmed' ? '自动评价·即评' : '自动评价·买家评后'}
               </span>
             )}
+            {account.flower_thanks_enabled && (
+              <span className="tag-pill bg-success-600 text-white" title="收到买家小红花后自动回复感谢，文案可在自动任务里自定义">
+                <Heart className="h-3 w-3" strokeWidth={2.4} />感谢·收花
+              </span>
+            )}
+            {account.rate_thanks_enabled && (
+              <span className="tag-pill bg-accent-600 text-white" title="买家完成评价后自动回复感谢，文案可在自动任务里自定义">
+                <MessageCircle className="h-3 w-3" strokeWidth={2.4} />感谢·评价
+              </span>
+            )}
             {account.auto_polish_enabled && <span className="tag-pill bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
             {account.proxy_id ? (
               account.proxy_summary?.kill_switched ? (

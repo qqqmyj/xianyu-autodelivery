@@ -91,6 +91,17 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(screen.queryByText('自动评价·即评')).toBeNull();
   });
 
+  test('开启感谢回复后账号卡片展示感谢标签，收花与评价样式可区分', () => {
+    // view 是同时开启两种感谢的卡片渲染。
+    const view = render(<AccountCard account={{ ...accountFixture, flower_thanks_enabled: true, rate_thanks_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('感谢·收花').className).toContain('bg-success-600');
+    expect(screen.getByText('感谢·评价').className).toContain('bg-accent-600');
+    // 关闭后两个标签都消失。
+    view.rerender(<AccountCard account={{ ...accountFixture, flower_thanks_enabled: false, rate_thanks_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.queryByText('感谢·收花')).toBeNull();
+    expect(screen.queryByText('感谢·评价')).toBeNull();
+  });
+
   test('在线聊天入口在账号启用时转发账号标识，停用时不可点击', /* 当前回调验证聊天入口的启用条件和账号标识交接。 */ () => {
     // onOpenChat 是账号→聊天跳转测试替身。
     const onOpenChat = vi.fn();

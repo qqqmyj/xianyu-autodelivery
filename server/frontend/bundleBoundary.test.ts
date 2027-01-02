@@ -8,7 +8,7 @@ const staticRoot = resolve(__dirname, '../internal/webui/static');
 const indexHtml = readFileSync(resolve(staticRoot, 'index.html'), 'utf8');
 // PAGE_CHUNK_BUDGETS 定义当前 7 个开源核心页面动态分片允许的原始字节上限（按实际构建体积留少量余量）。
 const PAGE_CHUNK_BUDGETS: Record<string, number> = {
-  AccountList: 112 * 1024,
+  AccountList: 116 * 1024,
   OrderList: 52 * 1024,
   CardList: 60 * 1024,
   ItemList: 78 * 1024,

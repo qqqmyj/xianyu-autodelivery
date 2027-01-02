@@ -16,6 +16,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.8.0", "versionCode 148 · 2027-01-02",
+                    "· 账号卡片新增感谢标签：「感谢·收花」绿色实底、「感谢·评价」紫色实底，与其他浅色标签一眼区分\\n"
+                    + "· 感谢标签与 v1.7.9 的两个感谢回复开关联动，开启即显示、关闭即消失，长按可查看说明\\n"
+                    + "· AccountList 分片预算上调至 116 KiB 并在测试中固化"},
             {"v1.7.9", "versionCode 147 · 2027-01-02",
                     "· 新增「收到花后自动回复感谢」：买家送小红花后自动在会话里回一句谢谢，可自定义文案；与自动收花开关互相独立\n"
                     + "· 新增「买家评价后自动回复感谢」：识别到买家完成评价后自动回复感谢，可自定义文案；与自动回评开关互相独立\n"
