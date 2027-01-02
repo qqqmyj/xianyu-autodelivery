@@ -6,7 +6,11 @@ import { buildAccountTaskDefaults } from '../accountAutomationState';
 import type { AccountDetail } from '../models';
 
 // formStateRef 保存测试使用的账号任务设置草稿，供 mock 的 hook 在渲染时读取。
-const { formStateRef, runMock } = vi.hoisted(() => ({ formStateRef: { current: null as any }, runMock: vi.fn(async () => undefined) }));
+const { formStateRef, runMock, runFeedback } = vi.hoisted(() => ({
+  formStateRef: { current: null as any },
+  runMock: vi.fn(async () => undefined),
+  runFeedback: { summary: null as any, task: '' as any },
+}));
 
 vi.mock('../accountAutomationHooks', () => ({
   useAccountAutomation: () => ({
@@ -16,7 +20,8 @@ vi.mock('../accountAutomationHooks', () => ({
     saved: false,
     running: '',
     error: '',
-    summary: null,
+    summary: runFeedback.summary,
+    summaryTask: runFeedback.task,
     retryAvailable: false,
     setForm: vi.fn(),
     save: vi.fn(async () => undefined),
@@ -41,6 +46,8 @@ const accountFixture = { id: 'account-1', nickname: '测试账号', enabled: tru
 describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证感谢回复区块的折叠与展开行为。 */ () => {
   beforeEach(() => {
     formStateRef.current = buildAccountTaskDefaults(accountFixture);
+    runFeedback.summary = null;
+    runFeedback.task = '';
   });
 
   afterEach(() => {
@@ -83,6 +90,34 @@ describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证�
     fireEvent.click(screen.getByText('收到花后回复感谢'));
     expect(screen.getByLabelText('收到花后感谢').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByLabelText('收花感谢文案')).toBeTruthy();
+  });
+
+  test('批量评价完成后展示成功、失败、跳过统计与成功提示', () => {
+    runFeedback.task = 'auto_rate';
+    runFeedback.summary = { task_type: 'auto_rate', found: 3, success: 2, failed: 1, skipped: 1, message: '' };
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const feedback = screen.getByTestId('task-run-feedback');
+    expect(feedback.textContent).toContain('批量评价部分失败');
+    expect(feedback.textContent).toContain('成功 2');
+    expect(feedback.textContent).toContain('失败 1');
+    expect(feedback.textContent).toContain('跳过 1');
+    expect(feedback.textContent).toContain('有 1 项失败');
+  });
+
+  test('批量提醒收货无待处理订单时展示原因与引导文案', () => {
+    runFeedback.task = 'remind_confirm';
+    runFeedback.summary = { task_type: 'remind_confirm', found: 0, success: 0, failed: 0, skipped: 0, message: '' };
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const feedback = screen.getByTestId('task-run-feedback');
+    expect(feedback.textContent).toContain('批量提醒收货无需执行');
+    expect(feedback.textContent).toContain('暂无可提醒的订单');
+  });
+
+  test('批量任务存在失败原因时展示后端返回的具体原因', () => {
+    runFeedback.task = 'receive_flower';
+    runFeedback.summary = { task_type: 'receive_flower', found: 2, success: 1, failed: 1, skipped: 0, message: '接口限流，请稍后重试' };
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByTestId('task-run-feedback').textContent).toContain('失败原因：接口限流，请稍后重试');
   });
 
   test('评价时机与求花时机的选中项使用柔和浅色描边', /* 当前回调验证时机分段控件与账号卡片标签配色一致。 */ () => {

@@ -1,9 +1,10 @@
-import { BellRing,CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
+import { AlertCircle,BellRing,CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Info,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
 import React,{ useEffect,useRef,useState } from 'react';
 import { showToast } from '../../../../shared/browser/toast';
 import { hasPaidFeature,refreshLicenseStatus,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
 import { AccountDetail,AccountTaskSettings } from '../api';
 import { useAccountAutomation } from '../accountAutomationHooks';
+import { accountTaskEmptyHint,accountTaskLabel } from '../accountAutomationState';
 
 interface Props {
   /** account 表示账号。 */ account: AccountDetail;
@@ -22,7 +23,7 @@ const Toggle: React.FC<{/** checked 表示开关当前是否选中。 */ checked
 // AccountAutomationModal 渲染账号自动化设置弹窗。
 const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) => {
   // automationState 是账号任务 feature Hook 提供的表单和动作状态。
-  const { form, loading, saving, saved, running, error, summary, retryAvailable, setForm, save, run, retry } = useAccountAutomation({ account, onSaved });
+  const { form, loading, saving, saved, running, error, summary, summaryTask, retryAvailable, setForm, save, run, retry } = useAccountAutomation({ account, onSaved });
   // license 保存本机授权状态；收费自动任务在免费版默认关闭且不可开启。
   const license = useLicense();
   const autoTasksAllowed = hasPaidFeature(license, PAID_FEATURES.autoTasks);
@@ -369,11 +370,40 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             </div>
           </section>
 
-          {summary && (
-            <div className="rounded-xl border border-sky-100 bg-sky-50 px-3.5 py-2.5 text-xs leading-5 text-sky-900">
-              本次发现 {summary.found} 项，成功 {summary.success}，失败 {summary.failed}，跳过 {summary.skipped}。{summary.message || ''}
-            </div>
-          )}
+          {summary && (() => {
+            const label = accountTaskLabel(summaryTask);
+            const failed = summary.failed > 0;
+            const empty = summary.found === 0;
+            const tone = failed
+              ? 'border-warning-200 bg-warning-50 text-warning-800'
+              : empty
+                ? 'border-line bg-surface-subtle text-slate-700'
+                : 'border-success-200 bg-success-50 text-success-800';
+            const headline = failed ? `${label}部分失败` : empty ? `${label}无需执行` : `${label}完成`;
+            return (
+              <div role="status" data-testid="task-run-feedback" className={`rounded-xl border px-3.5 py-3 text-xs leading-5 ${tone}`}>
+                <div className="flex items-center gap-2">
+                  {failed ? <AlertCircle className="h-4 w-4 shrink-0" /> : empty ? <Info className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                  <span className="min-w-0 flex-1 font-extrabold">{headline}</span>
+                  <span className="shrink-0 text-[11px] opacity-80">共发现 {summary.found} 项</span>
+                </div>
+                {!empty && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className="rounded-lg bg-surface/70 px-2 py-0.5 font-bold ring-1 ring-inset ring-success-300">成功 {summary.success}</span>
+                    <span className={`rounded-lg bg-surface/70 px-2 py-0.5 font-bold ring-1 ring-inset ${failed ? 'ring-warning-300' : 'ring-line'}`}>失败 {summary.failed}</span>
+                    <span className="rounded-lg bg-surface/70 px-2 py-0.5 font-bold ring-1 ring-inset ring-line">跳过 {summary.skipped}</span>
+                  </div>
+                )}
+                <p className="mt-2 text-[11px] leading-4">
+                  {empty
+                    ? accountTaskEmptyHint(summaryTask || 'auto_rate', form)
+                    : failed
+                      ? (summary.message ? `失败原因：${summary.message}` : `有 ${summary.failed} 项失败，已记录运行日志，可稍后重试或在运行记录查看详情。`)
+                      : `本次处理 ${summary.success} 项，跳过 ${summary.skipped} 项。`}
+                </p>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="modal-footer">

@@ -25,6 +25,8 @@ export type AccountAutomationState = {
   running: '' | AccountTaskType;
   /** 最近一次任务统计。 */
   summary: AccountTaskSummary | null;
+  /** 最近一次任务统计所属的任务类型，用于在弹窗内展示对应名称的结果反馈。 */
+  summaryTask: '' | AccountTaskType;
   /** 当前错误信息。 */
   error: string;
   /** 是否存在可重试动作。 */

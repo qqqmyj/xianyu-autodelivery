@@ -2,7 +2,7 @@ import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import type { AccountTaskSettings,AccountTaskSummary } from './api';
 import { getAccountTaskSettings,runAccountTask,updateAccountTaskSettings } from './accountAutomationApi';
-import { accountTaskErrorMessage,buildAccountTaskDefaults,canStartAccountTask,isAccountTaskAbortError,isCurrentAccountTaskRequest } from './accountAutomationState';
+import { accountTaskEmptyHint,accountTaskErrorMessage,accountTaskLabel,buildAccountTaskDefaults,canStartAccountTask,isAccountTaskAbortError,isCurrentAccountTaskRequest } from './accountAutomationState';
 import type { AccountAutomationOptions,AccountAutomationState,AccountTaskType } from './accountAutomationTypes';
 
 /** AccountAutomation Hook 的完整返回值。 */
@@ -35,6 +35,8 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
   const [error, setError] = useState('');
   // summary 保存最近一次任务执行统计。
   const [summary, setSummary] = useState<AccountTaskSummary | null>(null);
+  // summaryTask 保存最近一次统计对应的任务类型，供弹窗显示「批量评价完成」等结果反馈。
+  const [summaryTask, setSummaryTask] = useState<'' | AccountTaskType>('');
   // retryAction 保存最近一次失败动作。
   const [retryAction, setRetryAction] = useState<(() => Promise<void>) | null>(null);
   // requestSequence 隔离账号切换后的旧响应。
@@ -51,6 +53,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     requestController.current = controller;
     setForm(buildAccountTaskDefaults(account));
     setSummary(null);
+    setSummaryTask('');
     setError('');
     setSaving(false);
     setSaved(false);
@@ -133,6 +136,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     setSaved(false);
     setError('');
     setSummary(null);
+    setSummaryTask('');
     setRetryAction(null);
     try {
       await updateAccountTaskSettings(account.id, form, { signal: controller.signal });
@@ -142,28 +146,21 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
       const stored = await getAccountTaskSettings(account.id, { signal: controller.signal });
       if (!isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal)) return;
       setSummary(result.summary);
+      setSummaryTask(taskType);
       setForm(stored);
       onSaved(stored);
-      const emptyHint: Record<AccountTaskType, string> = {
-        auto_rate: form.rate_trigger === 'confirmed'
-          ? '暂无待评价订单'
-          : '暂无待评价订单：评价时机为「买家评价后」，买家写完评价后会自动回评；可在上方切换为「确认收货后」立即评价',
-        auto_flower: '暂无待求花订单：请先在订单管理中同步订单，并检查求花时机',
-        receive_flower: '暂无可收花的订单：批量收花仅处理本地已同步的已发货/已确认收货订单，且同一订单只处理一次',
-        remind_confirm: '暂无可提醒的订单：仅处理已发货且未确认收货、当天尚未提醒过的本地订单',
-        auto_polish: '今日已擦亮或尚未到执行时间',
-      };
+      const label = accountTaskLabel(taskType);
       const toastText = result.summary.found === 0
-        ? emptyHint[taskType]
+        ? `${label}未执行：${accountTaskEmptyHint(taskType, form)}`
         : result.summary.failed > 0
-          ? `任务完成：成功 ${result.summary.success}，失败 ${result.summary.failed}，跳过 ${result.summary.skipped}`
-          : `任务完成：发现 ${result.summary.found} 项，成功 ${result.summary.success}，跳过 ${result.summary.skipped}`;
-      showToast(toastText, result.summary.failed > 0 ? 'error' : 'success', result.summary.found === 0 ? 3200 : 2400);
+          ? `${label}完成：成功 ${result.summary.success}，失败 ${result.summary.failed}，跳过 ${result.summary.skipped}`
+          : `${label}完成：发现 ${result.summary.found} 项，成功 ${result.summary.success}，跳过 ${result.summary.skipped}`;
+      showToast(toastText, result.summary.failed > 0 ? 'error' : 'success', result.summary.found === 0 ? 3600 : 3200);
     } catch (/* runError 表示执行错误。 */ runError) {
       if (isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal) && !isAccountTaskAbortError(runError)) {
         const message = accountTaskErrorMessage(runError, '任务执行失败');
         setError(message);
-        showToast(message, 'error', 2800);
+        showToast(`${accountTaskLabel(taskType)}失败：${message}`, 'error', 3200);
         setRetryAction(/* 当前回调处理用户交互或异步状态变化。 */ () => /* 当前回调处理用户交互或异步状态变化。 */ () => run(taskType));
       }
     } finally {
@@ -176,5 +173,5 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
     if (retryAction) await retryAction();
   }, [retryAction]);
 
-  return { form, loading, saving, saved, running, summary, error, retryAvailable: retryAction !== null, setForm: updateForm, save, run, retry };
+  return { form, loading, saving, saved, running, summary, summaryTask, error, retryAvailable: retryAction !== null, setForm: updateForm, save, run, retry };
 };
