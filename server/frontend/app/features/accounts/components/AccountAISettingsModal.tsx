@@ -7,7 +7,7 @@ import { CUSTOM_PERSONA_TEMPLATE, PERSONA_OPTIONS, PREVIEW_QUESTIONS, SHOP_KNOWL
 import { AIEnhancementPanel } from './AIEnhancementPanel';
 import { LearnKnowledgeModal } from './LearnKnowledgeModal';
 import { showToast } from '../../../../shared/browser/toast';
-import { hasPaidFeature,openLicenseDialog,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
+import { hasPaidFeature,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
 
 // AccountAISettingsModalProps 描述账号 AI 设置弹窗需要的状态和回调。
 export interface AccountAISettingsModalProps {
@@ -34,8 +34,11 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
   const aiAllowed = hasPaidFeature(license, PAID_FEATURES.ai);
   // updateSettings 使用最新草稿合并单个 AI 字段变化。
   const updateSettings = (patch: Partial<AIReplySettings>) => onChange({ ...settings, ...patch });
-  // handleEnabledChange 切换 AI 自动回复开关。
-  const handleEnabledChange = () => updateSettings(settings.ai_enabled ? { ai_enabled: false, auto_adjust_price_enabled: false } : { ai_enabled: true });
+  // handleEnabledChange 切换 AI 自动回复开关；未授权时只提示不开启。
+  const handleEnabledChange = () => {
+    if (!aiAllowed) { showPaidFeatureHint('AI 智能回复'); return; }
+    updateSettings(settings.ai_enabled ? { ai_enabled: false, auto_adjust_price_enabled: false } : { ai_enabled: true });
+  };
   // handleAutoAdjustChange 切换真实订单自动改价开关，AI 议价关闭时不允许单独开启。
   const handleAutoAdjustChange = () => {
     if (!settings.ai_enabled) return;
@@ -146,19 +149,12 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
         </div>
 
         <div className="modal-body space-y-3 pb-6">
-          {!aiAllowed && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 text-amber-900">
-              <div className="font-extrabold">免费版已默认关闭 AI 助手（收费功能）</div>
-              <p className="mt-0.5">AI 智能回复、全能 AI 与从聊天记录学习属于 Pro / Max 商业版；关键词自动回复与默认回复可免费正常使用。</p>
-              <button type="button" onClick={openLicenseDialog} className="mt-1.5 font-bold text-amber-800 underline">查看授权与套餐 →</button>
-            </div>
-          )}
           <div className="ios-card flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-bold text-ink"><Bot className="w-4 h-4 shrink-0 text-emerald-500" />启用 AI 自动回复</div>
               <div className="mt-0.5 text-xs text-muted">直连你配置的大模型自由回复买家消息</div>
             </div>
-            <button type="button" disabled={!aiAllowed} onClick={aiAllowed ? handleEnabledChange : undefined} className={switchClass(settings.ai_enabled, !aiAllowed)} aria-label="切换 AI 自动回复">
+            <button type="button" onClick={handleEnabledChange} className={switchClass(settings.ai_enabled, !aiAllowed)} aria-label="切换 AI 自动回复">
               <span className={knobClass(settings.ai_enabled)} />
             </button>
           </div>

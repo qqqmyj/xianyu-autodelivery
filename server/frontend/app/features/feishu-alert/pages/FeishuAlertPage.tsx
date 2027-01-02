@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSoftRefresh } from '../../../../shared/browser/softRefresh';
 import { BellRing, Check, Loader2, Send, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '../../../../shared/ui/PageHeader';
-import { hasPaidFeature,openLicenseDialog,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
+import { hasPaidFeature,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
 
 /** ChannelRecord 是通知渠道列表接口返回的脱敏摘要。 */
 interface ChannelRecord {
@@ -511,14 +511,6 @@ const FeishuAlertPage: React.FC = () => {
         </div>
       </PageHeader>
 
-      {!notifyAllowed && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
-          <div className="font-extrabold">免费版已默认关闭飞书 / 外部消息提醒（收费功能）</div>
-          <p className="mt-0.5">进线、退款与发货的外部渠道推送属于 Pro / Max 商业版；系统通知栏常驻与桌面小组件可免费正常使用。</p>
-          <button type="button" onClick={openLicenseDialog} className="mt-1.5 font-bold text-amber-800 underline">查看授权与套餐 →</button>
-        </div>
-      )}
-
       {loading ? (
         <div className="flex h-48 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted" />
@@ -656,7 +648,7 @@ const FeishuAlertPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
               <div className="flex items-center gap-2">
-                <ToggleSwitch checked={notifyAllowed && enabled} onChange={setEnabled} disabled={!notifyAllowed} ariaLabel="启用消息提醒总开关" />
+                <ToggleSwitch checked={notifyAllowed && enabled} onChange={next => { if (!notifyAllowed) { showPaidFeatureHint('飞书 / 外部消息提醒'); return; } setEnabled(next); }} ariaLabel="启用消息提醒总开关" />
                 <span className="text-xs font-medium text-ink">启用提醒总开关</span>
               </div>
               <div className="flex items-center gap-2">

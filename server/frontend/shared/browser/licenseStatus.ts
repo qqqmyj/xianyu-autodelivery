@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { del, get, post } from '../http/client';
+import { showToast } from './toast';
 
 // LicenseStatus 是后端返回的离线授权状态与账号用量。
 export interface LicenseStatus {
@@ -89,4 +90,9 @@ export const hasPaidFeature = (status: LicenseStatus | null, feature: string): b
 /** 打开「授权与套餐」弹窗。 */
 export const openLicenseDialog = (): void => {
   window.dispatchEvent(new Event('xianyu:open-license'));
+};
+
+/** 免费版尝试开启收费功能时的统一提示；平时不主动打扰。 */
+export const showPaidFeatureHint = (featureName: string): void => {
+  showToast(`${featureName}属于 Pro / Max 商业版，请在「更多 → 授权与套餐」激活授权后使用`, 'info', 3200);
 };
