@@ -210,8 +210,8 @@ public class MenuSheet {
         final int cardBg = ThemeUtil.card(act);
         final int textColor = ThemeUtil.text(act);
         final int muted = ThemeUtil.muted(act);
-        final int border = Color.parseColor(dark ? "#38383A" : "#D8D8DC");
-        final int accentMain = Color.parseColor(dark ? "#0A84FF" : "#007AFF");
+        final int border = Color.parseColor(dark ? "#3A3A3C" : "#D1D1D6");
+        final int accentMain = Color.parseColor(dark ? "#3AA5FF" : "#1A66E6");
 
         StringBuilder rows = new StringBuilder();
         for (int i = 0; i < items.length; i++) {
@@ -253,14 +253,15 @@ public class MenuSheet {
         }
 
         String sheetStyle = "background:" + hex(cardBg) + ";border-top:1px solid " + hex(border)
-                + ";box-shadow:0 -8px 28px rgba(0,0,0,.35)";
+                + ";box-shadow:0 -18px 50px -20px rgba(0,0,0,.38)";
         String html = "<div class='sheet' id='sheet' style='" + sheetStyle + "'>"
-                + "<div class='header'><span class='bar' style='background:" + hex(accentMain) + "'></span>"
+                + "<div class='grabber'><span></span></div>"
+                + "<div class='header'>"
                 + "<span class='title' style='color:" + hex(textColor) + "'>" + esc(title) + "</span>"
-                + "<span class='close' style='color:" + hex(muted) + "'>✕</span></div>"
+                + "<span class='close' style='color:" + hex(accentMain) + "'>完成</span></div>"
                 + "<div id='list'>" + rows + "</div>"
                 + "<div class='cancel' style='border-top:1px solid " + hex(border)
-                + ";color:" + hex(muted) + "'>取消</div>"
+                + ";color:" + hex(accentMain) + "'>取消</div>"
                 + "</div>";
         final String script = "document.body.style.color=" + js(hex(textColor))
                 + ";window.setMenu(" + js(html) + ");";
@@ -284,24 +285,26 @@ public class MenuSheet {
             + "font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}"
             + "body{display:flex;align-items:flex-end;justify-content:center}"
             + ".sheet{width:100%;max-height:80vh;display:flex;flex-direction:column;"
-            + "border-radius:20px 20px 0 0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}"
-            + ".header{display:flex;align-items:center;padding:14px 16px 12px;gap:10px}"
-            + ".bar{width:4px;height:16px;border-radius:3px;flex:none}"
-            + ".title{flex:1;font-size:15px;font-weight:700}"
-            + ".close{font-size:18px;padding:2px 8px;cursor:pointer}"
-            + "#list{overflow-y:auto;max-height:66vh}"
-            + ".group{font-size:11px;font-weight:700;letter-spacing:.4px;padding:11px 14px 5px}"
-            + ".item{display:flex;align-items:center;min-height:56px;padding:8px 14px;gap:12px;cursor:pointer}"
+            + "border-radius:28px 28px 0 0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}"
+            + ".grabber{display:flex;justify-content:center;padding:8px 0 2px}"
+            + ".grabber span{width:36px;height:5px;border-radius:999px;background:rgba(142,142,147,.42)}"
+            + ".header{display:flex;align-items:center;padding:10px 16px 12px;gap:10px}"
+            + ".title{flex:1;font-size:17px;font-weight:700;letter-spacing:-.02em}"
+            + ".close{font-size:15px;font-weight:600;padding:4px 8px;cursor:pointer}"
+            + "#list{overflow-y:auto;max-height:64vh}"
+            + ".group{font-size:12px;font-weight:600;letter-spacing:.2px;padding:12px 16px 6px}"
+            + ".item{display:flex;align-items:center;min-height:56px;padding:8px 16px;gap:12px;cursor:pointer;position:relative}"
+            + ".item+.item:before{content:'';position:absolute;top:0;left:64px;right:0;height:1px;background:rgba(142,142,147,.24)}"
             + ".item:active{background:var(--press)}"
-            + ".badge{width:34px;height:34px;border-radius:10px;flex:none;display:flex;"
-            + "align-items:center;justify-content:center;font-size:12px;font-weight:700}"
+            + ".badge{width:36px;height:36px;border-radius:11px;flex:none;display:flex;"
+            + "align-items:center;justify-content:center;font-size:13px;font-weight:600}"
             + ".texts{flex:1;min-width:0}"
-            + ".main{font-size:13.5px;line-height:1.35}"
-            + ".sub{font-size:10.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
-            + ".state{font-size:10.5px;padding:3px 8px;border-radius:8px;flex:none}"
-            + ".arrow{color:#94A3B8;font-size:19px;padding-left:2px;flex:none}"
-            + ".cancel{text-align:center;padding:13px;font-size:13.5px;cursor:pointer}"
-            + ".cancel:active{opacity:.7}"
+            + ".main{font-size:15px;font-weight:500;line-height:1.35}"
+            + ".sub{font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+            + ".state{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;flex:none}"
+            + ".arrow{color:#98989D;font-size:19px;padding-left:2px;flex:none}"
+            + ".cancel{text-align:center;padding:14px;font-size:16px;font-weight:600;cursor:pointer}"
+            + ".cancel:active{opacity:.65}"
             + "</style></head><body>"
             + "<script>"
             + "window.setMenu=function(h){document.body.innerHTML=h;"

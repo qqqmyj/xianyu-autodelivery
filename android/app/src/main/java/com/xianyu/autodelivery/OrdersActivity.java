@@ -61,6 +61,7 @@ public class OrdersActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this);
         buildUi();
         load(null);
     }
@@ -73,22 +74,22 @@ public class OrdersActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.parseColor("#0F172A"));
+        bar.setBackgroundColor(ThemeUtil.bar(this));
         bar.setPadding(dp(8), 0, dp(8), 0);
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(ThemeUtil.tintText(this));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(10), dp(12));
         back.setOnClickListener(v -> finish());
         TextView title = new TextView(this);
         title.setText("发货明细");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextColor(ThemeUtil.text(this));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(null, Typeface.BOLD);
         filterBtn = new TextView(this);
         filterBtn.setText("全部");
-        filterBtn.setTextColor(Color.parseColor("#38BDF8"));
+        filterBtn.setTextColor(ThemeUtil.tintText(this));
         filterBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         filterBtn.setPadding(dp(10), dp(10), dp(6), dp(10));
         filterBtn.setOnClickListener(v -> {
@@ -97,7 +98,7 @@ public class OrdersActivity extends Activity {
         });
         syncBtn = new TextView(this);
         syncBtn.setText("同步");
-        syncBtn.setTextColor(Color.parseColor("#38BDF8"));
+        syncBtn.setTextColor(ThemeUtil.tintText(this));
         syncBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         syncBtn.setPadding(dp(6), dp(10), dp(8), dp(10));
         syncBtn.setOnClickListener(v -> syncOrders(false));
@@ -416,7 +417,7 @@ public class OrdersActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(ThemeUtil.card(this));
         bg.setCornerRadius(dp(10));
-        bg.setStroke(1, Color.parseColor(ThemeUtil.isDark(this) ? "#334155" : "#E2E8F0"));
+        bg.setStroke(1, Color.parseColor(ThemeUtil.isDark(this) ? "#3A3A3C" : "#D1D1D6"));
         c.setBackground(bg);
         c.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -451,7 +452,7 @@ public class OrdersActivity extends Activity {
         if (!amount.isEmpty()) {
             TextView price = new TextView(this);
             price.setText("¥" + amount);
-            price.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#38BDF8" : "#0284C7"));
+            price.setTextColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3AA5FF" : "#0A6FE0"));
             price.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             price.setTypeface(null, Typeface.BOLD);
             price.setPadding(dp(8), 0, 0, 0);
@@ -464,7 +465,7 @@ public class OrdersActivity extends Activity {
         String shipped = o.optBoolean("system_shipped", false) ? " · 自动发货" : "";
         line2.setText("状态：" + statusZh(status) + shipped
                 + (created.isEmpty() ? "" : "   " + created));
-        line2.setTextColor(isBad(status) ? Color.parseColor("#F87171") : ThemeUtil.muted(this));
+        line2.setTextColor(isBad(status) ? Color.parseColor("#FF453A") : ThemeUtil.muted(this));
         line2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         line2.setPadding(0, dp(4), 0, 0);
         info.addView(line2);
@@ -472,7 +473,7 @@ public class OrdersActivity extends Activity {
 
         final ImageView thumb = new ImageView(this);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        thumb.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#334155" : "#E2E8F0"));
+        thumb.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3A3A3C" : "#D1D1D6"));
         if (Build.VERSION.SDK_INT >= 21) {
             thumb.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, android.graphics.Outline outline) {
@@ -595,7 +596,7 @@ public class OrdersActivity extends Activity {
             row.setPadding(dp(4), dp(12), dp(4), dp(12));
             if (i > 0) {
                 View divider = new View(this);
-                divider.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#334155" : "#E2E8F0"));
+                divider.setBackgroundColor(Color.parseColor(ThemeUtil.isDark(this) ? "#3A3A3C" : "#D1D1D6"));
                 box.addView(divider, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, 1));
             }

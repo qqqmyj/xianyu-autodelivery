@@ -45,6 +45,7 @@ public class DeliverySafetyActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this, true);
         buildUi();
         runCheck();
     }
@@ -57,11 +58,11 @@ public class DeliverySafetyActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.parseColor("#0F172A"));
+        bar.setBackgroundColor(Color.parseColor("#1C1C1E"));
         bar.setPadding(dp(8), 0, dp(12), 0);
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(Color.parseColor("#3AA5FF"));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(12), dp(12));
         back.setOnClickListener(v -> finish());
@@ -118,7 +119,7 @@ public class DeliverySafetyActivity extends Activity {
         TextView apply = new TextView(this);
         apply.setText("一键套用安全凭证");
         apply.setTextColor(Color.WHITE);
-        apply.setBackgroundColor(Color.parseColor("#0284C7"));
+        apply.setBackgroundColor(Color.parseColor("#0A6FE0"));
         apply.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         apply.setGravity(Gravity.CENTER);
         apply.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -141,7 +142,7 @@ public class DeliverySafetyActivity extends Activity {
         lp.bottomMargin = dp(8);
         TextView t = new TextView(this);
         t.setText((risky ? "⚠ " : "✓ ") + title);
-        t.setTextColor(Color.parseColor(risky ? "#F59E0B" : "#16A34A"));
+        t.setTextColor(Color.parseColor(risky ? "#FF9F0A" : "#248A3D"));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         t.setTypeface(null, Typeface.BOLD);
         card.addView(t);
@@ -222,7 +223,7 @@ public class DeliverySafetyActivity extends Activity {
         resultBox.removeAllViews();
         if (error != null) {
             summary.setText("检查失败：" + error);
-            summary.setTextColor(Color.parseColor("#F87171"));
+            summary.setTextColor(Color.parseColor("#FF453A"));
             return;
         }
         int risky = 0;
@@ -233,7 +234,7 @@ public class DeliverySafetyActivity extends Activity {
             for (String[] it : items) addItem(it[0], it[1], "1".equals(it[2]));
         }
         summary.setText(risky == 0 ? "✓ 未发现高风险设置" : "⚠ 发现 " + risky + " 处高风险设置，建议一键修复");
-        summary.setTextColor(Color.parseColor(risky == 0 ? "#16A34A" : "#F59E0B"));
+        summary.setTextColor(Color.parseColor(risky == 0 ? "#248A3D" : "#FF9F0A"));
     }
 
     private void editProof() {

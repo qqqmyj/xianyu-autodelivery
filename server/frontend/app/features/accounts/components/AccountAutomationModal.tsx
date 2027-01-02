@@ -118,12 +118,14 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                   <span className="shrink-0 text-[11px] font-bold text-muted">评价时机</span>
                   <div role="group" aria-label="评价时机" className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
                     {([
-                      { value: 'buyer_reviewed', label: '买家评价后' },
-                      { value: 'confirmed', label: '确认收货后' },
+                      // activeClass 与账号卡片标签配色保持一致：买家评后=紫、确认收货后=橙。
+                      { value: 'buyer_reviewed', label: '买家评价后', activeClass: 'bg-accent-100 text-accent-700 ring-1 ring-accent-300' },
+                      { value: 'confirmed', label: '确认收货后', activeClass: 'bg-warning-100 text-warning-800 ring-1 ring-warning-300' },
                     ] as const).map(option => (
                       <button key={option.value} type="button" aria-pressed={(form.rate_trigger || 'buyer_reviewed') === option.value}
                         onClick={() => setForm(current => ({ ...current, rate_trigger: option.value }))}
-                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.rate_trigger || 'buyer_reviewed') === option.value ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted hover:text-ink'}`}>
+                        title={option.value === 'confirmed' ? '买家确认收货后即自动回评，不等待买家先评价' : '买家写完评价后才自动回评，未评价订单不会提前评价'}
+                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.rate_trigger || 'buyer_reviewed') === option.value ? `${option.activeClass} shadow-xs` : 'text-muted hover:text-ink'}`}>
                         {option.label}
                       </button>
                     ))}

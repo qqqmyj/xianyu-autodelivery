@@ -3,7 +3,9 @@ package com.xianyu.autodelivery;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Base64;
 import android.webkit.WebView;
 
@@ -168,6 +170,85 @@ public final class WallpaperPrefs {
         if (n.endsWith(".webm")) return "video/webm";
         if (n.endsWith(".mp4")) return "video/mp4";
         return "image/jpeg";
+    }
+
+    private static Boolean cachedDark = null;
+    private static String cachedDarkKey = "";
+
+    /** 根据当前生效壁纸的平均亮度给出建议外观：true 深色 / false 浅色 / null 无可用壁纸。 */
+    public static Boolean wallpaperDark(Context ctx) {
+        try {
+            Config c = load(ctx);
+            File f = activeMediaFile(ctx, c);
+            if (!c.enabled || f == null) return null;
+            String key = f.getAbsolutePath() + "|" + f.lastModified() + "|" + f.length() + "|" + activeMedia(ctx, c);
+            if (cachedDark != null && key.equals(cachedDarkKey)) return cachedDark;
+            Bitmap sample = decodeWallpaperSample(ctx, c, f);
+            if (sample == null) return null;
+            int w = sample.getWidth();
+            int h = sample.getHeight();
+            if (w <= 0 || h <= 0) return null;
+            double sum = 0;
+            int count = 0;
+            int stepX = Math.max(1, w / 12);
+            int stepY = Math.max(1, h / 12);
+            for (int y = stepY / 2; y < h; y += stepY) {
+                for (int x = stepX / 2; x < w; x += stepX) {
+                    int pixel = sample.getPixel(x, y);
+                    int r = (pixel >> 16) & 0xff;
+                    int g = (pixel >> 8) & 0xff;
+                    int b = pixel & 0xff;
+                    sum += 0.299 * r + 0.587 * g + 0.114 * b;
+                    count++;
+                }
+            }
+            sample.recycle();
+            if (count == 0) return null;
+            Boolean dark = sum / count < 128;
+            cachedDark = dark;
+            cachedDarkKey = key;
+            return dark;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** 把当前壁纸解码成不超过 96px 的小图用于取平均亮度；视频取首帧，API 27 以下返回 null。 */
+    private static Bitmap decodeWallpaperSample(Context ctx, Config c, File f) {
+        try {
+            if ("video".equals(activeMedia(ctx, c))) {
+                if (Build.VERSION.SDK_INT < 27) return null;
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(f.getAbsolutePath());
+                    Bitmap frame = retriever.getFrameAtTime(0);
+                    if (frame == null) return null;
+                    int fw = Math.max(1, frame.getWidth());
+                    int fh = Math.max(1, frame.getHeight());
+                    int maxEdge = Math.max(fw, fh);
+                    if (maxEdge <= 160) return frame;
+                    float scale = 96f / maxEdge;
+                    Bitmap small = Bitmap.createScaledBitmap(frame,
+                            Math.max(1, Math.round(fw * scale)), Math.max(1, Math.round(fh * scale)), true);
+                    if (small != frame) frame.recycle();
+                    return small;
+                } finally {
+                    try { retriever.release(); } catch (Exception ignored) { }
+                }
+            }
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), bounds);
+            int sample = 1;
+            int w = Math.max(1, bounds.outWidth);
+            int h = Math.max(1, bounds.outHeight);
+            while (w / sample > 96 || h / sample > 96) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            return BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public static Config load(Context ctx) {

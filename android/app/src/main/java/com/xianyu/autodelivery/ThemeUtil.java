@@ -8,7 +8,7 @@ import android.graphics.Color;
 import android.view.ContextThemeWrapper;
 import android.webkit.WebView;
 
-/** 统一外观：0 跟随系统 / 1 浅色 / 2 深色，并与网页后台主题偏好同步。 */
+/** 统一外观：0 跟随系统 / 1 浅色 / 2 深色 / 3 跟随壁纸明暗，并与网页后台主题偏好同步。 */
 public class ThemeUtil {
     public static final String KEY = "theme_mode";
     public static final String WEB_KEY = "xiaohuangyu.theme.v1";
@@ -23,18 +23,22 @@ public class ThemeUtil {
 
     public static String modeName(Context ctx) {
         int m = mode(ctx);
-        return m == 1 ? "浅色" : m == 2 ? "深色" : "跟随系统";
+        return m == 1 ? "浅色" : m == 2 ? "深色" : m == 3 ? "跟随壁纸" : "跟随系统";
     }
 
     public static String webValue(Context ctx) {
         int m = mode(ctx);
-        return m == 1 ? "light" : m == 2 ? "dark" : "system";
+        return m == 1 ? "light" : m == 2 ? "dark" : m == 3 ? "wallpaper" : "system";
     }
 
     public static boolean isDark(Context ctx) {
         int m = mode(ctx);
         if (m == 1) return false;
         if (m == 2) return true;
+        if (m == 3) {
+            Boolean wallpaperDark = WallpaperPrefs.wallpaperDark(ctx);
+            if (wallpaperDark != null) return wallpaperDark;
+        }
         boolean uiDark = (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         // 部分定制机型开启系统深色模式后不更新 Activity 的 uiMode，补充读取系统与 UiModeManager 的夜间设置
@@ -69,6 +73,59 @@ public class ThemeUtil {
 
     public static int muted(Context ctx) {
         return Color.parseColor("#8E8E93");
+    }
+
+    /** 原生导航栏/工具栏表面：与状态栏同色，浅色 #FFFFFF、深色 #1C1C1E。 */
+    public static int bar(Context ctx) {
+        return Color.parseColor(isDark(ctx) ? "#1C1C1E" : "#FFFFFF");
+    }
+
+    /** 高对比文字蓝（iOS 26 tintText），用于浅底上的按钮与链接。 */
+    public static int tintText(Context ctx) {
+        return Color.parseColor(isDark(ctx) ? "#3AA5FF" : "#1A66E6");
+    }
+
+    /** 实心填充系统蓝（iOS 26 tintFill），配白字满足 4.5:1 对比。 */
+    public static int tintFill(Context ctx) {
+        return Color.parseColor("#0A6FE0");
+    }
+
+    /** 发丝分隔线（iOS separator）。 */
+    public static int separator(Context ctx) {
+        return Color.parseColor(isDark(ctx) ? "#3A3A3C" : "#D1D1D6");
+    }
+
+    /** 二级分组表面（iOS tertiarySystemBackground）。 */
+    public static int subtle(Context ctx) {
+        return Color.parseColor(isDark(ctx) ? "#2C2C2E" : "#F2F2F7");
+    }
+
+    /** 原生二级页面统一系统栏：状态栏与导航栏同色，浅色用深色图标。 */
+    public static void applySystemBars(android.app.Activity act) {
+        applySystemBars(act, isDark(act));
+    }
+
+    public static void applySystemBars(android.app.Activity act, boolean dark) {
+        int color = Color.parseColor(dark ? "#1C1C1E" : "#FFFFFF");
+        android.view.Window w = act.getWindow();
+        w.setStatusBarColor(color);
+        w.setNavigationBarColor(color);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            android.view.View decor = w.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            if (dark) {
+                flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+            } else {
+                flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+            }
+            decor.setSystemUiVisibility(flags);
+        }
     }
 
     /** 按当前外观构造系统弹窗：深色模式使用深底浅字，避免浅灰字落在白色弹窗上。 */

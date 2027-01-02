@@ -35,6 +35,7 @@ public class PhrasesActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this, true);
         sp = getSharedPreferences("phrases", MODE_PRIVATE);
         buildUi();
         renderList();
@@ -53,11 +54,11 @@ public class PhrasesActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(8), 0, dp(8), 0);
-        bar.setBackgroundColor(Color.parseColor("#0F172A"));
+        bar.setBackgroundColor(Color.parseColor("#1C1C1E"));
 
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(Color.parseColor("#3AA5FF"));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(12), dp(12));
         back.setOnClickListener(v -> finish());
@@ -72,7 +73,7 @@ public class PhrasesActivity extends Activity {
 
         TextView reset = new TextView(this);
         reset.setText("恢复默认");
-        reset.setTextColor(Color.parseColor("#94A3B8"));
+        reset.setTextColor(Color.parseColor("#98989D"));
         reset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         reset.setPadding(dp(10), dp(12), dp(10), dp(12));
         reset.setOnClickListener(v -> ThemeUtil.dialogBuilder(this)
@@ -139,14 +140,14 @@ public class PhrasesActivity extends Activity {
             LinearLayout btns = new LinearLayout(this);
             btns.setOrientation(LinearLayout.HORIZONTAL);
             btns.setGravity(Gravity.END);
-            btns.addView(btn("复制", Color.parseColor("#0284C7"), v -> {
+            btns.addView(btn("复制", Color.parseColor("#0A6FE0"), v -> {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText(title, value));
                     Toast.makeText(this, "已复制「" + title + "」", Toast.LENGTH_SHORT).show();
                 }
             }));
-            btns.addView(btn("编辑", Color.parseColor("#64748B"), v -> showEditor(key, title, value)));
+            btns.addView(btn("编辑", Color.parseColor("#8E8E93"), v -> showEditor(key, title, value)));
             card.addView(btns);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

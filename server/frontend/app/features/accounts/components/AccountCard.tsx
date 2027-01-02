@@ -93,8 +93,8 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             {receiveFlowerOn && <span className="tag-pill bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
             {account.auto_rate_enabled && (
               <span
-                className={`tag-pill ${account.rate_trigger === 'confirmed' ? 'bg-info-50 text-info-800' : 'bg-success-100 text-success-800'}`}
-                title={account.rate_trigger === 'confirmed' ? '已开启自动评价：买家确认收货后即自动回评' : '已开启自动评价：等买家写完评价后自动回评'}
+                className={`tag-pill ${account.rate_trigger === 'confirmed' ? 'bg-warning-100 text-warning-800' : 'bg-accent-100 text-accent-700'}`}
+                title={account.rate_trigger === 'confirmed' ? '橙色标签：买家确认收货后即自动回评，不等待买家先评价' : '紫色标签：等买家写完评价后自动回评，未评价订单不会提前评价'}
               >
                 <MessageCircle className="h-3 w-3" strokeWidth={2.1} />{account.rate_trigger === 'confirmed' ? '自动评价·即评' : '自动评价·买家评后'}
               </span>

@@ -42,6 +42,7 @@ public class LogActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ThemeUtil.applySystemBars(this, true);
         errorOnly = getIntent() != null && getIntent().getBooleanExtra("error_only", false);
         buildUi();
         refresh();
@@ -62,17 +63,17 @@ public class LogActivity extends Activity {
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#0F172A"));
+        root.setBackgroundColor(Color.parseColor("#1C1C1E"));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(12), 0, dp(6), 0);
-        bar.setBackgroundColor(Color.parseColor("#0F172A"));
+        bar.setBackgroundColor(Color.parseColor("#1C1C1E"));
 
         TextView back = new TextView(this);
         back.setText("‹ 返回");
-        back.setTextColor(Color.parseColor("#38BDF8"));
+        back.setTextColor(Color.parseColor("#3AA5FF"));
         back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         back.setPadding(dp(8), dp(12), dp(12), dp(12));
         back.setOnClickListener(v -> finish());
@@ -95,15 +96,15 @@ public class LogActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
 
         statusText = new TextView(this);
-        statusText.setTextColor(Color.parseColor("#94A3B8"));
+        statusText.setTextColor(Color.parseColor("#98989D"));
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         statusText.setPadding(dp(14), dp(6), dp(14), dp(6));
-        statusText.setBackgroundColor(Color.parseColor("#1E293B"));
+        statusText.setBackgroundColor(Color.parseColor("#2C2C2E"));
         root.addView(statusText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout filterBar = new LinearLayout(this);
         filterBar.setOrientation(LinearLayout.HORIZONTAL);
-        filterBar.setBackgroundColor(Color.parseColor("#1E293B"));
+        filterBar.setBackgroundColor(Color.parseColor("#2C2C2E"));
         filterBar.setPadding(dp(12), dp(2), dp(12), dp(4));
         chipAll = makeChip("全部", false);
         chipAll.setOnClickListener(v -> setErrorOnly(false));
@@ -114,9 +115,9 @@ public class LogActivity extends Activity {
         root.addView(filterBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#0B1220"));
+        scroll.setBackgroundColor(Color.parseColor("#000000"));
         logText = new TextView(this);
-        logText.setTextColor(Color.parseColor("#CBD5E1"));
+        logText.setTextColor(Color.parseColor("#D1D1D6"));
         logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setPadding(dp(12), dp(10), dp(12), dp(20));
@@ -132,7 +133,7 @@ public class LogActivity extends Activity {
     private TextView action(String label, View.OnClickListener listener) {
         TextView tv = new TextView(this);
         tv.setText(label);
-        tv.setTextColor(Color.parseColor("#38BDF8"));
+        tv.setTextColor(Color.parseColor("#3AA5FF"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setPadding(dp(9), dp(12), dp(9), dp(12));
         tv.setOnClickListener(listener);
@@ -155,8 +156,8 @@ public class LogActivity extends Activity {
 
     private void updateChips() {
         if (chipAll == null || chipErr == null) return;
-        chipAll.setTextColor(Color.parseColor(errorOnly ? "#64748B" : "#38BDF8"));
-        chipErr.setTextColor(Color.parseColor(errorOnly ? "#F87171" : "#64748B"));
+        chipAll.setTextColor(Color.parseColor(errorOnly ? "#8E8E93" : "#3AA5FF"));
+        chipErr.setTextColor(Color.parseColor(errorOnly ? "#FF453A" : "#8E8E93"));
         chipAll.setTypeface(null, errorOnly ? Typeface.NORMAL : Typeface.BOLD);
         chipErr.setTypeface(null, errorOnly ? Typeface.BOLD : Typeface.NORMAL);
     }
