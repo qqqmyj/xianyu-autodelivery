@@ -9818,6 +9818,10 @@ components:
         auto_flower_delivery_hint: {type: boolean}
         auto_receive_flower_enabled: {type: boolean}
         flower_hint_text: {type: string}
+        flower_thanks_enabled: {type: boolean, description: 收到买家小红花后是否自动回复感谢}
+        flower_thanks_text: {type: string, description: 收到小红花后的自定义感谢文案，空值使用默认}
+        rate_thanks_enabled: {type: boolean, description: 买家完成评价后是否自动回复感谢}
+        rate_thanks_text: {type: string, description: 买家评价后的自定义感谢文案，空值使用默认}
         rate_content: {type: string}
         auto_polish_enabled: {type: boolean}
         polish_time: {type: string}
@@ -9835,6 +9839,10 @@ components:
         auto_flower_delivery_hint: {type: boolean}
         auto_receive_flower_enabled: {type: boolean}
         flower_hint_text: {type: string}
+        flower_thanks_enabled: {type: boolean, description: 收到买家小红花后是否自动回复感谢}
+        flower_thanks_text: {type: string, description: 收到小红花后的自定义感谢文案，空值使用默认}
+        rate_thanks_enabled: {type: boolean, description: 买家完成评价后是否自动回复感谢}
+        rate_thanks_text: {type: string, description: 买家评价后的自定义感谢文案，空值使用默认}
         rate_content: {type: string}
         auto_polish_enabled: {type: boolean}
         polish_time: {type: string}
@@ -10858,6 +10866,14 @@ components:
         auto_receive_flower_enabled:
           type: boolean
         flower_hint_text:
+          type: string
+        flower_thanks_enabled:
+          type: boolean
+        flower_thanks_text:
+          type: string
+        rate_thanks_enabled:
+          type: boolean
+        rate_thanks_text:
           type: string
         rate_content:
           type: string

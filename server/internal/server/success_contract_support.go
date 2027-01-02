@@ -456,6 +456,14 @@ type accountTaskSettingsResponse struct {
 	FlowerHintText string `json:"flower_hint_text"`
 	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花。
 	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
+	// FlowerThanksEnabled 表示收到买家小红花后是否自动回复感谢。
+	FlowerThanksEnabled bool `json:"flower_thanks_enabled"`
+	// FlowerThanksText 是收到小红花后的自定义感谢文案。
+	FlowerThanksText string `json:"flower_thanks_text"`
+	// RateThanksEnabled 表示买家完成评价后是否自动回复感谢。
+	RateThanksEnabled bool `json:"rate_thanks_enabled"`
+	// RateThanksText 是买家评价后的自定义感谢文案。
+	RateThanksText string `json:"rate_thanks_text"`
 	// RateContent 是自动评价文案。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示自动擦亮是否启用。

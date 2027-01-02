@@ -133,6 +133,24 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                 </div>
               </div>
             )}
+            <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-extrabold text-ink">买家评价后自动回复感谢</div>
+                  <p className="mt-0.5 text-[11px] leading-4 text-muted">识别平台「买家已完成评价」提醒后自动在会话里回一句感谢，与自动回评开关互相独立；同一订单只回复一次。</p>
+                </div>
+                <Toggle checked={form.rate_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_enabled: !(current.rate_thanks_enabled === true) }))} label="评价后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('评价后感谢')} />
+              </div>
+              {form.rate_thanks_enabled === true && (
+                <div className="mt-3">
+                  <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
+                  <textarea aria-label="评价感谢文案" value={form.rate_thanks_text || ''} maxLength={500}
+                    placeholder="谢谢老板的好评～祝老板生意兴隆，期待再次光临！"
+                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_text: event.target.value }))}
+                    className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
+                </div>
+              )}
+            </div>
             <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
             <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
@@ -222,6 +240,24 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <Toggle checked={form.auto_receive_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动收下小红花')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
+            <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-extrabold text-ink">收到花后自动回复感谢</div>
+                  <p className="mt-0.5 text-[11px] leading-4 text-muted">买家送小红花后自动在会话里回一句感谢，与自动收花开关互相独立；同一订单只回复一次。</p>
+                </div>
+                <Toggle checked={form.flower_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_enabled: !(current.flower_thanks_enabled === true) }))} label="收到花后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('收到花后感谢')} />
+              </div>
+              {form.flower_thanks_enabled === true && (
+                <div className="mt-3">
+                  <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
+                  <textarea aria-label="收花感谢文案" value={form.flower_thanks_text || ''} maxLength={500}
+                    placeholder="谢谢老板的小红花～祝老板生意兴隆，天天开心！"
+                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_text: event.target.value }))}
+                    className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
+                </div>
+              )}
+            </div>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
               <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}

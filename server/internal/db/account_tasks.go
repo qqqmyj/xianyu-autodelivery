@@ -61,8 +61,16 @@ type AccountTaskSettings struct {
 	// FlowerHintText 是发货成功后发送给买家的自定义求花提醒文案，空值使用默认文案。
 	FlowerHintText string `json:"flower_hint_text"`
 	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花（含批量补收）。
-	AutoReceiveFlowerEnabled bool   `json:"auto_receive_flower_enabled"`
-	RateContent              string `json:"rate_content"`
+	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
+	// FlowerThanksEnabled 表示收到买家小红花后是否在会话中自动回复感谢。
+	FlowerThanksEnabled bool `json:"flower_thanks_enabled"`
+	// FlowerThanksText 是收到小红花后的自定义感谢文案，空值使用默认文案。
+	FlowerThanksText string `json:"flower_thanks_text"`
+	// RateThanksEnabled 表示买家完成评价后是否在会话中自动回复感谢。
+	RateThanksEnabled bool `json:"rate_thanks_enabled"`
+	// RateThanksText 是买家评价后的自定义感谢文案，空值使用默认文案。
+	RateThanksText string `json:"rate_thanks_text"`
+	RateContent    string `json:"rate_content"`
 	AutoPolishEnabled        bool   `json:"auto_polish_enabled"`
 	PolishTime               string `json:"polish_time"`
 	LastRateScanAt           int64  `json:"last_rate_scan_at"`
@@ -106,10 +114,13 @@ func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTas
 	result := defaultAccountTaskSettings(cookieID)
 	// rateEnabled、flowerEnabled、flowerHintEnabled、receiveFlowerEnabled、polishEnabled 用于本次流程后续判断的启用状态
 	var rateEnabled, flowerEnabled, flowerHintEnabled, receiveFlowerEnabled, polishEnabled int
+	var flowerThanksEnabled, rateThanksEnabled int
 	// err 用于本次流程后续判断的err
-	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,
+	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,auto_polish_enabled,polish_time,
 		last_rate_scan_at,last_polish_date,last_polish_at FROM account_task_settings WHERE cookie_id=?`, cookieID).Scan(
-		&rateEnabled, &result.RateTrigger, &flowerEnabled, &result.AutoFlowerTrigger, &flowerHintEnabled, &receiveFlowerEnabled, &result.FlowerHintText, &result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
+		&rateEnabled, &result.RateTrigger, &flowerEnabled, &result.AutoFlowerTrigger, &flowerHintEnabled, &receiveFlowerEnabled, &result.FlowerHintText,
+		&flowerThanksEnabled, &result.FlowerThanksText, &rateThanksEnabled, &result.RateThanksText,
+		&result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
 		&result.LastPolishDate, &result.LastPolishAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
@@ -120,6 +131,8 @@ func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTas
 	result.AutoFlowerEnabled = flowerEnabled != 0
 	result.AutoFlowerDeliveryHint = flowerHintEnabled != 0
 	result.AutoReceiveFlowerEnabled = receiveFlowerEnabled != 0
+	result.FlowerThanksEnabled = flowerThanksEnabled != 0
+	result.RateThanksEnabled = rateThanksEnabled != 0
 	result.AutoPolishEnabled = polishEnabled != 0
 	return result, err
 }
@@ -131,6 +144,8 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 		settings.RateContent = "不错的买家，交易愉快"
 	}
 	settings.FlowerHintText = strings.TrimSpace(settings.FlowerHintText)
+	settings.FlowerThanksText = strings.TrimSpace(settings.FlowerThanksText)
+	settings.RateThanksText = strings.TrimSpace(settings.RateThanksText)
 	settings.RateTrigger = normalizeRateTrigger(settings.RateTrigger)
 	settings.AutoFlowerTrigger = normalizeAutoFlowerTrigger(settings.AutoFlowerTrigger)
 	if settings.PolishTime == "" {
@@ -140,13 +155,15 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	now := time.Now().UTC().Unix()
 	// query 用于本次流程后续判断的查询
 	query := `INSERT INTO account_task_settings
-		(cookie_id,auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
+		(cookie_id,auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
 		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "rate_trigger": "EXCLUDED.rate_trigger",
 		"auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
 		"auto_flower_trigger":       "EXCLUDED.auto_flower_trigger",
 		"auto_flower_delivery_hint": "EXCLUDED.auto_flower_delivery_hint", "auto_receive_flower_enabled": "EXCLUDED.auto_receive_flower_enabled",
 		"flower_hint_text":    "EXCLUDED.flower_hint_text",
+		"flower_thanks_enabled": "EXCLUDED.flower_thanks_enabled", "flower_thanks_text": "EXCLUDED.flower_thanks_text",
+		"rate_thanks_enabled": "EXCLUDED.rate_thanks_enabled", "rate_thanks_text": "EXCLUDED.rate_thanks_text",
 		"rate_content":        "EXCLUDED.rate_content",
 		"auto_polish_enabled": "EXCLUDED.auto_polish_enabled", "polish_time": "EXCLUDED.polish_time",
 		"updated_at": "EXCLUDED.updated_at",
@@ -154,7 +171,9 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	// err 用于本次流程后续判断的err
 	_, err := s.DB.ExecContext(ctx, query, settings.CookieID, boolInt(settings.AutoRateEnabled), settings.RateTrigger,
 		boolInt(settings.AutoFlowerEnabled), settings.AutoFlowerTrigger, boolInt(settings.AutoFlowerDeliveryHint), boolInt(settings.AutoReceiveFlowerEnabled),
-		settings.FlowerHintText, settings.RateContent,
+		settings.FlowerHintText, boolInt(settings.FlowerThanksEnabled), settings.FlowerThanksText,
+		boolInt(settings.RateThanksEnabled), settings.RateThanksText,
+		settings.RateContent,
 		boolInt(settings.AutoPolishEnabled), settings.PolishTime, settings.LastRateScanAt, settings.LastPolishDate,
 		settings.LastPolishAt, now, now)
 	return err
@@ -163,7 +182,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 // Enabled 封装启用状态业务协调。
 func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, error) {
 	// rows、err 用于本次流程后续判断的rows、err
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_trigger,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.rate_content,s.auto_polish_enabled,s.polish_time,
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_trigger,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.flower_thanks_enabled,s.flower_thanks_text,s.rate_thanks_enabled,s.rate_thanks_text,s.rate_content,s.auto_polish_enabled,s.polish_time,
 		s.last_rate_scan_at,s.last_polish_date,s.last_polish_at
 		FROM account_task_settings s JOIN cookies c ON c.id=s.cookie_id
 		WHERE s.auto_rate_enabled=1 OR s.auto_flower_enabled=1 OR s.auto_receive_flower_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
@@ -178,14 +197,17 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 		var row AccountTaskSettings
 		// rate、flower、flowerHint、receiveFlower、polish 用于本次流程后续判断的启用状态
 		var rate, flower, flowerHint, receiveFlower, polish int
+		var flowerThanks, rateThanks int
 		if // err 用于本次流程后续判断的err
-		err := rows.Scan(&row.CookieID, &rate, &row.RateTrigger, &flower, &row.AutoFlowerTrigger, &flowerHint, &receiveFlower, &row.FlowerHintText, &row.RateContent, &polish, &row.PolishTime,
+		err := rows.Scan(&row.CookieID, &rate, &row.RateTrigger, &flower, &row.AutoFlowerTrigger, &flowerHint, &receiveFlower, &row.FlowerHintText,
+			&flowerThanks, &row.FlowerThanksText, &rateThanks, &row.RateThanksText, &row.RateContent, &polish, &row.PolishTime,
 			&row.LastRateScanAt, &row.LastPolishDate, &row.LastPolishAt); err != nil {
 			return nil, err
 		}
 		row.RateTrigger = normalizeRateTrigger(row.RateTrigger)
 		row.AutoFlowerTrigger = normalizeAutoFlowerTrigger(row.AutoFlowerTrigger)
 		row.AutoRateEnabled, row.AutoFlowerEnabled, row.AutoFlowerDeliveryHint, row.AutoReceiveFlowerEnabled, row.AutoPolishEnabled = rate != 0, flower != 0, flowerHint != 0, receiveFlower != 0, polish != 0
+		row.FlowerThanksEnabled, row.RateThanksEnabled = flowerThanks != 0, rateThanks != 0
 		result = append(result, row)
 	}
 	return result, rows.Err()

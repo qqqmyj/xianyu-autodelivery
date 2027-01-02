@@ -47,6 +47,14 @@ type AccountTaskSettings struct {
 	FlowerHintText string `json:"flower_hint_text"`
 	// AutoReceiveFlowerEnabled 表示是否自动收下买家赠送的小红花。
 	AutoReceiveFlowerEnabled bool `json:"auto_receive_flower_enabled"`
+	// FlowerThanksEnabled 表示收到买家小红花后是否自动在会话中回复感谢。
+	FlowerThanksEnabled bool `json:"flower_thanks_enabled"`
+	// FlowerThanksText 是收到小红花后的自定义感谢文案，空值使用默认文案。
+	FlowerThanksText string `json:"flower_thanks_text"`
+	// RateThanksEnabled 表示买家完成评价后是否自动在会话中回复感谢。
+	RateThanksEnabled bool `json:"rate_thanks_enabled"`
+	// RateThanksText 是买家评价后的自定义感谢文案，空值使用默认文案。
+	RateThanksText string `json:"rate_thanks_text"`
 	// RateContent 是自动评价使用的文字内容。
 	RateContent string `json:"rate_content"`
 	// AutoPolishEnabled 表示是否启用商品擦亮。
@@ -159,6 +167,12 @@ func (s *Service) UpdateSettings(ctx context.Context, settings AccountTaskSettin
 	}
 	if len([]rune(settings.RateContent)) > 500 {
 		return AccountTaskSettings{}, errors.New("评价内容不能超过 500 个字符")
+	}
+	if len([]rune(settings.FlowerThanksText)) > 500 {
+		return AccountTaskSettings{}, errors.New("收花感谢文案不能超过 500 个字符")
+	}
+	if len([]rune(settings.RateThanksText)) > 500 {
+		return AccountTaskSettings{}, errors.New("评价感谢文案不能超过 500 个字符")
 	}
 	if !accountTaskTimePattern.MatchString(settings.PolishTime) {
 		return AccountTaskSettings{}, errors.New("擦亮时间格式必须为 HH:mm")

@@ -110,6 +110,14 @@ export interface AccountDetail {
 	auto_flower_delivery_hint?: boolean;
 	auto_receive_flower_enabled?: boolean;
 	flower_hint_text?: string;
+	/** 是否在收到小红花后自动回复感谢。 */
+	flower_thanks_enabled?: boolean;
+	/** 收到小红花后的自定义感谢文案。 */
+	flower_thanks_text?: string;
+	/** 是否在买家完成评价后自动回复感谢。 */
+	rate_thanks_enabled?: boolean;
+	/** 买家评价后的自定义感谢文案。 */
+	rate_thanks_text?: string;
 	/** 自动评价使用的文案。 */
 	rate_content?: string;
 	/** 是否启用每日擦亮。 */
@@ -142,6 +150,14 @@ export interface AccountTaskSettings {
 	auto_flower_delivery_hint?: boolean;
 	auto_receive_flower_enabled?: boolean;
 	flower_hint_text?: string;
+	/** 是否在收到小红花后自动回复感谢。 */
+	flower_thanks_enabled?: boolean;
+	/** 收到小红花后的自定义感谢文案。 */
+	flower_thanks_text?: string;
+	/** 是否在买家完成评价后自动回复感谢。 */
+	rate_thanks_enabled?: boolean;
+	/** 买家评价后的自定义感谢文案。 */
+	rate_thanks_text?: string;
 	/** 自动评价文案。 */
 	rate_content: string;
 	/** 是否启用每日擦亮。 */
@@ -336,6 +352,14 @@ export interface AccountSummaryResponse {
   auto_flower_delivery_hint?: boolean;
   auto_receive_flower_enabled?: boolean;
   flower_hint_text?: string;
+  /** 是否在收到小红花后自动回复感谢。 */
+  flower_thanks_enabled?: boolean;
+  /** 收到小红花后的自定义感谢文案。 */
+  flower_thanks_text?: string;
+  /** 是否在买家完成评价后自动回复感谢。 */
+  rate_thanks_enabled?: boolean;
+  /** 买家评价后的自定义感谢文案。 */
+  rate_thanks_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
   /** 自动擦亮计划开关。 */
@@ -507,6 +531,14 @@ export interface AccountTaskSettingsResponse {
   auto_flower_delivery_hint?: boolean;
   auto_receive_flower_enabled?: boolean;
   flower_hint_text?: string;
+  /** 是否在收到小红花后自动回复感谢。 */
+  flower_thanks_enabled?: boolean;
+  /** 收到小红花后的自定义感谢文案。 */
+  flower_thanks_text?: string;
+  /** 是否在买家完成评价后自动回复感谢。 */
+  rate_thanks_enabled?: boolean;
+  /** 买家评价后的自定义感谢文案。 */
+  rate_thanks_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
   /** 是否启用自动擦亮。 */

@@ -2952,13 +2952,20 @@ export interface components {
         AccountTaskSettingsResponse: {
             account_id: string;
             auto_rate_enabled: boolean;
-            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
+            /** @description 收到买家小红花后是否自动回复感谢 */
+            flower_thanks_enabled?: boolean;
+            /** @description 收到小红花后的自定义感谢文案，空值使用默认 */
+            flower_thanks_text?: string;
+            /** @description 买家完成评价后是否自动回复感谢 */
+            rate_thanks_enabled?: boolean;
+            /** @description 买家评价后的自定义感谢文案，空值使用默认 */
+            rate_thanks_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -2969,13 +2976,20 @@ export interface components {
         AccountTaskSettingsUpdateRequest: {
             account_id?: string;
             auto_rate_enabled: boolean;
-            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
+            /** @description 收到买家小红花后是否自动回复感谢 */
+            flower_thanks_enabled?: boolean;
+            /** @description 收到小红花后的自定义感谢文案，空值使用默认 */
+            flower_thanks_text?: string;
+            /** @description 买家完成评价后是否自动回复感谢 */
+            rate_thanks_enabled?: boolean;
+            /** @description 买家评价后的自定义感谢文案，空值使用默认 */
+            rate_thanks_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;
@@ -3804,13 +3818,16 @@ export interface components {
             last_login_at: number;
             profile_error: string;
             auto_rate_enabled: boolean;
-            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";
             auto_flower_delivery_hint?: boolean;
             auto_receive_flower_enabled?: boolean;
             flower_hint_text?: string;
+            flower_thanks_enabled?: boolean;
+            flower_thanks_text?: string;
+            rate_thanks_enabled?: boolean;
+            rate_thanks_text?: string;
             rate_content: string;
             auto_polish_enabled: boolean;
             polish_time: string;

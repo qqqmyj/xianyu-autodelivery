@@ -402,6 +402,8 @@ func (c *Center) handleTask(ctx context.Context, task Task) (bool, error) {
 		if rateErr := c.afterBuyerReviewedRate(ctx, task); rateErr != nil && c.logger != nil {
 			c.logger.Warn("买家评价后自动回评失败", "account", task.AccountID, "order_id", task.OrderID, "err", rateErr)
 		}
+		// 买家评价后的感谢回复与自动回评设置相互独立，按账号开关和订单幂等发送。
+		c.sendBuyerReviewedThanks(ctx, task)
 	}
 	if task.TriggerType == TriggerOrderPaid && !task.ForceConfirmShipment {
 		// autoDelivery、autoDeliveryErr 分别保存账号自动发货总开关（auto_confirm）和读取错误。
@@ -782,6 +784,8 @@ func (c *Center) handleFlowerReceived(ctx context.Context, task Task) (bool, err
 	if err != nil {
 		return false, fmt.Errorf("读取账号收花设置: %w", err)
 	}
+	// 感谢回复与自动收花开关相互独立：收到送花卡片即按开关回复，幂等键防重复。
+	c.sendFlowerThanks(ctx, settings, task)
 	if !settings.AutoReceiveFlowerEnabled {
 		return false, nil
 	}
@@ -857,9 +861,94 @@ func receiveFlowerCandidateOrderIDs(ctx context.Context, c *Center, cookieID str
 }
 
 const (
-	defaultFlowerHintText        = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+	defaultFlowerHintText          = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
 	defaultConfirmedFlowerHintText = "交易完成啦～如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
+	// defaultFlowerThanksText 是收到买家小红花后自动回复感谢的默认文案。
+	defaultFlowerThanksText = "谢谢老板的小红花～祝老板生意兴隆，天天开心！"
+	// defaultRateThanksText 是买家完成评价后自动回复感谢的默认文案。
+	defaultRateThanksText = "谢谢老板的好评～祝老板生意兴隆，期待再次光临！"
 )
+
+// sendAccountTaskThanks 是收到小红花/买家评价后自动回复感谢的统一实现。
+// 按订单幂等（送花卡片缺订单号时退回会话维度），同一订单或会话只回复一次；
+// 发送失败记入运行记录供排障，不影响其他自动化动作。
+func (c *Center) sendAccountTaskThanks(ctx context.Context, task Task, taskType, runPrefix, text string) error {
+	if c == nil || c.store == nil || task.AccountID == "" || task.ChatID == "" || task.BuyerID == "" {
+		return nil
+	}
+	// target 是幂等对象：优先订单号，缺失时退回会话标识，避免同会话多张卡片重复回复。
+	target := strings.TrimSpace(task.OrderID)
+	if target == "" {
+		target = strings.TrimSpace(trimGoofishSID(task.ChatID))
+	}
+	if target == "" {
+		return nil
+	}
+	repository := newStoreAccountTaskRepository(c.store)
+	runKey := runPrefix + ":" + task.AccountID + ":" + target
+	claimed, err := repository.ClaimRun(ctx, db.AccountTaskRun{
+		RunKey: runKey, CookieID: task.AccountID, TaskType: taskType, TargetID: target,
+	}, time.Now().UTC().Unix())
+	if err != nil {
+		return fmt.Errorf("登记感谢回复: %w", err)
+	}
+	if !claimed {
+		return nil
+	}
+	finish := func(status string, success, failed int, message string) error {
+		return repository.FinishRun(ctx, runKey, status, success, failed, message, 0)
+	}
+	sender, ok := c.senders.Sender(task.AccountID)
+	if !ok {
+		finishErr := finish("failed", 0, 1, "账号未在线，无法发送感谢回复")
+		return errors.Join(errors.New("账号未在线，无法发送感谢回复"), finishErr)
+	}
+	if sendErr := sender.SendText(ctx, task.ChatID, task.BuyerID, text); sendErr != nil {
+		finishErr := finish("failed", 0, 1, sendErr.Error())
+		return errors.Join(sendErr, finishErr)
+	}
+	return finish("success", 1, 0, "")
+}
+
+// sendFlowerThanks 在收到买家赠送小红花的卡片后按账号开关自动回复感谢。
+// 与自动收花开关相互独立：只开感谢也能用；失败只记日志，不影响收花流程。
+func (c *Center) sendFlowerThanks(ctx context.Context, settings db.AccountTaskSettings, task Task) {
+	if c == nil || !settings.FlowerThanksEnabled {
+		return
+	}
+	text := strings.TrimSpace(settings.FlowerThanksText)
+	if text == "" {
+		text = defaultFlowerThanksText
+	}
+	if err := c.sendAccountTaskThanks(ctx, task, "flower_thanks", "flower_thanks", text); err != nil && c.logger != nil {
+		c.logger.Warn("收到小红花后回复感谢失败", "account", task.AccountID, "order_id", task.OrderID, "err", err)
+	}
+}
+
+// sendBuyerReviewedThanks 在买家完成评价（BUYER_RATE_SELLER）后按账号开关自动回复感谢。
+// 与自动回评设置相互独立：只开感谢也能用；失败只记日志，不影响回评流程。
+func (c *Center) sendBuyerReviewedThanks(ctx context.Context, task Task) {
+	if c == nil || c.store == nil || c.store.AccountTasks == nil {
+		return
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		if c.logger != nil {
+			c.logger.Warn("读取账号评价感谢设置失败", "account", task.AccountID, "err", err)
+		}
+		return
+	}
+	if !settings.RateThanksEnabled {
+		return
+	}
+	text := strings.TrimSpace(settings.RateThanksText)
+	if text == "" {
+		text = defaultRateThanksText
+	}
+	if err := c.sendAccountTaskThanks(ctx, task, "rate_thanks", "rate_thanks", text); err != nil && c.logger != nil {
+		c.logger.Warn("买家评价后回复感谢失败", "account", task.AccountID, "order_id", task.OrderID, "err", err)
+	}
+}
 
 // afterBuyerReviewedRate 在收到买家评价事件（BUYER_RATE_SELLER）后，
 // 若账号启用「买家评价后再回评」，立即对该订单执行评价。
