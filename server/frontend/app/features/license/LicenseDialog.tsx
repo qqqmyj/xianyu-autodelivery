@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { BadgeCheck, Check, Copy, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react';
-import { activateLicense, getLicenseStatus } from '../../../shared/browser/licenseStatus';
+import { activateLicense, getLicenseStatus, notifyNativeLicenseChanged } from '../../../shared/browser/licenseStatus';
 import type { LicenseStatus } from '../../../shared/browser/licenseStatus';
 
 // LicenseDialogProps 描述授权与套餐弹窗的打开状态与关闭回调。
@@ -89,6 +89,7 @@ export const LicenseDialog: React.FC<LicenseDialogProps> = ({ open, onClose }) =
       setCode('');
       setNotice(`已激活：${next.plan_name}${next.expires_at ? `（到期 ${next.expires_text}）` : '（永久有效）'}`);
       window.dispatchEvent(new Event('xianyu:license-changed'));
+      notifyNativeLicenseChanged();
     } catch (activateError) {
       setError(activateError instanceof Error ? activateError.message : '激活失败，请检查授权码');
     } finally {

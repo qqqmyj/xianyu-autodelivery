@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.7.0", "versionCode 138 · 2027-01-02",
+                    "· 顶部标题旁新增套餐专属身份徽章：免费版低调浅灰、Pro 蓝紫渐变「✦ PRO」、Max 鎏金渐变「♛ MAX」，按当前授权自动切换，点击徽章可直接打开「授权与套餐」\\n"
+                    + "· 激活或移除授权后徽章即时刷新，深浅主题与主题切换同步适配"},
             {"v1.6.9", "versionCode 137 · 2027-01-02",
                     "· 移除账号卡片上的「令牌剩 X 天」提示徽章与令牌过期的系统通知提醒，界面更简洁\\n"
                     + "· 修复聊天「发送图片」点击无反应的问题：原生 WebView 此前未实现文件选择器，现在点击后可直接从相册选图发送"},

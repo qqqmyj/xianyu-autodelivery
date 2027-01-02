@@ -89,6 +89,9 @@ public class MainActivity extends Activity {
     private LinearLayout topBar;
     private LinearLayout statusPill;
     private TextView statusLine;
+    /** planBadge 是顶栏标题旁的套餐身份徽章，随授权在 免费版 / PRO / MAX 间切换。 */
+    private TextView planBadge;
+    private String lastPlanBadgeKey = "";
     private TextView alertBar;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean pageLoaded = false;
@@ -166,6 +169,7 @@ public class MainActivity extends Activity {
         XianyuWidget.refresh(this);
         // 启动/回到前台时按 12 小时节流静默检查更新，发现新版只刷新红点与提示，不打断使用。
         refreshUpdateBadge();
+        refreshPlanBadge();
         UpdateChecker.silentCheck(this);
     }
 
@@ -223,6 +227,7 @@ public class MainActivity extends Activity {
         root.addView(topBar, idx, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         updateStatusUi();
+        refreshPlanBadge();
     }
 
     private void setStatusTone(int textColor, int pillBg) {
@@ -258,6 +263,12 @@ public class MainActivity extends Activity {
         appIcon.setBackground(roundedBg(groupBg, dp(8)));
         navRow.addView(appIcon, new LinearLayout.LayoutParams(dp(30), dp(30)));
 
+        LinearLayout titleGroup = new LinearLayout(this);
+        titleGroup.setOrientation(LinearLayout.HORIZONTAL);
+        titleGroup.setGravity(Gravity.CENTER_VERTICAL);
+        navRow.addView(titleGroup, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
         TextView title = new TextView(this);
         title.setText("闲鱼自动发货");
         title.setTextColor(navTitle);
@@ -265,8 +276,23 @@ public class MainActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         title.setSingleLine(true);
         title.setPadding(dp(10), 0, 0, 0);
-        navRow.addView(title, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        titleGroup.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        lastPlanBadgeKey = "";
+        planBadge = new TextView(this);
+        planBadge.setGravity(Gravity.CENTER);
+        planBadge.setSingleLine(true);
+        planBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        planBadge.setTypeface(null, Typeface.BOLD);
+        planBadge.setPadding(dp(7), dp(2), dp(7), dp(2));
+        planBadge.setOnClickListener(v -> openLicenseDialogFromBadge());
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        badgeLp.setMargins(dp(7), 0, dp(4), 0);
+        titleGroup.addView(planBadge, badgeLp);
+        applyPlanBadge("free", dark);
+        refreshPlanBadge();
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -325,6 +351,74 @@ public class MainActivity extends Activity {
         subRow.addView(authorLine, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return bar;
+    }
+
+    /** applyPlanBadge 按套餐绘制顶栏身份徽章：免费版低调浅灰、PRO 蓝紫、MAX 鎏金。 */
+    private void applyPlanBadge(String plan, boolean dark) {
+        if (planBadge == null) return;
+        String key = plan + "|" + dark;
+        if (key.equals(lastPlanBadgeKey)) return;
+        lastPlanBadgeKey = key;
+        GradientDrawable bg;
+        int textColor;
+        String label;
+        String tierName;
+        if ("max".equals(plan)) {
+            tierName = "Max";
+            label = "♛ MAX";
+            bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#FFE08A"), Color.parseColor("#E3A53A")});
+            bg.setStroke(dp(1), Color.parseColor("#D18E24"));
+            textColor = Color.parseColor("#4A2E00");
+        } else if ("pro".equals(plan)) {
+            tierName = "Pro";
+            label = "✦ PRO";
+            bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#4F7BFF"), Color.parseColor("#8B5CF6")});
+            bg.setStroke(dp(1), Color.parseColor("#6A5CF0"));
+            textColor = Color.WHITE;
+        } else {
+            tierName = "免费版";
+            label = "免费版";
+            bg = new GradientDrawable();
+            bg.setColor(Color.parseColor(dark ? "#2C2C2E" : "#EDF0F5"));
+            bg.setStroke(dp(1), Color.parseColor(dark ? "#3A3A3C" : "#DDE2EA"));
+            textColor = Color.parseColor(dark ? "#AEAEB2" : "#6B7280");
+        }
+        bg.setCornerRadius(dp(999));
+        planBadge.setBackground(bg);
+        planBadge.setText(label);
+        planBadge.setTextColor(textColor);
+        planBadge.setContentDescription("当前套餐：" + tierName + "，点击打开授权与套餐");
+    }
+
+    /** refreshPlanBadge 读取后端授权套餐并刷新顶栏身份徽章；服务未就绪时静默保持免费版。 */
+    private void refreshPlanBadge() {
+        new Thread(() -> {
+            String plan = "free";
+            try {
+                JSONObject json = ApiClient.getObject("/api/v1/license");
+                if (json != null) {
+                    String raw = json.optString("plan", "free");
+                    if ("pro".equalsIgnoreCase(raw) || "max".equalsIgnoreCase(raw)) {
+                        plan = raw.toLowerCase(java.util.Locale.US);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            final String resolved = plan;
+            mainHandler.post(() -> applyPlanBadge(resolved, ThemeUtil.isDark(MainActivity.this)));
+        }, "plan-badge").start();
+    }
+
+    /** openLicenseDialogFromBadge 点击徽章唤起网页「授权与套餐」弹窗，方便查看与升级。 */
+    private void openLicenseDialogFromBadge() {
+        if (webView == null || !pageLoaded) {
+            Toast.makeText(this, "服务启动后可在「更多 → 授权与套餐」查看", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        webView.evaluateJavascript(
+                "try{window.dispatchEvent(new Event('xianyu:open-license'));}catch(e){}", null);
     }
 
     private void addNavAction(LinearLayout group, String label, int color, View.OnClickListener click) {
@@ -1150,6 +1244,12 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 网页激活或移除授权后通知原生立即刷新顶栏套餐徽章。 */
+        @JavascriptInterface
+        public void onLicenseChanged() {
+            mainHandler.post(() -> refreshPlanBadge());
+        }
+
         /** 供网页主题同步脚本读取原生当前是否为深色（跟随系统时即系统夜间模式）。 */
         @JavascriptInterface
         public boolean isDarkTheme() {
@@ -1904,6 +2004,7 @@ public class MainActivity extends Activity {
     private void loadHome() {
         hideLoading();
         pageLoaded = true;
+        refreshPlanBadge();
         webView.loadUrl(HOME_URL);
         if (splashOverlay != null) splashOverlay.onHomeReady();
     }

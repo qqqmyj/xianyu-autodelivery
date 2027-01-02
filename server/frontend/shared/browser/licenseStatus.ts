@@ -71,11 +71,15 @@ export const useLicense = (): LicenseStatus | null => {
         if (active) setStatus(cachedStatus);
       });
     };
+    const onLicenseEvent = (): void => {
+      notifyNativeLicenseChanged();
+      refresh();
+    };
     refresh();
-    window.addEventListener('xianyu:license-changed', refresh);
+    window.addEventListener('xianyu:license-changed', onLicenseEvent);
     return () => {
       active = false;
-      window.removeEventListener('xianyu:license-changed', refresh);
+      window.removeEventListener('xianyu:license-changed', onLicenseEvent);
     };
   }, []);
 
@@ -90,6 +94,14 @@ export const hasPaidFeature = (status: LicenseStatus | null, feature: string): b
 /** 打开「授权与套餐」弹窗。 */
 export const openLicenseDialog = (): void => {
   window.dispatchEvent(new Event('xianyu:open-license'));
+};
+
+/** 通知原生壳刷新顶栏「免费版 / PRO / MAX」身份徽章。 */
+export const notifyNativeLicenseChanged = (): void => {
+  const bridge = (window as unknown as {
+    XianyuStatus?: { onLicenseChanged?: () => void };
+  }).XianyuStatus;
+  bridge?.onLicenseChanged?.();
 };
 
 /** 免费版尝试开启收费功能时的统一提示；平时不主动打扰。 */
