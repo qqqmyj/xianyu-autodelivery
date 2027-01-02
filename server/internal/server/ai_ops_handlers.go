@@ -38,6 +38,7 @@ type aiKnowledgeRequest struct {
 // mountAIOpsReal 挂载 AI 增强与运营增强端点（全部要求认证）。
 func (s *Server) mountAIOpsReal(r chi.Router) {
 	r.Post("/api/v1/ai-reply-preview-stream", s.previewAIReplyStream)
+	r.Post("/api/v1/ai-knowledge-learn/scan", s.scanAIKnowledgeLearning)
 	r.Get("/api/v1/ai-account-model", s.getAccountModel)
 	r.Put("/api/v1/ai-account-model", s.putAccountModel)
 	r.Get("/api/v1/ai-usage", s.getAIUsage)

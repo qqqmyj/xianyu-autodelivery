@@ -418,6 +418,27 @@ export const updateAccountAISettings = async (cookieId: string, settings: Partia
   return runContractRequest(/* signal 控制账号 AI 设置更新的取消和超时。 */ signal => contractClient.PUT('/api/v1/settings/ai-reply/{cookie_id}', { params: { path: { cookie_id: cookieId } }, body: payload, signal }), options);
 }
 
+/** AIKnowledgeCandidate 是 AI 从聊天记录中提炼出的一条待确认问答。 */
+export interface AIKnowledgeCandidate {
+  question: string;
+  answer: string;
+}
+
+// learnKnowledgeFromChats 让 AI 读取账号历史聊天记录并提炼待确认的常见问答，不直接写入知识库。
+export const learnKnowledgeFromChats = async (cookieId: string): Promise<AIKnowledgeCandidate[]> => {
+  const response = await fetch('/api/v1/ai-knowledge-learn/scan', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cookie_id: cookieId }),
+  });
+  const data = await response.json().catch(() => ({})) as { rows?: AIKnowledgeCandidate[]; message?: string; error?: string };
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || `AI 学习失败 (${response.status})`);
+  }
+  return Array.isArray(data.rows) ? data.rows : [];
+};
+
 // previewAIReply 按账号当前角色卡与知识库试问 AI，不向买家发送消息。
 export const previewAIReply = async (cookieId: string, question: string, options?: RequestControlOptions): Promise<string> => {
   const response = await runContractRequest(/* signal 控制 AI 试问请求的取消和超时。 */ signal => contractClient.POST('/api/v1/settings/ai-reply-preview', {

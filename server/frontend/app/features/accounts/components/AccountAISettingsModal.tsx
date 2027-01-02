@@ -5,6 +5,8 @@ import { previewAIReply, previewAIReplyStream } from '../api';
 import type { AccountDetail, AIReplySettings } from '../api';
 import { CUSTOM_PERSONA_TEMPLATE, PERSONA_OPTIONS, PREVIEW_QUESTIONS, SHOP_KNOWLEDGE_TEMPLATE } from '../personas';
 import { AIEnhancementPanel } from './AIEnhancementPanel';
+import { LearnKnowledgeModal } from './LearnKnowledgeModal';
+import { showToast } from '../../../../shared/browser/toast';
 
 // AccountAISettingsModalProps 描述账号 AI 设置弹窗需要的状态和回调。
 export interface AccountAISettingsModalProps {
@@ -68,6 +70,25 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
   const handleTemperatureChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ ai_temperature: parseFloat(event.target.value) || 0.7 });
   // handleContextLimitChange 更新送入模型的聊天上下文条数。
   const handleContextLimitChange = (event: React.ChangeEvent<HTMLInputElement>) => updateSettings({ chat_context_limit: parseInt(event.target.value, 10) || 16 });
+  // learnOpen 控制「从聊天记录学习」弹窗显示。
+  const [learnOpen, setLearnOpen] = React.useState(false);
+  // applyLearnedKnowledge 把确认后的问答追加到店铺知识草稿，超出字数上限的部分省略并提示。
+  const applyLearnedKnowledge = (items: { question: string; answer: string }[]) => {
+    let next = (settings.shop_knowledge || '').trimEnd();
+    let added = 0;
+    let skipped = 0;
+    for (const item of items) {
+      const block = `问：${item.question}\n答：${item.answer}`;
+      const candidate = next ? `${next}\n\n${block}` : block;
+      if ([...candidate].length > 12000) { skipped++; continue; }
+      next = candidate;
+      added++;
+    }
+    if (added > 0) updateSettings({ shop_knowledge: next });
+    setLearnOpen(false);
+    if (skipped > 0) showToast(`已加入 ${added} 条，另有 ${skipped} 条超出 12000 字上限未加入`, 'error');
+    else if (added > 0) showToast(`已加入 ${added} 条到知识库草稿，点击「保存」后生效`, 'success');
+  };
   // previewQuestion 保存 AI 试问输入框内容。
   const [previewQuestion, setPreviewQuestion] = React.useState('');
   // previewAnswer 保存最近一次 AI 试问结果。
@@ -185,7 +206,10 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <div className="ios-card px-3.5 py-3">
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-ink">店铺知识与常见问答</span>
-              <button type="button" onClick={() => updateSettings({ shop_knowledge: SHOP_KNOWLEDGE_TEMPLATE })} className="text-[11px] font-bold text-emerald-600 hover:underline">填入示例</button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setLearnOpen(true)} className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100"><Sparkles className="h-3 w-3" />从聊天记录学习</button>
+                <button type="button" onClick={() => updateSettings({ shop_knowledge: SHOP_KNOWLEDGE_TEMPLATE })} className="text-[11px] font-bold text-emerald-600 hover:underline">填入示例</button>
+              </div>
             </div>
             <textarea value={settings.shop_knowledge || ''} onChange={event => updateSettings({ shop_knowledge: event.target.value })} placeholder={'每行写一条发货/安装/售后说明，常见问答按下面格式写：\nQ: 怎么发货？\nA: 付款后自动发网盘链接和安装教程'} className="w-full ios-input px-2.5 py-2 text-xs h-28 resize-none" />
             <p className="mt-1.5 text-[11px] leading-4 text-muted">可选的背景参考，不限制模型自由发挥；当前日期时间会自动注入，让回答不受店铺介绍束缚。</p>
@@ -285,6 +309,15 @@ export const AccountAISettingsModal: React.FC<AccountAISettingsModalProps> = ({ 
           <button onClick={() => void onSave()} className="ios-btn-primary flex-1 px-4 py-2.5 text-sm font-bold flex items-center justify-center gap-1.5" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{saving ? '保存中...' : '保存'}</button>
         </div>
       </div>
+      {learnOpen && (
+        <LearnKnowledgeModal
+          accountId={account.id}
+          accountName={account.nickname || account.remark || account.id}
+          existingKnowledge={settings.shop_knowledge || ''}
+          onApply={applyLearnedKnowledge}
+          onClose={() => setLearnOpen(false)}
+        />
+      )}
     </div>,
     document.body,
   );

@@ -39,6 +39,14 @@ func (p *AIPreview) Preview(ctx context.Context, cookieID, question string) (str
 	return result.Text, nil
 }
 
+// LearnKnowledge 读取账号历史聊天记录并调用模型提炼待确认的常见问答，不写入数据库。
+func (p *AIPreview) LearnKnowledge(ctx context.Context, cookieID string) ([]db.AIKnowledgeCandidate, error) {
+	if p == nil || p.store == nil {
+		return nil, errors.New("AI 学习服务未初始化")
+	}
+	return engine.LearnChatKnowledge(ctx, p.store, cookieID, p.logger)
+}
+
 // PreviewStream 在设置页试问时逐段回调模型输出，返回完整回复文本。
 func (p *AIPreview) PreviewStream(ctx context.Context, cookieID, question string, onDelta func(string)) (string, error) {
 	if p == nil || p.store == nil {
