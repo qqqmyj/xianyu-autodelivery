@@ -102,6 +102,8 @@ export interface AccountDetail {
 	// 账号级计划任务
 	/** 是否启用自动评价。 */
 	auto_rate_enabled?: boolean;
+	/** 评价时机：buyer_reviewed（等买家评价后）或 confirmed（确认收货后）。 */
+	rate_trigger?: 'buyer_reviewed' | 'confirmed';
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
 	auto_flower_trigger?: 'delivery' | 'confirmed';
@@ -132,6 +134,8 @@ export interface AccountTaskSettings {
 	account_id: string;
 	/** 是否启用自动评价。 */
 	auto_rate_enabled: boolean;
+	/** 评价时机：buyer_reviewed（等买家评价后）或 confirmed（确认收货后）。 */
+	rate_trigger?: 'buyer_reviewed' | 'confirmed';
 	/** 是否启用确认收货后自动求小红花。 */
 	auto_flower_enabled?: boolean;
 	auto_flower_trigger?: 'delivery' | 'confirmed';
@@ -324,6 +328,8 @@ export interface AccountSummaryResponse {
   ai_enabled: boolean;
   /** 自动评价计划开关。 */
   auto_rate_enabled: boolean;
+  /** 评价时机：buyer_reviewed（等买家评价后）或 confirmed（确认收货后）。 */
+  rate_trigger?: 'buyer_reviewed' | 'confirmed';
   /** 自动求小红花计划开关。 */
   auto_flower_enabled?: boolean;
   auto_flower_trigger?: 'delivery' | 'confirmed';
@@ -493,6 +499,8 @@ export interface AccountTaskSettingsResponse {
   account_id: string;
   /** 是否启用自动评价。 */
   auto_rate_enabled: boolean;
+  /** 评价时机：buyer_reviewed（等买家评价后）或 confirmed（确认收货后）。 */
+  rate_trigger?: 'buyer_reviewed' | 'confirmed';
   /** 是否启用自动求小红花。 */
   auto_flower_enabled?: boolean;
   auto_flower_trigger?: 'delivery' | 'confirmed';

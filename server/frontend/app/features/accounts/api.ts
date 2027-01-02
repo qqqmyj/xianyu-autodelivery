@@ -91,6 +91,7 @@ export const getAccountDetails = async (options?: RequestControlOptions): Promis
     profile_error: item.profile_error || '',
     ai_enabled: false,
 		auto_rate_enabled: item.auto_rate_enabled,
+		rate_trigger: item.rate_trigger === 'confirmed' ? 'confirmed' : 'buyer_reviewed',
 		auto_flower_enabled: item.auto_flower_enabled === true,
 		auto_flower_trigger: item.auto_flower_trigger === 'confirmed' ? 'confirmed' : 'delivery',
 		auto_flower_delivery_hint: item.auto_flower_delivery_hint === true,

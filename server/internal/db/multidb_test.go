@@ -492,9 +492,9 @@ func TestMultiDB_CookiesUpsertBool(t *testing.T) {
 			if relistEnabled, relistErr := s.Cookies.GetAutoRelist(ctx, cid); relistErr != nil || !relistEnabled {
 				t.Fatalf("enabled auto_relist=%v err=%v want true", relistEnabled, relistErr)
 			}
-			// proofSetting、proofErr 验证三方言确认发货凭证默认携带卡密/模板全文。
-			if proofSetting, proofErr := s.Cookies.GetConsignProofSetting(ctx, cid); proofErr != nil || proofSetting.Mode != ConsignProofModeDelivery {
-				t.Fatalf("default consign proof=%#v err=%v want delivery", proofSetting, proofErr)
+			// proofSetting、proofErr 验证三方言新接入账号默认「不附凭证」，开箱防敏防抢话。
+			if proofSetting, proofErr := s.Cookies.GetConsignProofSetting(ctx, cid); proofErr != nil || proofSetting.Mode != ConsignProofModeNone {
+				t.Fatalf("default consign proof=%#v err=%v want none", proofSetting, proofErr)
 			}
 			// proofMode、proofText 是写入固定文字模式的设置值。
 			proofMode, proofText := ConsignProofModeFixed, "已通过聊天发送"

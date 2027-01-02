@@ -107,7 +107,30 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动评价</h4>
               <Toggle checked={form.auto_rate_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_rate_enabled: !current.auto_rate_enabled }))} label="自动评价" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动评价')} />
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted">持续扫描待评价订单，按订单执行；不是每日任务。</p>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              {form.rate_trigger === 'confirmed'
+                ? '买家确认收货后即自动回评，不等待买家先评价。'
+                : '识别平台「买家已完成评价」提醒，买家写完评价后才自动回评；未评价的订单不会提前评价。'}
+            </p>
+            {form.auto_rate_enabled && (
+              <div className="mt-3 border-t border-line/60 pt-3 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 text-[11px] font-bold text-muted">评价时机</span>
+                  <div role="group" aria-label="评价时机" className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
+                    {([
+                      { value: 'buyer_reviewed', label: '买家评价后' },
+                      { value: 'confirmed', label: '确认收货后' },
+                    ] as const).map(option => (
+                      <button key={option.value} type="button" aria-pressed={(form.rate_trigger || 'buyer_reviewed') === option.value}
+                        onClick={() => setForm(current => ({ ...current, rate_trigger: option.value }))}
+                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.rate_trigger || 'buyer_reviewed') === option.value ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted hover:text-ink'}`}>
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
             <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
             <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />

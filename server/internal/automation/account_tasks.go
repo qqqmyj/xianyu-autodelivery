@@ -495,23 +495,57 @@ func newAccountTaskCompensationContext(parent context.Context) (context.Context,
 	return context.WithTimeout(context.WithoutCancel(parent), 5*time.Second)
 }
 
-// runAutoRate 只消费 WebSocket 已确认收货的本地完成订单；它不会以远端 MTOP 列表扫描发现候选订单。
+// rateTriggerRepository 是可选仓储能力：支持按评价时机筛选候选订单。
+type rateTriggerRepository interface {
+	DueAutoRateOrderIDsByTrigger(ctx context.Context, cookieID string, limit int, trigger string) ([]string, error)
+}
+
+// dueAutoRateOrderIDs 按账号配置的评价时机读取候选订单，旧仓储实现回退到确认收货后模式。
+func (c *accountTaskCoordinator) dueAutoRateOrderIDs(ctx context.Context, cookieID, trigger string, limit int) ([]string, error) {
+	if typed, ok := c.repository.(rateTriggerRepository); ok {
+		return typed.DueAutoRateOrderIDsByTrigger(ctx, cookieID, limit, trigger)
+	}
+	return c.repository.DueAutoRateOrderIDs(ctx, cookieID, limit)
+}
+
+// runAutoRate 按账号配置的评价时机消费本地订单；它不会以远端 MTOP 列表扫描发现候选订单。
 func (c *accountTaskCoordinator) runAutoRate(ctx context.Context, settings db.AccountTaskSettings) (AccountTaskSummary, error) {
 	// summary 用于本次流程后续判断的summary
 	summary := AccountTaskSummary{TaskType: TaskAutoRate}
 	if c.repository == nil {
 		return summary, fmt.Errorf("账号任务存储未初始化")
 	}
-	// orderIDs、err 保存本地买家已确认收货候选订单及读取错误；该读取不触达闲鱼平台。
-	orderIDs, err := c.repository.DueAutoRateOrderIDs(ctx, settings.CookieID, 200)
+	// orderIDs、err 保存符合评价时机的本地候选订单及读取错误；该读取不触达闲鱼平台。
+	orderIDs, err := c.dueAutoRateOrderIDs(ctx, settings.CookieID, settings.RateTrigger, 200)
 	if err != nil {
-		return summary, fmt.Errorf("读取本地已评价订单: %w", err)
+		return summary, fmt.Errorf("读取本地待评价订单: %w", err)
 	}
+	return c.runAutoRateOrders(ctx, settings, orderIDs, true)
+}
+
+// runAutoRateImmediately 在买家评价事件到达后立即对该订单回评，跳过扫描时间写入。
+func (c *accountTaskCoordinator) runAutoRateImmediately(ctx context.Context, settings db.AccountTaskSettings, orderID string) (AccountTaskSummary, error) {
+	summary := AccountTaskSummary{TaskType: TaskAutoRate}
+	if c.repository == nil {
+		return summary, fmt.Errorf("账号任务存储未初始化")
+	}
+	if strings.TrimSpace(orderID) == "" {
+		return summary, nil
+	}
+	return c.runAutoRateOrders(ctx, settings, []string{orderID}, false)
+}
+
+// runAutoRateOrders 对给定订单逐笔评价，共用运行记录幂等、Cookie 回写与扫描时间收口。
+func (c *accountTaskCoordinator) runAutoRateOrders(ctx context.Context, settings db.AccountTaskSettings, orderIDs []string, markScan bool) (AccountTaskSummary, error) {
+	// summary 用于本次流程后续判断的summary
+	summary := AccountTaskSummary{TaskType: TaskAutoRate}
 	summary.Found = len(orderIDs)
 	if len(orderIDs) == 0 {
-		// err 保存本地候选为空时写入扫描时间的错误。
-		if err := c.repository.MarkRateScan(ctx, settings.CookieID, time.Now().UTC().Unix()); err != nil {
-			return summary, fmt.Errorf("保存自动评价本地扫描时间: %w", err)
+		if markScan {
+			// err 保存本地候选为空时写入扫描时间的错误。
+			if err := c.repository.MarkRateScan(ctx, settings.CookieID, time.Now().UTC().Unix()); err != nil {
+				return summary, fmt.Errorf("保存自动评价本地扫描时间: %w", err)
+			}
 		}
 		return summary, nil
 	}
@@ -525,7 +559,7 @@ func (c *accountTaskCoordinator) runAutoRate(ctx context.Context, settings db.Ac
 	}
 	// current 保存本轮任务当前可继续使用的扁平 Cookie。
 	current := credential.cookieValue
-	// orderID 表示当前由买家确认收货 WebSocket 确认、可执行评价动作的订单。
+	// orderID 表示当前符合评价时机、可执行评价动作的订单。
 	for _, orderID := range orderIDs {
 		// runKey 用于本次流程后续判断的运行Key
 		runKey := "rate:" + settings.CookieID + ":" + orderID
@@ -596,10 +630,12 @@ func (c *accountTaskCoordinator) runAutoRate(ctx context.Context, settings db.Ac
 		}
 		summary.Success++
 	}
-	// markErr 表示自动评价扫描时间写入失败；不能静默忽略，否则调度状态会永久滞后。
-	markErr := c.repository.MarkRateScan(ctx, settings.CookieID, time.Now().UTC().Unix())
-	if markErr != nil {
-		return summary, fmt.Errorf("保存自动评价扫描时间: %w", markErr)
+	if markScan {
+		// markErr 表示自动评价扫描时间写入失败；不能静默忽略，否则调度状态会永久滞后。
+		markErr := c.repository.MarkRateScan(ctx, settings.CookieID, time.Now().UTC().Unix())
+		if markErr != nil {
+			return summary, fmt.Errorf("保存自动评价扫描时间: %w", markErr)
+		}
 	}
 	return summary, nil
 }

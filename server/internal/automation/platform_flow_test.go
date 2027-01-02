@@ -736,6 +736,51 @@ func TestPlatformFlowAutoRate(t *testing.T) {
 	}
 }
 
+// TestPlatformFlowAutoRateWaitsForBuyerReview 验证「买家评价后再回评」时机：
+// 买家确认收货后不评价；收到 BUYER_RATE_SELLER 评价事件后立即回评该订单，且只回评一次。
+func TestPlatformFlowAutoRateWaitsForBuyerReview(t *testing.T) {
+	// flow 是独立的平台流程环境。
+	flow := newPlatformFlow(t)
+	// itemID 是单规格商品。
+	itemID := flow.addItem("视频会员月卡", false)
+	// settingsErr 是显式选择「买家评价后再回评」时机的配置写入错误。
+	if settingsErr := flow.store.AccountTasks.Upsert(flow.ctx, db.AccountTaskSettings{CookieID: platformAccountID, AutoRateEnabled: true, RateTrigger: db.RateTriggerBuyerReviewed, RateContent: "感谢支持"}); settingsErr != nil {
+		t.Fatal(settingsErr)
+	}
+	// orderID 是买家已确认收货、但尚未写评价的订单号。
+	orderID := flow.placePaidOrder(mtopsim.OrderInput{ItemID: itemID})
+	flow.mustDeliver(flow.gateway.PaidEvent(orderID), TriggerOrderPaid)
+	flow.gateway.ConfirmReceipt(orderID)
+	flow.mustDeliver(flow.gateway.CompletedEvent(orderID), TriggerOrderCompleted)
+	flow.gateway.ResetCalls()
+
+	// summary、taskErr 是买家评价前的扫描结果：确认收货不等于可评价，不得提前请求平台。
+	summary, taskErr := flow.center.RunAccountTask(flow.ctx, platformAccountID, TaskAutoRate)
+	if taskErr != nil || summary.Found != 0 || flow.gateway.CallCount() != 0 {
+		t.Fatalf("买家未评价时不应提前评价: %+v err=%v calls=%v", summary, taskErr, flow.gateway.CallSequence())
+	}
+
+	// 买家完成评价后推送评价系统消息，应立即回评该订单。
+	flow.gateway.BuyerRate(orderID)
+	flow.gateway.ResetCalls()
+	flow.mustDeliver(flow.gateway.BuyerReviewedEvent(orderID), TriggerBuyerReviewed)
+	// rated 是平台侧被回评订单的事实。
+	rated := flow.gateway.Order(orderID)
+	if !rated.SellerRated || rated.SellerFeedback != "感谢支持" {
+		t.Fatalf("买家评价后应自动回评: %+v calls=%v", rated, flow.gateway.CallSequence())
+	}
+	if sequence := strings.Join(flow.gateway.CallSequence(), ","); sequence != mtopsim.APIRateCreate {
+		t.Fatalf("回评只应请求一次评价接口，实际 %s", sequence)
+	}
+
+	// 重复推送评价消息或再次扫描都不得重复评价。
+	flow.gateway.ResetCalls()
+	flow.mustDeliver(flow.gateway.BuyerReviewedEvent(orderID), TriggerBuyerReviewed)
+	if summary, taskErr = flow.center.RunAccountTask(flow.ctx, platformAccountID, TaskAutoRate); taskErr != nil || summary.Found != 0 || flow.gateway.CallCount() != 0 {
+		t.Fatalf("已回评订单不得再次请求平台: %+v err=%v calls=%v", summary, taskErr, flow.gateway.CallSequence())
+	}
+}
+
 // TestPlatformFlowAutoPolish 验证每日擦亮账号任务：先分页取得在售商品，再逐件擦亮；遇到风控立即终止本批次，不再请求其余商品。
 func TestPlatformFlowAutoPolish(t *testing.T) {
 	t.Run("全部擦亮", func(t *testing.T) {

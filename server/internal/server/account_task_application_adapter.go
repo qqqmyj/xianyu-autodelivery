@@ -6,7 +6,7 @@ import automationapp "xianyu-go/internal/application/automation"
 func newApplicationAccountTaskSettingsResponse(settings automationapp.AccountTaskSettings) accountTaskSettingsResponse {
 	settings = applyFreePlanAccountTasks(settings)
 	return accountTaskSettingsResponse{
-		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled,
+		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled, RateTrigger: settings.RateTrigger,
 		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerTrigger: settings.AutoFlowerTrigger, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
 		AutoReceiveFlowerEnabled: settings.AutoReceiveFlowerEnabled,
 		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,

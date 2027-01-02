@@ -108,6 +108,11 @@ func (r storeAccountTaskRepository) DueAutoRateOrderIDs(ctx context.Context, coo
 	return r.store.AccountTasks.DueAutoRateOrderIDs(ctx, cookieID, limit)
 }
 
+// DueAutoRateOrderIDsByTrigger 按账号配置的评价时机读取本地候选订单。
+func (r storeAccountTaskRepository) DueAutoRateOrderIDsByTrigger(ctx context.Context, cookieID string, limit int, trigger string) ([]string, error) {
+	return r.store.AccountTasks.DueAutoRateOrderIDsByTrigger(ctx, cookieID, limit, trigger)
+}
+
 // DueAutoFlowerOrderIDs 委托读取本地买家确认收货事件确认的自动求小红花候选订单。
 func (r storeAccountTaskRepository) DueAutoFlowerOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
 	return r.store.AccountTasks.DueAutoFlowerOrderIDs(ctx, cookieID, limit)

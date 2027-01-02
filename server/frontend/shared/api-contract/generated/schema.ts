@@ -2952,6 +2952,7 @@ export interface components {
         AccountTaskSettingsResponse: {
             account_id: string;
             auto_rate_enabled: boolean;
+            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";
@@ -2968,6 +2969,7 @@ export interface components {
         AccountTaskSettingsUpdateRequest: {
             account_id?: string;
             auto_rate_enabled: boolean;
+            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";
@@ -3802,6 +3804,7 @@ export interface components {
             last_login_at: number;
             profile_error: string;
             auto_rate_enabled: boolean;
+            rate_trigger?: "buyer_reviewed" | "confirmed";
             auto_flower_enabled?: boolean;
             /** @enum {string} */
             auto_flower_trigger?: "delivery" | "confirmed";

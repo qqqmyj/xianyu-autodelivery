@@ -444,6 +444,8 @@ type accountTaskSettingsResponse struct {
 	AccountID string `json:"account_id"`
 	// AutoRateEnabled 表示自动评价是否启用。
 	AutoRateEnabled bool `json:"auto_rate_enabled"`
+	// RateTrigger 表示评价时机：buyer_reviewed（等买家评价后）或 confirmed（确认收货后）。
+	RateTrigger string `json:"rate_trigger"`
 	// AutoFlowerEnabled 表示自动求小红花是否启用。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
 	// AutoFlowerTrigger 表示求花时机：delivery（发货后）或 confirmed（确认收货后）。

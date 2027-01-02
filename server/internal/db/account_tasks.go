@@ -20,12 +20,27 @@ const (
 	AutoFlowerTriggerConfirmed = "confirmed"
 )
 
+// 自动评价的触发时机：等买家写完评价后再回评，或买家确认收货后即评价。
+const (
+	RateTriggerBuyerReviewed = "buyer_reviewed"
+	RateTriggerConfirmed     = "confirmed"
+)
+
 // normalizeAutoFlowerTrigger 将异常值收敛为默认「发货后求花」，兼容旧版本配置。
 func normalizeAutoFlowerTrigger(trigger string) string {
 	if trigger == AutoFlowerTriggerConfirmed {
 		return AutoFlowerTriggerConfirmed
 	}
 	return AutoFlowerTriggerDelivery
+}
+
+// normalizeRateTrigger 把异常值收敛为「确认收货后即评价」；「买家评价后再回评」
+// 只能通过显式写入或数据库列默认值（存量账号升级即默认）表达，零值构造回退旧行为。
+func normalizeRateTrigger(trigger string) string {
+	if trigger == RateTriggerBuyerReviewed {
+		return RateTriggerBuyerReviewed
+	}
+	return RateTriggerConfirmed
 }
 
 // ErrAccountTaskRetryLimit 表示账号任务已经达到自动与人工共用的重试上限。
@@ -35,6 +50,8 @@ var ErrAccountTaskRetryLimit = errors.New("账号任务已达到最大重试次�
 type AccountTaskSettings struct {
 	CookieID        string `json:"account_id"`
 	AutoRateEnabled bool   `json:"auto_rate_enabled"`
+	// RateTrigger 表示评价时机：buyer_reviewed（等买家写完评价后再回评）或 confirmed（确认收货后即评价）。
+	RateTrigger string `json:"rate_trigger"`
 	// AutoFlowerEnabled 表示是否自动向买家索要小红花。
 	AutoFlowerEnabled bool `json:"auto_flower_enabled"`
 	// AutoFlowerTrigger 表示求花时机：delivery（发货成功后立即）或 confirmed（买家确认收货后）。
@@ -80,7 +97,7 @@ type AccountTaskStore struct {
 
 // defaultAccountTaskSettings 封装default账号任务设置业务协调。
 func defaultAccountTaskSettings(cookieID string) AccountTaskSettings {
-	return AccountTaskSettings{CookieID: cookieID, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: false, AutoReceiveFlowerEnabled: false, RateContent: "不错的买家，交易愉快", PolishTime: "03:00"}
+	return AccountTaskSettings{CookieID: cookieID, RateTrigger: RateTriggerBuyerReviewed, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: false, AutoReceiveFlowerEnabled: false, RateContent: "不错的买家，交易愉快", PolishTime: "03:00"}
 }
 
 // Get 读取当前值。
@@ -90,13 +107,14 @@ func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTas
 	// rateEnabled、flowerEnabled、flowerHintEnabled、receiveFlowerEnabled、polishEnabled 用于本次流程后续判断的启用状态
 	var rateEnabled, flowerEnabled, flowerHintEnabled, receiveFlowerEnabled, polishEnabled int
 	// err 用于本次流程后续判断的err
-	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,
+	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,
 		last_rate_scan_at,last_polish_date,last_polish_at FROM account_task_settings WHERE cookie_id=?`, cookieID).Scan(
-		&rateEnabled, &flowerEnabled, &result.AutoFlowerTrigger, &flowerHintEnabled, &receiveFlowerEnabled, &result.FlowerHintText, &result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
+		&rateEnabled, &result.RateTrigger, &flowerEnabled, &result.AutoFlowerTrigger, &flowerHintEnabled, &receiveFlowerEnabled, &result.FlowerHintText, &result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
 		&result.LastPolishDate, &result.LastPolishAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
 	}
+	result.RateTrigger = normalizeRateTrigger(result.RateTrigger)
 	result.AutoFlowerTrigger = normalizeAutoFlowerTrigger(result.AutoFlowerTrigger)
 	result.AutoRateEnabled = rateEnabled != 0
 	result.AutoFlowerEnabled = flowerEnabled != 0
@@ -113,6 +131,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 		settings.RateContent = "不错的买家，交易愉快"
 	}
 	settings.FlowerHintText = strings.TrimSpace(settings.FlowerHintText)
+	settings.RateTrigger = normalizeRateTrigger(settings.RateTrigger)
 	settings.AutoFlowerTrigger = normalizeAutoFlowerTrigger(settings.AutoFlowerTrigger)
 	if settings.PolishTime == "" {
 		settings.PolishTime = "03:00"
@@ -121,9 +140,10 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	now := time.Now().UTC().Unix()
 	// query 用于本次流程后续判断的查询
 	query := `INSERT INTO account_task_settings
-		(cookie_id,auto_rate_enabled,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
-		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
+		(cookie_id,auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
+		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "rate_trigger": "EXCLUDED.rate_trigger",
+		"auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
 		"auto_flower_trigger":       "EXCLUDED.auto_flower_trigger",
 		"auto_flower_delivery_hint": "EXCLUDED.auto_flower_delivery_hint", "auto_receive_flower_enabled": "EXCLUDED.auto_receive_flower_enabled",
 		"flower_hint_text":    "EXCLUDED.flower_hint_text",
@@ -132,7 +152,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 		"updated_at": "EXCLUDED.updated_at",
 	})
 	// err 用于本次流程后续判断的err
-	_, err := s.DB.ExecContext(ctx, query, settings.CookieID, boolInt(settings.AutoRateEnabled),
+	_, err := s.DB.ExecContext(ctx, query, settings.CookieID, boolInt(settings.AutoRateEnabled), settings.RateTrigger,
 		boolInt(settings.AutoFlowerEnabled), settings.AutoFlowerTrigger, boolInt(settings.AutoFlowerDeliveryHint), boolInt(settings.AutoReceiveFlowerEnabled),
 		settings.FlowerHintText, settings.RateContent,
 		boolInt(settings.AutoPolishEnabled), settings.PolishTime, settings.LastRateScanAt, settings.LastPolishDate,
@@ -143,7 +163,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 // Enabled 封装启用状态业务协调。
 func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, error) {
 	// rows、err 用于本次流程后续判断的rows、err
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.rate_content,s.auto_polish_enabled,s.polish_time,
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_trigger,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.rate_content,s.auto_polish_enabled,s.polish_time,
 		s.last_rate_scan_at,s.last_polish_date,s.last_polish_at
 		FROM account_task_settings s JOIN cookies c ON c.id=s.cookie_id
 		WHERE s.auto_rate_enabled=1 OR s.auto_flower_enabled=1 OR s.auto_receive_flower_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
@@ -159,10 +179,11 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 		// rate、flower、flowerHint、receiveFlower、polish 用于本次流程后续判断的启用状态
 		var rate, flower, flowerHint, receiveFlower, polish int
 		if // err 用于本次流程后续判断的err
-		err := rows.Scan(&row.CookieID, &rate, &flower, &row.AutoFlowerTrigger, &flowerHint, &receiveFlower, &row.FlowerHintText, &row.RateContent, &polish, &row.PolishTime,
+		err := rows.Scan(&row.CookieID, &rate, &row.RateTrigger, &flower, &row.AutoFlowerTrigger, &flowerHint, &receiveFlower, &row.FlowerHintText, &row.RateContent, &polish, &row.PolishTime,
 			&row.LastRateScanAt, &row.LastPolishDate, &row.LastPolishAt); err != nil {
 			return nil, err
 		}
+		row.RateTrigger = normalizeRateTrigger(row.RateTrigger)
 		row.AutoFlowerTrigger = normalizeAutoFlowerTrigger(row.AutoFlowerTrigger)
 		row.AutoRateEnabled, row.AutoFlowerEnabled, row.AutoFlowerDeliveryHint, row.AutoReceiveFlowerEnabled, row.AutoPolishEnabled = rate != 0, flower != 0, flowerHint != 0, receiveFlower != 0, polish != 0
 		result = append(result, row)
@@ -170,15 +191,21 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 	return result, rows.Err()
 }
 
-// DueAutoRateOrderIDs 返回由买家确认收货 WebSocket 标记、尚可由本地自动评价任务消费的订单号。
+// DueAutoRateOrderIDs 返回按「确认收货后即评价」时机可消费的本地订单号，保留旧调用方语义。
 // 它只读取本地 orders 表，绝不为了发现待评价订单向平台发起列表请求。
-// 状态条件同时接受规范值 completed 与存量数字码（见 completedStatuses），否则被订单详情写成数字码的已完成订单永远不会被评价。
-//
-// 候选必须排除 claimRun 永远无法再领取的订单，否则评价成功后 completed_at 仍保留，已办完的订单会按时间升序
-// 永久占满 limit 个名额，更新的订单进不了窗口（issue #96）。仍可领取的订单只有：尚无运行记录，或运行为 failed、
-// 未达重试上限、未标记永久失败且已过重试冷却时间；其余（success、needs_review、running、重试用尽、永久失败、冷却中）都不返回。
 func (s *AccountTaskStore) DueAutoRateOrderIDs(ctx context.Context, cookieID string, limit int) ([]string, error) {
-	return s.dueOrderTaskIDs(ctx, cookieID, "auto_rate", limit)
+	return s.DueAutoRateOrderIDsByTrigger(ctx, cookieID, limit, RateTriggerConfirmed)
+}
+
+// DueAutoRateOrderIDsByTrigger 按评价时机读取尚可由本地自动评价任务消费的订单号。
+// buyer_reviewed 模式要求本地已记录买家评价事实（BUYER_RATE_SELLER 事件写入 buyer_reviewed_at），
+// 确保买家写完评价后才回评；confirmed 模式保持买家确认收货后即评价的原有行为。
+func (s *AccountTaskStore) DueAutoRateOrderIDsByTrigger(ctx context.Context, cookieID string, limit int, trigger string) ([]string, error) {
+	extra := ""
+	if normalizeRateTrigger(trigger) == RateTriggerBuyerReviewed {
+		extra = " AND COALESCE(o.buyer_reviewed_at,'')<>''"
+	}
+	return s.dueOrderTaskIDs(ctx, cookieID, "auto_rate", limit, extra)
 }
 
 // DueAutoFlowerOrderIDs 返回默认「发货后求花」模式下可消费的本地订单号。
@@ -260,13 +287,14 @@ func (s *AccountTaskStore) DueReceiveFlowerOrderIDs(ctx context.Context, cookieI
 }
 
 // dueOrderTaskIDs 按任务类型读取本地已确认收货且尚未完成该任务的候选订单。
-func (s *AccountTaskStore) dueOrderTaskIDs(ctx context.Context, cookieID, taskType string, limit int) ([]string, error) {
+// extraWhere 用于追加评价时机等附加门控条件（如要求买家已评价）。
+func (s *AccountTaskStore) dueOrderTaskIDs(ctx context.Context, cookieID, taskType string, limit int, extraWhere string) ([]string, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
 	// rows、err 分别保存按确认收货时间排序的本地候选订单和查询错误。
 	rows, err := s.DB.QueryContext(ctx, `SELECT o.order_id FROM orders o
-		WHERE o.cookie_id=? AND o.deleted_at IS NULL AND o.order_status IN `+completedStatusSQLList()+` AND o.completed_at<>''
+		WHERE o.cookie_id=? AND o.deleted_at IS NULL AND o.order_status IN `+completedStatusSQLList()+` AND o.completed_at<>''`+extraWhere+`
 		AND NOT EXISTS (SELECT 1 FROM account_task_runs r
 			WHERE r.cookie_id=o.cookie_id AND r.task_type=? AND r.target_id=o.order_id
 			AND (r.status<>'failed' OR r.attempt_count>=? OR r.error_message LIKE ? OR r.next_retry_at>?))

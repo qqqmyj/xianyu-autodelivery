@@ -394,6 +394,13 @@ func (c *Center) handleTask(ctx context.Context, task Task) (bool, error) {
 		}
 		return true, nil
 	}
+	if task.TriggerType == TriggerBuyerReviewed {
+		// 买家写完评价后，若账号选择「买家评价后再回评」，立即对该订单回评；
+		// 失败只记日志，不影响订单事实落库与评价赠品规则执行。
+		if rateErr := c.afterBuyerReviewedRate(ctx, task); rateErr != nil && c.logger != nil {
+			c.logger.Warn("买家评价后自动回评失败", "account", task.AccountID, "order_id", task.OrderID, "err", rateErr)
+		}
+	}
 	if task.TriggerType == TriggerOrderPaid && !task.ForceConfirmShipment {
 		// autoDelivery、autoDeliveryErr 分别保存账号自动发货总开关（auto_confirm）和读取错误。
 		autoDelivery, autoDeliveryErr := c.autoDeliveryEnabled(ctx, task.AccountID)
@@ -851,6 +858,23 @@ const (
 	defaultFlowerHintText        = "已发货啦～收到货后如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
 	defaultConfirmedFlowerHintText = "交易完成啦～如果方便，麻烦送我一朵小红花支持一下，谢谢老板！"
 )
+
+// afterBuyerReviewedRate 在收到买家评价事件（BUYER_RATE_SELLER）后，
+// 若账号启用「买家评价后再回评」，立即对该订单执行评价。
+func (c *Center) afterBuyerReviewedRate(ctx context.Context, task Task) error {
+	if c == nil || c.store == nil || c.taskRunner.repository == nil || task.AccountID == "" || task.OrderID == "" {
+		return nil
+	}
+	settings, err := c.store.AccountTasks.Get(ctx, task.AccountID)
+	if err != nil {
+		return fmt.Errorf("读取账号评价设置: %w", err)
+	}
+	if !settings.AutoRateEnabled || settings.RateTrigger != db.RateTriggerBuyerReviewed {
+		return nil
+	}
+	_, err = c.taskRunner.runAutoRateImmediately(ctx, settings, task.OrderID)
+	return err
+}
 
 // afterDeliveryFlower 在付款发货成功后按账号选择的求花时机决定是否推送官方求花卡片。
 // 仅当求花时机为 delivery（发货后）时执行；confirmed 模式等待买家确认收货事件。
