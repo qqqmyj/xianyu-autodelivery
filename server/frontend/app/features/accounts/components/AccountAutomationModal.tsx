@@ -33,6 +33,15 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   const prevSaved = useRef(false);
   // hintOpen 控制次要的「自定义文字提醒」是否展开，默认收起以保持求花卡片简洁。
   const [hintOpen, setHintOpen] = useState(false);
+  // flowerThanksOpen 控制「收到花后回复感谢」区块是否展开，默认收起并显示当前状态。
+  const [flowerThanksOpen, setFlowerThanksOpen] = useState(false);
+  // rateThanksOpen 控制「买家评价后回复感谢」区块是否展开，默认收起并显示当前状态。
+  const [rateThanksOpen, setRateThanksOpen] = useState(false);
+
+  useEffect(/* 当前回调在已开启感谢回复时自动展开对应折叠区块，避免用户看不到已生效的配置。 */ () => {
+    if (form.flower_thanks_enabled === true) setFlowerThanksOpen(true);
+    if (form.rate_thanks_enabled === true) setRateThanksOpen(true);
+  }, [form.flower_thanks_enabled, form.rate_thanks_enabled]);
 
   useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
     if (saved && !prevSaved.current) {
@@ -133,24 +142,36 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                 </div>
               </div>
             )}
-            <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-extrabold text-ink">买家评价后自动回复感谢</div>
-                  <p className="mt-0.5 text-[11px] leading-4 text-muted">识别平台「买家已完成评价」提醒后自动在会话里回一句感谢，与自动回评开关互相独立；同一订单只回复一次。</p>
-                </div>
-                <Toggle checked={form.rate_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_enabled: !(current.rate_thanks_enabled === true) }))} label="评价后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('评价后感谢')} />
-              </div>
-              {form.rate_thanks_enabled === true && (
-                <div className="mt-3">
-                  <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
-                  <textarea aria-label="评价感谢文案" value={form.rate_thanks_text || ''} maxLength={500}
-                    placeholder="谢谢老板的好评～祝老板生意兴隆，期待再次光临！"
-                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_text: event.target.value }))}
-                    className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
-                </div>
-              )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onClick={() => setRateThanksOpen(current => !current)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${rateThanksOpen ? 'rotate-180' : ''}`} />
+                买家评价后回复感谢{rateThanksOpen ? '' : '（可选）'}
+              </button>
+              <span className="text-[11px] text-muted">
+                {form.rate_thanks_enabled === true ? '已开启感谢回复' : '默认不回复'}
+              </span>
             </div>
+            {rateThanksOpen && (
+              <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-extrabold text-ink">买家评价后自动回复感谢</div>
+                    <p className="mt-0.5 text-[11px] leading-4 text-muted">识别平台「买家已完成评价」提醒后自动在会话里回一句感谢，与自动回评开关互相独立；同一订单只回复一次。</p>
+                  </div>
+                  <Toggle checked={form.rate_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_enabled: !(current.rate_thanks_enabled === true) }))} label="评价后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('评价后感谢')} />
+                </div>
+                {form.rate_thanks_enabled === true && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
+                    <textarea aria-label="评价感谢文案" value={form.rate_thanks_text || ''} maxLength={500}
+                      placeholder="谢谢老板的好评～祝老板生意兴隆，期待再次光临！"
+                      onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_thanks_text: event.target.value }))}
+                      className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
+                  </div>
+                )}
+              </div>
+            )}
             <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
             <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
@@ -240,24 +261,36 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <Toggle checked={form.auto_receive_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动收下小红花')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
-            <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-extrabold text-ink">收到花后自动回复感谢</div>
-                  <p className="mt-0.5 text-[11px] leading-4 text-muted">买家送小红花后自动在会话里回一句感谢，与自动收花开关互相独立；同一订单只回复一次。</p>
-                </div>
-                <Toggle checked={form.flower_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_enabled: !(current.flower_thanks_enabled === true) }))} label="收到花后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('收到花后感谢')} />
-              </div>
-              {form.flower_thanks_enabled === true && (
-                <div className="mt-3">
-                  <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
-                  <textarea aria-label="收花感谢文案" value={form.flower_thanks_text || ''} maxLength={500}
-                    placeholder="谢谢老板的小红花～祝老板生意兴隆，天天开心！"
-                    onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_text: event.target.value }))}
-                    className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
-                </div>
-              )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onClick={() => setFlowerThanksOpen(current => !current)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${flowerThanksOpen ? 'rotate-180' : ''}`} />
+                收到花后回复感谢{flowerThanksOpen ? '' : '（可选）'}
+              </button>
+              <span className="text-[11px] text-muted">
+                {form.flower_thanks_enabled === true ? '已开启感谢回复' : '默认不回复'}
+              </span>
             </div>
+            {flowerThanksOpen && (
+              <div className="mt-3 rounded-xl border border-line/70 bg-surface-subtle p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-extrabold text-ink">收到花后自动回复感谢</div>
+                    <p className="mt-0.5 text-[11px] leading-4 text-muted">买家送小红花后自动在会话里回一句感谢，与自动收花开关互相独立；同一订单只回复一次。</p>
+                  </div>
+                  <Toggle checked={form.flower_thanks_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_enabled: !(current.flower_thanks_enabled === true) }))} label="收到花后感谢" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('收到花后感谢')} />
+                </div>
+                {form.flower_thanks_enabled === true && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-extrabold text-ink">自定义感谢文案（留空使用默认）</label>
+                    <textarea aria-label="收花感谢文案" value={form.flower_thanks_text || ''} maxLength={500}
+                      placeholder="谢谢老板的小红花～祝老板生意兴隆，天天开心！"
+                      onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, flower_thanks_text: event.target.value }))}
+                      className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm leading-5 text-ink placeholder:text-muted outline-none focus:border-sky-400" />
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
               <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}
