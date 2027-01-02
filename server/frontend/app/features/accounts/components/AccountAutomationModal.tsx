@@ -37,6 +37,8 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   const [flowerThanksOpen, setFlowerThanksOpen] = useState(false);
   // rateThanksOpen 控制「买家评价后回复感谢」区块是否展开，默认收起并显示当前状态。
   const [rateThanksOpen, setRateThanksOpen] = useState(false);
+  // rateContentOpen 控制「统一好评文案」编辑框是否展开，默认收起并在标题右侧预览当前文案。
+  const [rateContentOpen, setRateContentOpen] = useState(false);
 
   useEffect(/* 当前回调在已开启感谢回复时自动展开对应折叠区块，避免用户看不到已生效的配置。 */ () => {
     if (form.flower_thanks_enabled === true) setFlowerThanksOpen(true);
@@ -172,9 +174,20 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                 )}
               </div>
             )}
-            <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
-            <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
-              className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <button type="button" aria-expanded={rateContentOpen} onClick={() => setRateContentOpen(current => !current)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${rateContentOpen ? 'rotate-180' : ''}`} />
+                统一好评文案
+              </button>
+              <span className="min-w-0 flex-1 truncate text-right text-[11px] text-muted" title={form.rate_content}>
+                {form.rate_content.trim() ? form.rate_content.trim() : '未填写'}
+              </span>
+            </div>
+            {rateContentOpen && (
+              <textarea aria-label="统一好评文案" value={form.rate_content} maxLength={500} onChange={/* 当前回调处理用户交互或异步状态变化。 */ event => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, rate_content: event.target.value }))}
+                className="mt-2 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
+            )}
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">批量处理所有待评价订单（单次最多 200 单）；最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
               <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '批量评价')}

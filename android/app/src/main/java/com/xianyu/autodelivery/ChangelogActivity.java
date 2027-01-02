@@ -16,6 +16,10 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.8.5", "versionCode 153 · 2027-01-03",
+                    "· 「统一好评文案」改为可折叠区块，默认收起，标题右侧直接预览当前文案，不占弹窗高度\\n"
+                    + "· 点箭头展开即可编辑文案，与「收到花后回复感谢」「买家评价后回复感谢」交互保持一致\\n"
+                    + "· 「批量评价」按钮与扫描时间保持常驻，折叠后也能直接执行"},
             {"v1.8.4", "versionCode 152 · 2027-01-03",
                     "· 「评价时机」「求花时机」分段选择改为与账号卡片标签一致的柔和浅底 + 同色细描边，去掉高饱和深色块\\n"
                     + "· 「买家评价后」浅紫、「确认收货后」浅橙、「发货后」浅蓝，配色与卡片标签一一对应\\n"

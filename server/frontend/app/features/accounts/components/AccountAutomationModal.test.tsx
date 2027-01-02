@@ -98,4 +98,18 @@ describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证�
     expect(flowerDelivery.className).toContain('bg-info-50');
     expect(flowerDelivery.className).toContain('ring-info-200');
   });
+
+  test('统一好评文案默认收起并预览当前文案，点击可展开编辑', /* 当前回调验证折叠与文案预览行为。 */ () => {
+    formStateRef.current = { ...formStateRef.current, rate_content: '不错的买家，交易愉快' };
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const toggle = screen.getByRole('button', { name: '统一好评文案' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('不错的买家，交易愉快')).toBeTruthy();
+    expect(screen.queryByLabelText('统一好评文案')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect((screen.getByLabelText('统一好评文案') as HTMLTextAreaElement).value).toBe('不错的买家，交易愉快');
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText('统一好评文案')).toBeNull();
+  });
 });
