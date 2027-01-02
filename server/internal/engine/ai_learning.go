@@ -35,6 +35,9 @@ const knowledgeLearningSystemPrompt = `你是电商客服知识库整理助手�
 4. 合并重复或相近的问题，最多输出 20 条。
 5. 只输出 JSON 数组，不要 Markdown 代码块、不要解释。格式：[{"question":"...","answer":"..."}]`
 
+// knowledgeLearningRetryPrompt 用于首次输出无法解析时的严格重试：要求更少条数与纯 JSON，降低再次截断或跑题的概率。
+const knowledgeLearningRetryPrompt = `你只输出 JSON 数组，不要任何解释、前缀、后缀或 Markdown 代码块。从聊天记录中提炼最多 8 条可复用的常见问答。格式：[{"question":"...","answer":"..."}]`
+
 // NormalizeLearningScope 把读取范围收敛到默认值与上下限之间，非法值回落到默认值。
 func NormalizeLearningScope(chatLimit, perChatLimit int) (int, int) {
 	if chatLimit <= 0 {
@@ -91,27 +94,50 @@ func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, c
 	}
 	aiCtx, cancel := context.WithTimeout(ctx, knowledgeLearningRequestTimeout)
 	defer cancel()
+	// learnEndpoints 是学习专用端点：放宽响应等待时间，同时保持与普通回复相同的出站策略。
+	learnEndpoints := withLearningHTTPClient(endpoints)
 	temperature := 0.2
-	completion, completeErr := replier.completeWithFallback(aiCtx, withLearningHTTPClient(endpoints), llmclient.Request{
+	completion, completeErr := replier.completeWithFallback(aiCtx, learnEndpoints, llmclient.Request{
 		System:      knowledgeLearningSystemPrompt,
 		UserText:    "以下是客服聊天记录，请按要求提炼常见问答：\n" + transcript,
 		MaxTokens:   3000,
 		Temperature: &temperature,
 	})
 	if completeErr != nil {
-		if errors.Is(completeErr, context.DeadlineExceeded) || isResponseHeaderTimeout(completeErr) {
-			return nil, fmt.Errorf("AI 响应超时（已等待 %s），请减少读取的会话数或每会话消息条数后重试", knowledgeLearningRequestTimeout)
-		}
-		return nil, fmt.Errorf("AI 学习调用失败: %w", completeErr)
+		return nil, learningCallError(completeErr)
 	}
 	candidates, parseErr := parseLearningCandidates(completion.Text)
 	if parseErr != nil {
-		return nil, parseErr
+		// 有些中转模型会附带解释文字、字段名不统一或输出被截断，解析失败时用严格指令重试一次。
+		logger.WarnContext(ctx, "AI 学习返回无法解析，使用严格指令重试一次", "err", parseErr, "text_len", len(completion.Text))
+		zero := 0.0
+		retry, retryErr := replier.completeWithFallback(aiCtx, learnEndpoints, llmclient.Request{
+			System:      knowledgeLearningRetryPrompt,
+			UserText:    "以下是客服聊天记录，请只输出 JSON 数组：\n" + transcript,
+			MaxTokens:   3000,
+			Temperature: &zero,
+		})
+		if retryErr != nil {
+			return nil, learningCallError(retryErr)
+		}
+		retryCandidates, retryParseErr := parseLearningCandidates(retry.Text)
+		if retryParseErr != nil {
+			return nil, retryParseErr
+		}
+		candidates = retryCandidates
 	}
 	if len(candidates) == 0 {
 		return nil, errors.New("AI 没有从聊天记录中提炼出可用的问答")
 	}
 	return candidates, nil
+}
+
+// learningCallError 把学习请求的调用错误转成用户可读提示；超时给出缩小范围的建议。
+func learningCallError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) || isResponseHeaderTimeout(err) {
+		return fmt.Errorf("AI 响应超时（已等待 %s），请减少读取的会话数或每会话消息条数后重试", knowledgeLearningRequestTimeout)
+	}
+	return fmt.Errorf("AI 学习调用失败: %w", err)
 }
 
 // withLearningHTTPClient 复制端点列表并把每个端点的客户端换成适合长耗时学习请求的客户端。
@@ -192,24 +218,25 @@ func isPlaceholderChatContent(content string) bool {
 	return false
 }
 
+// learningRow 是一条从模型输出中解析出的原始问答。
+type learningRow struct {
+	Question string
+	Answer   string
+}
+
 // parseLearningCandidates 解析模型输出并清洗为去重、限长的问答候选列表。
+// 支持纯 JSON 数组、代码块包裹、前后附带说明文字、对象包装、常见字段别名与尾部截断后的完整对象。
 func parseLearningCandidates(text string) ([]db.AIKnowledgeCandidate, error) {
-	cleaned := strings.TrimSpace(text)
-	cleaned = strings.TrimPrefix(cleaned, "```json")
-	cleaned = strings.TrimPrefix(cleaned, "```")
-	cleaned = strings.TrimSuffix(cleaned, "```")
-	cleaned = strings.TrimSpace(cleaned)
-	start := strings.Index(cleaned, "[")
-	end := strings.LastIndex(cleaned, "]")
-	if start < 0 || end <= start {
+	cleaned := stripLearningFence(text)
+	if cleaned == "" {
+		return nil, errors.New("AI 返回了空内容，请稍后重试")
+	}
+	rows := decodeLearningRowArray(cleaned)
+	if len(rows) == 0 {
+		rows = extractLearningRows(cleaned)
+	}
+	if len(rows) == 0 {
 		return nil, errors.New("AI 返回内容不是有效的问答列表，请重试")
-	}
-	var rows []struct {
-		Question string `json:"question"`
-		Answer   string `json:"answer"`
-	}
-	if err := json.Unmarshal([]byte(cleaned[start:end+1]), &rows); err != nil {
-		return nil, errors.New("解析 AI 学习结果失败，请稍后重试")
 	}
 	seen := make(map[string]bool, len(rows))
 	out := make([]db.AIKnowledgeCandidate, 0, len(rows))
@@ -236,6 +263,101 @@ func parseLearningCandidates(text string) ([]db.AIKnowledgeCandidate, error) {
 		}
 	}
 	return out, nil
+}
+
+// stripLearningFence 去掉 Markdown 代码块围栏与首尾空白，保留正文中的 JSON。
+func stripLearningFence(text string) string {
+	cleaned := strings.ReplaceAll(text, "```json", "")
+	cleaned = strings.ReplaceAll(cleaned, "```JSON", "")
+	cleaned = strings.ReplaceAll(cleaned, "```", "")
+	return strings.TrimSpace(cleaned)
+}
+
+// decodeLearningRowArray 尝试把文本中第一个 [ 到最后一个 ] 之间的内容按 JSON 数组解析。
+func decodeLearningRowArray(text string) []learningRow {
+	start := strings.Index(text, "[")
+	end := strings.LastIndex(text, "]")
+	if start < 0 || end <= start {
+		return nil
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal([]byte(text[start:end+1]), &items); err != nil {
+		return nil
+	}
+	rows := make([]learningRow, 0, len(items))
+	for _, item := range items {
+		if question, answer, ok := decodeLearningRow(item); ok {
+			rows = append(rows, learningRow{Question: question, Answer: answer})
+		}
+	}
+	return rows
+}
+
+// extractLearningRows 用花括号栈收集所有完整 JSON 对象，容忍数组被截断、外层包了对象或夹杂说明文字。
+func extractLearningRows(text string) []learningRow {
+	var rows []learningRow
+	var stack []int
+	inString, escaped := false, false
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if inString {
+			if escaped {
+				escaped = false
+			} else if c == '\\' {
+				escaped = true
+			} else if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			if len(stack) > 0 {
+				inString = true
+			}
+		case '{':
+			stack = append(stack, i)
+		case '}':
+			if len(stack) == 0 {
+				continue
+			}
+			start := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if question, answer, ok := decodeLearningRow([]byte(text[start : i+1])); ok {
+				rows = append(rows, learningRow{Question: question, Answer: answer})
+			}
+		}
+	}
+	return rows
+}
+
+// decodeLearningRow 从单个 JSON 对象中读取问答，兼容常见字段别名与字段名大小写。
+func decodeLearningRow(raw []byte) (string, string, bool) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return "", "", false
+	}
+	normalized := make(map[string]string, len(fields))
+	for key, value := range fields {
+		var text string
+		if json.Unmarshal(value, &text) == nil {
+			normalized[strings.ToLower(strings.TrimSpace(key))] = strings.TrimSpace(text)
+		}
+	}
+	pick := func(keys ...string) string {
+		for _, key := range keys {
+			if value := normalized[key]; value != "" {
+				return value
+			}
+		}
+		return ""
+	}
+	question := pick("question", "question_text", "q", "title", "问题", "问")
+	answer := pick("answer", "answer_text", "a", "reply", "response", "回答", "答案", "答")
+	if question == "" || answer == "" {
+		return "", "", false
+	}
+	return question, answer, true
 }
 
 // normalizeLearningQuestion 去掉空白与标点并转小写，用于判断两条问题是否重复。

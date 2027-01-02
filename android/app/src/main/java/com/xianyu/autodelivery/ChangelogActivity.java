@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.3", "versionCode 131 · 2027-01-02",
+                    "· 修复 AI 智能学习提示「AI 返回内容不是有效的问答列表」的问题：解析不再要求模型严格输出整段 JSON，支持代码块包裹、前后带说明文字、外层对象包装、question/answer 常见字段别名以及输出被截断时提取已完整的问答\n"
+                    + "· 首次输出无法解析时自动用更严格的指令重试一次；模型返回空内容时也会给出更明确的提示"},
             {"v1.6.2", "versionCode 130 · 2027-01-02",
                     "· 修复 AI 智能学习提示「timeout awaiting response headers」的问题：学习请求需要等待模型较长时间，改用更长的响应与整体等待上限（最长约 3 分钟），不再在 10 秒时被网络层提前判超时\n"
                     + "· 超时时的提示改为「AI 响应超时…请减少读取的会话数或每会话消息条数后重试」，便于直接缩小范围"},
