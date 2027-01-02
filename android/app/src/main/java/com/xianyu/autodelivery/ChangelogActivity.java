@@ -16,6 +16,8 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.5", "versionCode 133 · 2027-01-02",
+                    "· 修复账号自动任务弹窗中错误提示同时以居中红色悬浮条和底部红条重复显示、相互重叠的问题，仅保留底部带「重试」按钮的提示"},
             {"v1.6.4", "versionCode 132 · 2027-01-02",
                     "· 新增离线签名授权码（Pro / Max 商业版）：在「更多 → 授权与套餐」复制设备码，购买后粘贴以 XYLIC1. 开头的授权码即可激活，完全离线验签、不上传授权码\n"
                     + "· 套餐分层：免费版 1 个闲鱼账号；Pro 版最多 10 个账号，解锁 AI 智能回复 / 从聊天记录学习 / 飞书群机器人提醒 / 自动评价、求花、收花与每日擦亮 / 账单统计；Max 版最多 50 个账号并预留多店批量配置\n"

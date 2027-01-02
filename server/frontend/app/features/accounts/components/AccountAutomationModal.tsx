@@ -27,8 +27,6 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   closeRef.current = onClose;
   // prevSaved 记录上一次保存成功状态，确保只提示一次。
   const prevSaved = useRef(false);
-  // shownError 记录已提示过的错误内容，避免重复弹提示。
-  const shownError = useRef('');
   // hintOpen 控制次要的「自定义文字提醒」是否展开，默认收起以保持求花卡片简洁。
   const [hintOpen, setHintOpen] = useState(false);
 
@@ -43,14 +41,6 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
     if (!saved) prevSaved.current = false;
     return undefined;
   }, [saved]);
-
-  useEffect(/* 当前回调同步 React 副作用和资源生命周期。 */ () => {
-    if (error && error !== shownError.current) {
-      shownError.current = error;
-      showToast(error, 'error', 2600);
-    }
-    if (!error) shownError.current = '';
-  }, [error]);
 
   /** 保存时立即给出按下反馈，并在文案缺失时明确告知原因。 */
   const handleSave = (): void => {
