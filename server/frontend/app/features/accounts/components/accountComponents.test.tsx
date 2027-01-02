@@ -69,10 +69,10 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
   test('开启 AI 助手后账号卡片展示对应标签，全能 AI 与关闭状态同步变化', () => {
     const view = render(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_mode: 'bargain_only' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.getByText('AI助手')).toBeTruthy();
-    expect(screen.getByText('AI助手').className).toContain('bg-info-50');
+    expect(screen.getByText('AI助手').className).toContain('bg-surface-subtle');
     view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: true, ai_omni_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.getByText('AI·全能')).toBeTruthy();
-    expect(screen.getByText('AI·全能').className).toContain('bg-accent-600');
+    expect(screen.getByText('AI·全能').className).toContain('bg-info-100');
     expect(screen.getByRole('button', { name: 'AI设置' }).className).toContain('text-accent-700');
     view.rerender(<AccountCard account={{ ...accountFixture, ai_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.queryByText('AI助手')).toBeNull();
@@ -82,31 +82,38 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
   test('开启自动评价后账号卡片展示带时机的标签，两种时机样式可区分', () => {
     // view 是「买家评价后」时机的卡片渲染。
     const view = render(<AccountCard account={{ ...accountFixture, auto_rate_enabled: true, rate_trigger: 'buyer_reviewed' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
-    expect(screen.getByText('自动评价·买家评后').className).toContain('bg-accent-100');
+    expect(screen.getByText('评价·买家评后').className).toContain('bg-accent-50');
+    expect(screen.getByText('评价·买家评后').className).toContain('ring-accent-200');
     view.rerender(<AccountCard account={{ ...accountFixture, auto_rate_enabled: true, rate_trigger: 'confirmed' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
-    expect(screen.getByText('自动评价·即评').className).toContain('bg-warning-100');
+    expect(screen.getByText('评价·即评').className).toContain('bg-warning-50');
+    expect(screen.getByText('评价·即评').className).toContain('ring-warning-200');
     // 关闭自动评价后标签消失。
     view.rerender(<AccountCard account={{ ...accountFixture, auto_rate_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
-    expect(screen.queryByText('自动评价·买家评后')).toBeNull();
-    expect(screen.queryByText('自动评价·即评')).toBeNull();
+    expect(screen.queryByText('评价·买家评后')).toBeNull();
+    expect(screen.queryByText('评价·即评')).toBeNull();
   });
 
   test('功能标签使用两列等宽网格对齐排列', () => {
     render(<AccountCard account={{ ...accountFixture, auto_confirm: true, auto_rate_enabled: true, auto_polish_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     const tagGroup = screen.getByTestId('account-feature-tags');
     expect(tagGroup.className).toContain('grid');
-    expect(tagGroup.className).toContain('grid-cols-[repeat(2,max-content)]');
-    for (const label of ['自动发货', '自动评价·买家评后', '每日擦亮']) {
+    expect(tagGroup.className).toContain('grid-cols-2');
+    for (const label of ['自动发货', '评价·买家评后', '每日擦亮']) {
       const pill = screen.getByText(label);
       expect(pill.className).toContain('w-full');
       expect(pill.className).toContain('justify-center');
+      expect(pill.className).toContain('ring-1');
     }
+    // 3 个标签为奇数，最后一个独占整行，避免右侧留空。
+    expect(screen.getByText('每日擦亮').className).toContain('col-span-2');
   });
 
   test('开启感谢回复后账号卡片展示感谢标签，收花与评价样式可区分', () => {    // view 是同时开启两种感谢的卡片渲染。
     const view = render(<AccountCard account={{ ...accountFixture, flower_thanks_enabled: true, rate_thanks_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
-    expect(screen.getByText('感谢·收花').className).toContain('bg-success-600');
-    expect(screen.getByText('感谢·评价').className).toContain('bg-accent-600');
+    expect(screen.getByText('感谢·收花').className).toContain('text-success-700');
+    expect(screen.getByText('感谢·收花').className).toContain('ring-success-300');
+    expect(screen.getByText('感谢·评价').className).toContain('text-accent-700');
+    expect(screen.getByText('感谢·评价').className).toContain('ring-accent-300');
     // 关闭后两个标签都消失。
     view.rerender(<AccountCard account={{ ...accountFixture, flower_thanks_enabled: false, rate_thanks_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.queryByText('感谢·收花')).toBeNull();

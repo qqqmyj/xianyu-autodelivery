@@ -1,4 +1,4 @@
-import { AlertCircle,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Globe,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
+import { AlertCircle,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Gift,Globe,HandHeart,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
 import React from 'react';
 import type { AccountDetail } from '../api';
 import { accountRuntimePresentation } from '../runtime';
@@ -54,6 +54,70 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
   const receiveFlowerOn = account.auto_receive_flower_enabled !== false;
   const iconBtn = 'ios-icon-btn h-10 w-10 shrink-0';
 
+  // featureTags 是两列网格排布的功能标签；统一采用浅底 + 同色细描边，避免深色实底在卡片上过于突兀。
+  const featureTags: Array<{ key: string; icon: React.ReactNode; label: string; tone: string; title?: string }> = [];
+  if (account.auto_confirm) {
+    featureTags.push({ key: 'auto_confirm', icon: <Check className="h-3 w-3" strokeWidth={2.4} />, label: '自动发货', tone: 'bg-info-50 text-info-700 ring-info-200' });
+  }
+  if (account.ai_enabled) {
+    featureTags.push({
+      key: 'ai',
+      icon: <Bot className="h-3 w-3" strokeWidth={2.2} />,
+      label: account.ai_omni_enabled ? 'AI·全能' : 'AI助手',
+      tone: account.ai_omni_enabled ? 'bg-info-100 text-info-800 ring-info-300' : 'bg-surface-subtle text-slate-700 ring-line',
+      title: account.ai_omni_enabled ? '全能 AI 已开启：任意问题优先直连大模型' : 'AI 仅砍价已开启',
+    });
+  }
+  if (account.auto_flower_enabled) {
+    featureTags.push({ key: 'flower', icon: <Heart className="h-3 w-3" strokeWidth={2.2} />, label: '求小红花', tone: 'bg-danger-50 text-danger-700 ring-danger-200' });
+  }
+  if (receiveFlowerOn) {
+    featureTags.push({ key: 'receive_flower', icon: <Gift className="h-3 w-3" strokeWidth={2.2} />, label: '自动收花', tone: 'bg-success-50 text-success-700 ring-success-200' });
+  }
+  if (account.auto_rate_enabled) {
+    featureTags.push({
+      key: 'auto_rate',
+      icon: <MessageCircle className="h-3 w-3" strokeWidth={2.2} />,
+      label: account.rate_trigger === 'confirmed' ? '评价·即评' : '评价·买家评后',
+      tone: account.rate_trigger === 'confirmed' ? 'bg-warning-50 text-warning-700 ring-warning-200' : 'bg-accent-50 text-accent-700 ring-accent-200',
+      title: account.rate_trigger === 'confirmed' ? '自动评价·即评：买家确认收货后即自动回评，不等待买家先评价' : '自动评价·买家评后：等买家写完评价后自动回评，未评价订单不会提前评价',
+    });
+  }
+  if (account.flower_thanks_enabled) {
+    featureTags.push({ key: 'flower_thanks', icon: <HandHeart className="h-3 w-3" strokeWidth={2.2} />, label: '感谢·收花', tone: 'bg-surface text-success-700 ring-success-300', title: '收到买家小红花后自动回复感谢，文案可在自动任务里自定义' });
+  }
+  if (account.rate_thanks_enabled) {
+    featureTags.push({ key: 'rate_thanks', icon: <HandHeart className="h-3 w-3" strokeWidth={2.2} />, label: '感谢·评价', tone: 'bg-surface text-accent-700 ring-accent-300', title: '买家完成评价后自动回复感谢，文案可在自动任务里自定义' });
+  }
+  if (account.auto_polish_enabled) {
+    featureTags.push({ key: 'polish', icon: <Sparkles className="h-3 w-3" strokeWidth={2.2} />, label: '每日擦亮', tone: 'bg-surface-subtle text-slate-700 ring-line' });
+  }
+  // fullTags 是必须整行展示的状态类标签（代理节点、资料同步异常），始终独占一行。
+  const fullTags: Array<{ key: string; icon: React.ReactNode; label: string; tone: string; title?: string }> = [];
+  if (account.proxy_id) {
+    if (account.proxy_summary?.kill_switched) {
+      fullTags.push({
+        key: 'proxy_kill', icon: <ShieldAlert className="h-3 w-3" strokeWidth={2.2} />,
+        label: `节点离线 · ${account.proxy_summary.proxy_name || '独立代理'}`,
+        tone: 'bg-danger-50 text-danger-700 ring-danger-200',
+        title: account.proxy_summary.kill_reason || '代理节点离线',
+      });
+    } else {
+      fullTags.push({
+        key: 'proxy', icon: <Globe className="h-3 w-3" strokeWidth={2.2} />,
+        label: account.proxy_summary?.proxy_city || account.proxy_summary?.proxy_name || '独立节点',
+        tone: 'bg-surface-subtle text-slate-700 ring-line',
+        title: `节点: ${account.proxy_summary?.proxy_name || ''}`,
+      });
+    }
+  }
+  if (account.profile_error) {
+    fullTags.push({
+      key: 'profile_error', icon: <AlertCircle className="h-3 w-3" strokeWidth={2.2} />,
+      label: '资料未同步', tone: 'bg-warning-50 text-warning-700 ring-warning-200', title: account.profile_error,
+    });
+  }
+
   return (
     <div className="ios-card p-4 sm:p-5">
       <div className="flex min-w-0 items-start gap-3 sm:gap-4">
@@ -79,62 +143,24 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             <h3 className="min-w-0 break-words text-[17px] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[19px]">{account.nickname || account.remark || `账号 ${account.id.substring(0, 6)}...`}</h3>
             <span className={`status-badge ${runtime.badge}`}>{runtime.label}</span>
           </div>
-          <div className="mt-2 grid max-w-full grid-cols-[repeat(2,max-content)] items-center justify-start gap-1.5" data-testid="account-feature-tags">
-            {account.auto_confirm && <span className="tag-pill w-full justify-center bg-info-100 text-info-800"><Check className="h-3 w-3" strokeWidth={2.4} />自动发货</span>}
-            {account.ai_enabled && (
-              <span
-                className={`tag-pill w-full justify-center ${account.ai_omni_enabled ? 'bg-accent-600 text-white' : 'bg-info-50 text-info-800'}`}
-                title={account.ai_omni_enabled ? '全能 AI 已开启：任意问题优先直连大模型' : 'AI 仅砍价已开启'}
-              >
-                <Bot className="h-3 w-3" strokeWidth={2.1} />{account.ai_omni_enabled ? 'AI·全能' : 'AI助手'}
-              </span>
-            )}
-            {account.auto_flower_enabled && <span className="tag-pill w-full justify-center bg-danger-50 text-danger-700"><Heart className="h-3 w-3" strokeWidth={2.1} />求小红花</span>}
-            {receiveFlowerOn && <span className="tag-pill w-full justify-center bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
-            {account.auto_rate_enabled && (
-              <span
-                className={`tag-pill w-full justify-center ${account.rate_trigger === 'confirmed' ? 'bg-warning-100 text-warning-800' : 'bg-accent-100 text-accent-700'}`}
-                title={account.rate_trigger === 'confirmed' ? '橙色标签：买家确认收货后即自动回评，不等待买家先评价' : '紫色标签：等买家写完评价后自动回评，未评价订单不会提前评价'}
-              >
-                <MessageCircle className="h-3 w-3" strokeWidth={2.1} />{account.rate_trigger === 'confirmed' ? '自动评价·即评' : '自动评价·买家评后'}
-              </span>
-            )}
-            {account.flower_thanks_enabled && (
-              <span className="tag-pill w-full justify-center bg-success-600 text-white" title="收到买家小红花后自动回复感谢，文案可在自动任务里自定义">
-                <Heart className="h-3 w-3" strokeWidth={2.4} />感谢·收花
-              </span>
-            )}
-            {account.rate_thanks_enabled && (
-              <span className="tag-pill w-full justify-center bg-accent-600 text-white" title="买家完成评价后自动回复感谢，文案可在自动任务里自定义">
-                <MessageCircle className="h-3 w-3" strokeWidth={2.4} />感谢·评价
-              </span>
-            )}
-            {account.auto_polish_enabled && <span className="tag-pill w-full justify-center bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
-            {account.proxy_id ? (
-              account.proxy_summary?.kill_switched ? (
+          {(featureTags.length > 0 || fullTags.length > 0) && (
+            <div className="mt-2 grid grid-cols-2 items-center gap-x-2 gap-y-1.5" data-testid="account-feature-tags">
+              {featureTags.map((tag, index) => (
                 <span
-                  className="tag-pill w-full justify-center bg-danger-100 text-danger-700"
-                  title={account.proxy_summary.kill_reason || '代理节点离线'}
+                  key={tag.key}
+                  title={tag.title}
+                  className={`tag-pill w-full justify-center ring-1 ring-inset ${tag.tone}${index === featureTags.length - 1 && featureTags.length % 2 === 1 ? ' col-span-2' : ''}`}
                 >
-                  <ShieldAlert className="h-3 w-3" strokeWidth={2.1} />
-                  节点离线 · {account.proxy_summary.proxy_name || '独立代理'}
+                  {tag.icon}{tag.label}
                 </span>
-              ) : (
-                <span
-                  className="tag-pill w-full justify-center bg-surface-subtle text-slate-700 ring-1 ring-line/70"
-                  title={`节点: ${account.proxy_summary?.proxy_name || ''}`}
-                >
-                  <Globe className="h-3 w-3" strokeWidth={2.1} />
-                  {account.proxy_summary?.proxy_city || account.proxy_summary?.proxy_name || '独立节点'}
+              ))}
+              {fullTags.map(tag => (
+                <span key={tag.key} title={tag.title} className={`tag-pill col-span-2 w-full justify-center ring-1 ring-inset ${tag.tone}`}>
+                  {tag.icon}{tag.label}
                 </span>
-              )
-            ) : null}
-            {account.profile_error && (
-              <span className="tag-pill w-full justify-center bg-warning-100 text-warning-800" title={account.profile_error}>
-                <AlertCircle className="h-3 w-3" strokeWidth={2.1} />资料未同步
-              </span>
-            )}
-          </div>
+              ))}
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted">
             {account.remark && account.remark !== (account.nickname || '') && <span className="font-medium">{account.remark}</span>}
             <span className="font-mono">ID: {account.id}</span>
