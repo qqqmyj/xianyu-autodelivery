@@ -1,3 +1,4 @@
+import { showToast } from '../../../../shared/browser/toast';
 import { AlertCircle,Bot,Loader2,Save,X } from 'lucide-react';
 import React,{ useCallback,useEffect,useRef,useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -131,6 +132,7 @@ export const ItemAISettingsModal: React.FC<ItemAISettingsModalProps> = ({ item, 
       if (generation !== requestGeneration.current || controller.signal.aborted) return;
       onSaved(savedSettings);
       closeModal();
+      showToast('商品 AI 配置已保存', 'success');
     } catch (error /* error 是保存接口返回且需要保留当前草稿的失败原因。 */) {
       if (generation !== requestGeneration.current || controller.signal.aborted) return;
       setErrorMessage(itemErrorMessage(error, '商品 AI 配置保存失败，请重试。'));

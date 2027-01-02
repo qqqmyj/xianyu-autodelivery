@@ -107,6 +107,7 @@ const Chat: React.FC<ChatProps> = ({ libraryImageChooser: LibraryChooser, initia
 		const deleted = await deleteConversation(deleteTarget.account_id, deleteTarget.chat_id);
 		if (deleted) {
 			setDeleteTarget(null);
+			showToast('会话已删除', 'success');
 			// 删除的会话正是当前打开会话时，移动端必须回到列表，避免停留在已被清空的消息面板。
 			if (deleteTarget.account_id === activeAccountID && deleteTarget.chat_id === activeChatID) showList();
 		}

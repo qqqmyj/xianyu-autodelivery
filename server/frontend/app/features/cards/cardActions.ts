@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import type { Card,CardMutation } from './api';
 import { deleteCard,getCardAPIEditor,updateCard } from './api';
@@ -192,6 +193,7 @@ export const useCardActions = ({ cards, loadCards }: CardActionsOptions): CardAc
       await updateCard(selectedCard.id, updateData);
       if (editorRequest.current === request) closeEdit();
       await loadCards();
+      showToast('卡密已保存', 'success');
     } catch (/* error 表示卡密编辑请求异常。 */ error: unknown) {
       console.error('更新卡密失败:', error);
       alert(cardErrorMessage(error, '更新失败，请重试'));
@@ -204,6 +206,7 @@ export const useCardActions = ({ cards, loadCards }: CardActionsOptions): CardAc
     try {
       await deleteCard(id);
       await loadCards();
+      showToast('卡密已删除', 'success');
     } catch (/* error 表示卡密删除请求异常。 */ error: unknown) {
       console.error('删除卡密失败:', error);
       alert(cardErrorMessage(error, '删除失败，请重试'));

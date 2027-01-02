@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import type { Order } from './api';
 import { adjustOrderPrice,deleteOrder,manualShipOrder,syncOrders,syncSingleOrder,updateOrder } from './api';
@@ -334,6 +335,7 @@ export const useOrderActions = ({ orders, page, accountFilter, filter, searchTex
       setShowEditModal(false);
       setEditingOrder(null);
       await loadOrders();
+      showToast('订单已保存', 'success');
     } catch (/* error 表示订单编辑请求异常。 */ error: unknown) {
       console.error('更新订单失败:', error);
       alert('更新失败，请重试');
@@ -368,6 +370,7 @@ export const useOrderActions = ({ orders, page, accountFilter, filter, searchTex
     try {
       await deleteOrder(orderId);
       if (generation !== deleteGeneration.current) return;
+      showToast('订单已删除', 'success');
       if (orders.length === 1 && page > 1) {
         setPage(/* currentPage 当前订单页码。 */ current => Math.max(1, current - 1));
       } else {

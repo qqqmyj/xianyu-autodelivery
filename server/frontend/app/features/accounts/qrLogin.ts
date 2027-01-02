@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useEffect,useRef,useState } from 'react';
 import { listProxyNodes, type ProxyNodeItem } from '../../../shared/http/proxies';
 import type { AccountDetail } from './api';
@@ -177,6 +178,7 @@ export const useAccountQRCodeLogin = ({ onLoginSuccess }: AccountQRCodeLoginOpti
           }).catch(() => undefined);
         }
         setQrStatus('success');
+        showToast('扫码授权成功，账号已添加', 'success');
 		  scheduleQRModalClose(requestGeneration);
       },
       onScanned: /* 当前回调处理二维码已扫描状态。 */ () => {

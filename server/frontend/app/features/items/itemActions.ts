@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import type { Item } from './api';
 import type { PublishLocation } from './api';
@@ -295,6 +296,7 @@ export const useItemActions = ({ selectedAccount, setSelectedAccount, setItems, 
       await loadShippingRules();
       setShowEditModal(false);
       setSelectedItem(null);
+      showToast('商品信息已保存', 'success');
     } catch (/* error 表示商品编辑请求异常。 */ error: unknown) {
       console.error('更新商品失败:', error);
       alert('更新失败，请重试');
@@ -307,6 +309,7 @@ export const useItemActions = ({ selectedAccount, setSelectedAccount, setItems, 
     try {
       await deleteItem(item.cookie_id, item.item_id);
       setItems(/* currentItems 更新删除商品后的列表。 */ previous => previous.filter(/* currentItem 保留未删除的商品。 */ currentItem => !(currentItem.cookie_id === item.cookie_id && currentItem.item_id === item.item_id)));
+      showToast('商品已删除', 'success');
     } catch (/* error 表示商品删除请求异常。 */ error: unknown) {
       console.error('删除商品失败:', error);
       alert('删除失败，请重试');
@@ -324,6 +327,7 @@ export const useItemActions = ({ selectedAccount, setSelectedAccount, setItems, 
       await loadItems();
       setShowAddModal(false);
       setAddForm(emptyAddItemForm());
+      showToast('商品已添加', 'success');
     } catch (/* error 表示商品创建请求异常。 */ error: unknown) {
       console.error('添加商品失败:', error);
       alert('添加失败，请重试');

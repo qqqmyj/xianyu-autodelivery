@@ -1,3 +1,4 @@
+import { showToast } from '../../../shared/browser/toast';
 import { useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import { listProxyNodes, type ProxyNodeItem } from '../../../shared/http/proxies';
 import type { AccountDetail,AIReplySettings,NotificationChannel } from './api';
@@ -207,9 +208,11 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
       await updateAccountAISettings(editingAccount.id, aiSettings);
       setActiveModal(null);
       await loadAccounts();
+      showToast('账号 AI 设置已保存', 'success');
     } catch (/* error 保存 AI 设置提交请求的失败原因，转换为通用错误提示。 */ error) {
       // error 保存 AI 设置保存失败原因。
       console.error('更新 AI 设置失败:', error);
+      showToast('保存 AI 设置失败：' + (error instanceof Error ? error.message : '请重试'), 'error');
     } finally { setSaving(false); }
   }, [aiSettings, editingAccount, loadAccounts, saving, setActiveModal]);
 
@@ -252,9 +255,11 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
       if (Object.keys(payload).length > 0) await updateAccountSettings(editingAccount.id, payload);
       setActiveModal(null);
       await loadAccounts();
+      showToast('账号设置已保存', 'success');
     } catch (/* error 保存账号设置提交请求的失败原因，转换为通用错误提示。 */ error) {
       // error 保存账号编辑保存失败原因。
       console.error('更新账号失败:', error);
+      showToast('保存账号设置失败：' + (error instanceof Error ? error.message : '请重试'), 'error');
     } finally { setSaving(false); }
   }, [bindingsDirty, bindingsLoaded, editForm, editingAccount, loadAccounts, selectedChannelIds, saving, setActiveModal]);
 
@@ -268,7 +273,11 @@ export const useAccountSubmodules = ({ editingAccount, setEditingAccount, setAct
       const result = await updateAccountPauseDuration(editingAccount.id, editForm.pause_duration);
       setEditingAccount(/* 当前回调处理用户交互或异步状态变化。 */ current => current ? { ...current, pause_duration: editForm.pause_duration, paused: result?.paused === true, paused_until: Number(result?.paused_until || 0) } : current);
       await loadAccounts();
-    } catch (/* error 保存重新暂停请求的失败原因，仅输出不含凭证的诊断信息。 */ error) { console.error('重新暂停失败:', error); }
+      showToast('已按当前暂停时长重新暂停', 'success');
+    } catch (/* error 保存重新暂停请求的失败原因，仅输出不含凭证的诊断信息。 */ error) {
+      console.error('重新暂停失败:', error);
+      showToast('重新暂停失败：' + (error instanceof Error ? error.message : '请重试'), 'error');
+    }
     finally { setSaving(false); }
   }, [editForm.pause_duration, editingAccount, loadAccounts, saving, setEditingAccount]);
 

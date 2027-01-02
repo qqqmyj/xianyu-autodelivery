@@ -165,6 +165,7 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
       await deleteAccount(account.id);
       setAccounts(/* 当前回调处理集合中的单个元素。 */ current => current.filter(/* 当前回调处理集合中的单个元素。 */ item => item.id !== account.id));
       setDeleteDialogAccount(null);
+      showToast('账号已删除', 'success');
     } catch (/* error 保存账号删除请求的失败原因，仅转换为界面提示。 */ error: any) {
       console.error('删除账号失败:', error);
       setDeleteError(error?.message || '删除账号失败，请稍后重试');

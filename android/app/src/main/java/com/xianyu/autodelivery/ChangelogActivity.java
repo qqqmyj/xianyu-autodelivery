@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.7.2", "versionCode 140 · 2027-01-02",
+                    "· 全面排查并补齐所有弹窗的操作反馈：账号编辑 / AI 设置 / 删除账号 / 扫码登录，商品编辑 / 添加 / 删除 / 商品 AI 配置，卡密新增 / 编辑 / 删除，订单编辑 / 删除，会话删除等，保存成功与失败均有明确轻提示\\n"
+                    + "· 账号编辑、账号 AI 设置、重新暂停等原先失败只在控制台报错的操作，现在也会弹出具体失败原因"},
             {"v1.7.1", "versionCode 139 · 2027-01-02",
                     "· 修复「AI 大模型接入」点「保存并启用」后没有任何反馈的问题：保存成功现在会弹出「已保存，并为 X 个账号开启全能 AI」提示，失败也会明确提示原因\\n"},
             {"v1.7.0", "versionCode 138 · 2027-01-02",

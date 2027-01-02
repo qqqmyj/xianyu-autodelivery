@@ -1,3 +1,4 @@
+import { showToast } from '../../../../shared/browser/toast';
 import { ClipboardList,Copy,Edit,FileStack,Package,Plus,Save,Search,SlidersHorizontal,Trash2,Upload,X } from 'lucide-react';
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -545,7 +546,7 @@ const CardList: React.FC<CardListProps> = ({ libraryImageChooser }) => {
         <CardCreateDialog
           libraryImageChooser={libraryImageChooser}
           onClose={/* 关闭新增弹窗。 */ () => setShowAddModal(false)}
-          onCreated={/* 创建成功后关闭弹窗并刷新库存列表。 */ () => { setShowAddModal(false); void loadCards(); }}
+          onCreated={/* 创建成功后关闭弹窗并刷新库存列表。 */ () => { setShowAddModal(false); showToast('卡密已添加', 'success'); void loadCards(); }}
         />
       )}
 
