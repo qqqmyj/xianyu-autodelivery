@@ -79,41 +79,41 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             <h3 className="min-w-0 break-words text-[17px] font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-[19px]">{account.nickname || account.remark || `账号 ${account.id.substring(0, 6)}...`}</h3>
             <span className={`status-badge ${runtime.badge}`}>{runtime.label}</span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {account.auto_confirm && <span className="tag-pill bg-info-100 text-info-800"><Check className="h-3 w-3" strokeWidth={2.4} />自动发货</span>}
+          <div className="mt-2 grid max-w-full grid-cols-[repeat(2,max-content)] items-center justify-start gap-1.5" data-testid="account-feature-tags">
+            {account.auto_confirm && <span className="tag-pill w-full justify-center bg-info-100 text-info-800"><Check className="h-3 w-3" strokeWidth={2.4} />自动发货</span>}
             {account.ai_enabled && (
               <span
-                className={`tag-pill ${account.ai_omni_enabled ? 'bg-accent-600 text-white' : 'bg-info-50 text-info-800'}`}
+                className={`tag-pill w-full justify-center ${account.ai_omni_enabled ? 'bg-accent-600 text-white' : 'bg-info-50 text-info-800'}`}
                 title={account.ai_omni_enabled ? '全能 AI 已开启：任意问题优先直连大模型' : 'AI 仅砍价已开启'}
               >
                 <Bot className="h-3 w-3" strokeWidth={2.1} />{account.ai_omni_enabled ? 'AI·全能' : 'AI助手'}
               </span>
             )}
-            {account.auto_flower_enabled && <span className="tag-pill bg-danger-50 text-danger-700"><Heart className="h-3 w-3" strokeWidth={2.1} />求小红花</span>}
-            {receiveFlowerOn && <span className="tag-pill bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
+            {account.auto_flower_enabled && <span className="tag-pill w-full justify-center bg-danger-50 text-danger-700"><Heart className="h-3 w-3" strokeWidth={2.1} />求小红花</span>}
+            {receiveFlowerOn && <span className="tag-pill w-full justify-center bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
             {account.auto_rate_enabled && (
               <span
-                className={`tag-pill ${account.rate_trigger === 'confirmed' ? 'bg-warning-100 text-warning-800' : 'bg-accent-100 text-accent-700'}`}
+                className={`tag-pill w-full justify-center ${account.rate_trigger === 'confirmed' ? 'bg-warning-100 text-warning-800' : 'bg-accent-100 text-accent-700'}`}
                 title={account.rate_trigger === 'confirmed' ? '橙色标签：买家确认收货后即自动回评，不等待买家先评价' : '紫色标签：等买家写完评价后自动回评，未评价订单不会提前评价'}
               >
                 <MessageCircle className="h-3 w-3" strokeWidth={2.1} />{account.rate_trigger === 'confirmed' ? '自动评价·即评' : '自动评价·买家评后'}
               </span>
             )}
             {account.flower_thanks_enabled && (
-              <span className="tag-pill bg-success-600 text-white" title="收到买家小红花后自动回复感谢，文案可在自动任务里自定义">
+              <span className="tag-pill w-full justify-center bg-success-600 text-white" title="收到买家小红花后自动回复感谢，文案可在自动任务里自定义">
                 <Heart className="h-3 w-3" strokeWidth={2.4} />感谢·收花
               </span>
             )}
             {account.rate_thanks_enabled && (
-              <span className="tag-pill bg-accent-600 text-white" title="买家完成评价后自动回复感谢，文案可在自动任务里自定义">
+              <span className="tag-pill w-full justify-center bg-accent-600 text-white" title="买家完成评价后自动回复感谢，文案可在自动任务里自定义">
                 <MessageCircle className="h-3 w-3" strokeWidth={2.4} />感谢·评价
               </span>
             )}
-            {account.auto_polish_enabled && <span className="tag-pill bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
+            {account.auto_polish_enabled && <span className="tag-pill w-full justify-center bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
             {account.proxy_id ? (
               account.proxy_summary?.kill_switched ? (
                 <span
-                  className="tag-pill bg-danger-100 text-danger-700"
+                  className="tag-pill w-full justify-center bg-danger-100 text-danger-700"
                   title={account.proxy_summary.kill_reason || '代理节点离线'}
                 >
                   <ShieldAlert className="h-3 w-3" strokeWidth={2.1} />
@@ -121,7 +121,7 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
                 </span>
               ) : (
                 <span
-                  className="tag-pill bg-surface-subtle text-slate-700 ring-1 ring-line/70"
+                  className="tag-pill w-full justify-center bg-surface-subtle text-slate-700 ring-1 ring-line/70"
                   title={`节点: ${account.proxy_summary?.proxy_name || ''}`}
                 >
                   <Globe className="h-3 w-3" strokeWidth={2.1} />
@@ -130,7 +130,7 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
               )
             ) : null}
             {account.profile_error && (
-              <span className="tag-pill bg-warning-100 text-warning-800" title={account.profile_error}>
+              <span className="tag-pill w-full justify-center bg-warning-100 text-warning-800" title={account.profile_error}>
                 <AlertCircle className="h-3 w-3" strokeWidth={2.1} />资料未同步
               </span>
             )}

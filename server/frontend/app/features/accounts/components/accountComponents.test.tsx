@@ -91,8 +91,19 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(screen.queryByText('自动评价·即评')).toBeNull();
   });
 
-  test('开启感谢回复后账号卡片展示感谢标签，收花与评价样式可区分', () => {
-    // view 是同时开启两种感谢的卡片渲染。
+  test('功能标签使用两列等宽网格对齐排列', () => {
+    render(<AccountCard account={{ ...accountFixture, auto_confirm: true, auto_rate_enabled: true, auto_polish_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    const tagGroup = screen.getByTestId('account-feature-tags');
+    expect(tagGroup.className).toContain('grid');
+    expect(tagGroup.className).toContain('grid-cols-[repeat(2,max-content)]');
+    for (const label of ['自动发货', '自动评价·买家评后', '每日擦亮']) {
+      const pill = screen.getByText(label);
+      expect(pill.className).toContain('w-full');
+      expect(pill.className).toContain('justify-center');
+    }
+  });
+
+  test('开启感谢回复后账号卡片展示感谢标签，收花与评价样式可区分', () => {    // view 是同时开启两种感谢的卡片渲染。
     const view = render(<AccountCard account={{ ...accountFixture, flower_thanks_enabled: true, rate_thanks_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     expect(screen.getByText('感谢·收花').className).toContain('bg-success-600');
     expect(screen.getByText('感谢·评价').className).toContain('bg-accent-600');

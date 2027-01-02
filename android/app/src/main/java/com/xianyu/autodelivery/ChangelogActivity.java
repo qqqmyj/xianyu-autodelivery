@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.8.1", "versionCode 149 · 2027-01-02",
+                    "· 账号卡片功能标签改为两列网格对齐排列：同列胶囊宽度一致、左右边缘对齐，不再因文字长短参差不齐\\n"
+                    + "· 列宽按该列最宽标签自适应，长标签如「自动评价·买家评后」完整显示不被裁切"},
             {"v1.8.0", "versionCode 148 · 2027-01-02",
                     "· 账号卡片新增感谢标签：「感谢·收花」绿色实底、「感谢·评价」紫色实底，与其他浅色标签一眼区分\\n"
                     + "· 感谢标签与 v1.7.9 的两个感谢回复开关联动，开启即显示、关闭即消失，长按可查看说明\\n"
