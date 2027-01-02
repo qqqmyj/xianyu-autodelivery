@@ -26,6 +26,9 @@ const (
 	// ReceiveFlowerAPI 是卖家收下买家赠送的小红花的端点；
 	// 买家送花后调用一次即可收下并开启对应红包/挂件，同一订单无需重复调用。
 	ReceiveFlowerAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.red.flower.seller.receive/1.0/"
+	// RemindConfirmAPI 是卖家在订单会话/订单页点击官方「提醒收货」按钮对应的接口；
+	// 传单个订单号即按单订单提醒，平台限制同一订单每天最多提醒一次。
+	RemindConfirmAPI = "https://h5api.m.goofish.com/h5/mtop.taobao.idle.trade.merchant.batch.remind.confirm/1.0/"
 )
 
 // PendingRateOrder 用于本次流程后续判断的PendingRate订单
@@ -137,6 +140,84 @@ func (c *ClientImpl) ReceiveFlower(ctx context.Context, cookiesStr, orderID stri
 		return nil, err
 	}
 	return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+}
+
+// RemindConfirm 调用官方「提醒收货」接口，给已发货订单的买家发送一条官方系统提醒。
+// 平台限制同一订单每天最多提醒一次，调用方需按订单与日期做幂等。
+func (c *ClientImpl) RemindConfirm(ctx context.Context, cookiesStr, orderID string) (*AccountTaskResult, error) {
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		return nil, fmt.Errorf("订单号不能为空")
+	}
+	decoded, updated, err := c.accountTaskRequest(ctx, cookiesStr, firstNonEmptyURL(c.RemindConfirmURL, RemindConfirmAPI),
+		"mtop.taobao.idle.trade.merchant.batch.remind.confirm", "1.0", map[string]any{
+			"orderIdList": []string{orderID}, "remindAllOrder": false,
+		}, "https://www.goofish.com/")
+	if err != nil {
+		return nil, err
+	}
+	module, hasModule := decoded.Data["module"].(map[string]any)
+	if !hasModule || module == nil {
+		return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+	}
+	if remindConfirmInt(module["successNum"]) > 0 {
+		return &AccountTaskResult{Success: true, Message: firstRet(decoded.Ret), UpdatedCookies: updated}, nil
+	}
+	if fails, ok := module["failOrderInfos"].([]any); ok {
+		for _, raw := range fails {
+			fail, _ := raw.(map[string]any)
+			if msg := strings.TrimSpace(mtopString(fail["errorMsg"])); msg != "" {
+				return nil, fmt.Errorf("提醒收货失败: %s", msg)
+			}
+		}
+	}
+	return nil, fmt.Errorf("提醒收货失败：平台未返回成功订单数")
+}
+
+// remindConfirmInt 把平台返回的数字（float64/json.Number/字符串）统一转换为 int。
+func remindConfirmInt(value any) int {
+	switch typed := value.(type) {
+	case float64:
+		return int(typed)
+	case int:
+		return typed
+	case int64:
+		return int(typed)
+	case json.Number:
+		parsed, _ := typed.Int64()
+		return int(parsed)
+	case string:
+		parsed, _ := strconv.Atoi(strings.TrimSpace(typed))
+		return parsed
+	}
+	return 0
+}
+
+// IsRemindConfirmPermanentErr 判断提醒收货是否明确返回不可重试的业务拒绝
+// （当天已提醒过、订单已确认收货/已完成/已关闭/状态不支持等），此类失败当天不应继续重试。
+func IsRemindConfirmPermanentErr(err error) bool {
+	if err == nil || IsSessionExpiredErr(err) || IsRiskVerificationErr(err) || IsMTopTokenExpiredErr(err) {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	var responseErr *MTopResponseError
+	if errors.As(err, &responseErr) {
+		text += " " + strings.ToLower(strings.Join(responseErr.Ret, " "))
+	}
+	if strings.Contains(text, "fail_biz_bad_request") || strings.Contains(text, "fail_biz_order_status") {
+		for _, reason := range []string{"已提醒", "每天最多", "每天只能", "已确认收货", "已完成", "已关闭", "订单状态", "不能提醒", "退款", "已收货"} {
+			if strings.Contains(text, reason) {
+				return true
+			}
+		}
+	}
+	// 响应 data.module.failOrderInfos.errorMsg 只带业务原因不含错误码，同样按原因判定为不可重试。
+	for _, reason := range []string{"已提醒", "每天最多", "每天只能", "已确认收货", "已完成", "已关闭", "不能提醒"} {
+		if strings.Contains(text, reason) {
+			return true
+		}
+	}
+	return false
 }
 
 // IsReceiveFlowerPermanentErr 判断收花接口是否明确返回不可重试的业务结果

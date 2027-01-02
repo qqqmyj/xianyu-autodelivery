@@ -93,6 +93,16 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(screen.queryByText('评价·即评')).toBeNull();
   });
 
+  test('开启自动提醒收货后账号卡片展示提醒收货标签', () => {
+    const view = render(<AccountCard account={{ ...accountFixture, remind_confirm_enabled: true, remind_confirm_delay_hours: 24 }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    const tag = screen.getByText('提醒收货');
+    expect(tag.className).toContain('bg-info-50');
+    expect(tag.className).toContain('ring-info-200');
+    expect(tag.getAttribute('title')).toContain('24 小时');
+    view.rerender(<AccountCard account={{ ...accountFixture, remind_confirm_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.queryByText('提醒收货')).toBeNull();
+  });
+
   test('功能标签使用两列等宽网格对齐排列', () => {
     render(<AccountCard account={{ ...accountFixture, auto_confirm: true, auto_rate_enabled: true, auto_polish_enabled: true }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
     const tagGroup = screen.getByTestId('account-feature-tags');

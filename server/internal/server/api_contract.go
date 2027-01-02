@@ -99,6 +99,10 @@ type cookieSummaryResponse struct {
 	RateThanksText string `json:"rate_thanks_text"`
 	// RateContent 是自动评价文案。
 	RateContent string `json:"rate_content"`
+	// RemindConfirmEnabled 表示是否在发货后自动提醒买家确认收货。
+	RemindConfirmEnabled bool `json:"remind_confirm_enabled"`
+	// RemindConfirmDelayHours 是发货后延迟多少小时仍未确认收货才开始提醒。
+	RemindConfirmDelayHours int `json:"remind_confirm_delay_hours"`
 	// AutoPolishEnabled 表示自动擦亮计划是否启用。
 	AutoPolishEnabled bool `json:"auto_polish_enabled"`
 	// PolishTime 是自动擦亮的本地时间。

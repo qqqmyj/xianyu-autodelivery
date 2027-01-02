@@ -109,6 +109,8 @@ type ClientImpl struct {
 	RequireFlowerURL string
 	// ReceiveFlowerURL 覆盖卖家收下小红花端点，仅供本地 HTTP 回归测试注入替身；生产空值使用官方端点。
 	ReceiveFlowerURL string
+	// RemindConfirmURL 覆盖官方「提醒收货」端点，仅供本地 HTTP 回归测试注入替身；生产空值使用官方端点。
+	RemindConfirmURL string
 	PolishItemURL  string
 	// DownShelfItemURL 允许测试将商品下架请求指向本地 HTTP 服务；生产空值使用闲鱼 PC 下架端点。
 	DownShelfItemURL string

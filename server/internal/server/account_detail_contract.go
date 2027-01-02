@@ -74,6 +74,10 @@ type cookieDetailResponse struct {
 	RateThanksText string `json:"rate_thanks_text"`
 	// RateContent 是自动评价文案。
 	RateContent string `json:"rate_content"`
+	// RemindConfirmEnabled 表示是否在发货后自动提醒买家确认收货。
+	RemindConfirmEnabled bool `json:"remind_confirm_enabled"`
+	// RemindConfirmDelayHours 是发货后延迟多少小时仍未确认收货才开始提醒。
+	RemindConfirmDelayHours int `json:"remind_confirm_delay_hours"`
 	// AutoPolishEnabled 表示自动擦亮计划是否启用。
 	AutoPolishEnabled bool `json:"auto_polish_enabled"`
 	// PolishTime 是自动擦亮的本地时间。
@@ -83,7 +87,7 @@ type cookieDetailResponse struct {
 	// LastPolishDate 是最近一次自动擦亮日期。
 	LastPolishDate string `json:"last_polish_date"`
 	// LastPolishAt 是最近一次自动擦亮时间。
-	LastPolishAt int64 `json:"last_polish_at"`
+	LastPolishAt int64                         `json:"last_polish_at"`
 	ProxyID      string                        `json:"proxy_id"`
 	ProxySummary proxypool.AccountProxySummary `json:"proxy_summary"`
 }

@@ -120,6 +120,10 @@ export interface AccountDetail {
 	rate_thanks_text?: string;
 	/** 自动评价使用的文案。 */
 	rate_content?: string;
+	/** 是否启用发货后自动提醒收货（官方提醒收货按钮同款系统消息）。 */
+	remind_confirm_enabled?: boolean;
+	/** 发货后延迟多少小时仍未确认收货才开始提醒，0 表示发货后立即提醒。 */
+	remind_confirm_delay_hours?: number;
 	/** 是否启用每日擦亮。 */
 	auto_polish_enabled?: boolean;
 	/** 每日擦亮执行时间。 */
@@ -160,6 +164,10 @@ export interface AccountTaskSettings {
 	rate_thanks_text?: string;
 	/** 自动评价文案。 */
 	rate_content: string;
+	/** 是否启用发货后自动提醒收货。 */
+	remind_confirm_enabled?: boolean;
+	/** 发货后延迟多少小时仍未确认收货才开始提醒，0 表示立即。 */
+	remind_confirm_delay_hours?: number;
 	/** 是否启用每日擦亮。 */
 	auto_polish_enabled: boolean;
 	/** 每日擦亮执行时间。 */
@@ -179,7 +187,7 @@ export interface AccountTaskSettings {
 /** 由当前 feature adapter 归一后的 AccountTaskSummary UI 模型；不直接暴露 HTTP DTO。 */
 export interface AccountTaskSummary {
 	/** 任务类型。 */
-	task_type: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'auto_polish';
+	task_type: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'remind_confirm' | 'auto_polish';
 	/** 发现的任务数量。 */
 	found: number;
 	/** 成功处理的任务数量。 */
@@ -362,6 +370,10 @@ export interface AccountSummaryResponse {
   rate_thanks_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
+  /** 是否启用发货后自动提醒收货。 */
+  remind_confirm_enabled?: boolean;
+  /** 发货后延迟多少小时仍未确认收货才开始提醒。 */
+  remind_confirm_delay_hours?: number;
   /** 自动擦亮计划开关。 */
   auto_polish_enabled: boolean;
   /** 自动擦亮本地时间。 */
@@ -541,6 +553,10 @@ export interface AccountTaskSettingsResponse {
   rate_thanks_text?: string;
   /** 自动评价文案。 */
   rate_content: string;
+  /** 是否启用发货后自动提醒收货。 */
+  remind_confirm_enabled?: boolean;
+  /** 发货后延迟多少小时仍未确认收货才开始提醒。 */
+  remind_confirm_delay_hours?: number;
   /** 是否启用自动擦亮。 */
   auto_polish_enabled: boolean;
   /** 自动擦亮本地时间。 */

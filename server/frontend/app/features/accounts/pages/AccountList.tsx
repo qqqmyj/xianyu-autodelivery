@@ -392,6 +392,8 @@ const AccountList: React.FC<AccountListProps> = ({ accountEditModal: AccountEdit
               rate_thanks_enabled: settings.rate_thanks_enabled,
               rate_thanks_text: settings.rate_thanks_text,
               rate_content: settings.rate_content,
+              remind_confirm_enabled: settings.remind_confirm_enabled,
+              remind_confirm_delay_hours: settings.remind_confirm_delay_hours,
               auto_polish_enabled: settings.auto_polish_enabled,
               polish_time: settings.polish_time,
               last_rate_scan_at: settings.last_rate_scan_at,

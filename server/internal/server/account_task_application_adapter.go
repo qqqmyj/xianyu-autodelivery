@@ -9,9 +9,10 @@ func newApplicationAccountTaskSettingsResponse(settings automationapp.AccountTas
 		AccountID: settings.CookieID, AutoRateEnabled: settings.AutoRateEnabled, RateTrigger: settings.RateTrigger,
 		AutoFlowerEnabled: settings.AutoFlowerEnabled, AutoFlowerTrigger: settings.AutoFlowerTrigger, AutoFlowerDeliveryHint: settings.AutoFlowerDeliveryHint,
 		AutoReceiveFlowerEnabled: settings.AutoReceiveFlowerEnabled,
-		FlowerThanksEnabled: settings.FlowerThanksEnabled, FlowerThanksText: settings.FlowerThanksText,
+		FlowerThanksEnabled:      settings.FlowerThanksEnabled, FlowerThanksText: settings.FlowerThanksText,
 		RateThanksEnabled: settings.RateThanksEnabled, RateThanksText: settings.RateThanksText,
 		FlowerHintText: settings.FlowerHintText, RateContent: settings.RateContent,
+		RemindConfirmEnabled: settings.RemindConfirmEnabled, RemindConfirmDelayHours: settings.RemindConfirmDelayHours,
 		AutoPolishEnabled: settings.AutoPolishEnabled, PolishTime: settings.PolishTime,
 		LastRateScanAt: settings.LastRateScanAt, LastPolishDate: settings.LastPolishDate, LastPolishAt: settings.LastPolishAt,
 	}

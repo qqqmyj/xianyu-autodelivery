@@ -26,6 +26,9 @@ const TaskReceiveFlower = "receive_flower"
 // TaskAutoPolish 表示商品擦亮任务。
 const TaskAutoPolish = "auto_polish"
 
+// TaskRemindConfirm 表示提醒买家确认收货任务。
+const TaskRemindConfirm = "remind_confirm"
+
 // accountTaskTimePattern 校验擦亮任务每天执行的本地时间格式。
 var accountTaskTimePattern = regexp.MustCompile(`^(?:[01]\d|2[0-3]):[0-5]\d$`)
 
@@ -57,6 +60,10 @@ type AccountTaskSettings struct {
 	RateThanksText string `json:"rate_thanks_text"`
 	// RateContent 是自动评价使用的文字内容。
 	RateContent string `json:"rate_content"`
+	// RemindConfirmEnabled 表示是否在发货后自动调用官方「提醒收货」。
+	RemindConfirmEnabled bool `json:"remind_confirm_enabled"`
+	// RemindConfirmDelayHours 是发货后多少小时仍未确认收货才开始提醒，0 表示发货后立即提醒。
+	RemindConfirmDelayHours int `json:"remind_confirm_delay_hours"`
 	// AutoPolishEnabled 表示是否启用商品擦亮。
 	AutoPolishEnabled bool `json:"auto_polish_enabled"`
 	// PolishTime 是每天执行擦亮的本地时间，格式为 HH:mm。
@@ -174,6 +181,9 @@ func (s *Service) UpdateSettings(ctx context.Context, settings AccountTaskSettin
 	if len([]rune(settings.RateThanksText)) > 500 {
 		return AccountTaskSettings{}, errors.New("评价感谢文案不能超过 500 个字符")
 	}
+	if settings.RemindConfirmDelayHours < 0 || settings.RemindConfirmDelayHours > 168 {
+		return AccountTaskSettings{}, errors.New("提醒时机必须在 0~168 小时之间")
+	}
 	if !accountTaskTimePattern.MatchString(settings.PolishTime) {
 		return AccountTaskSettings{}, errors.New("擦亮时间格式必须为 HH:mm")
 	}
@@ -200,7 +210,7 @@ func (s *Service) Run(ctx context.Context, accountID, taskType string) (TaskSumm
 	if s == nil || s.runner == nil {
 		return TaskSummary{}, ErrUnavailable
 	}
-	if taskType != TaskAutoRate && taskType != TaskAutoFlower && taskType != TaskReceiveFlower && taskType != TaskAutoPolish {
+	if taskType != TaskAutoRate && taskType != TaskAutoFlower && taskType != TaskReceiveFlower && taskType != TaskAutoPolish && taskType != TaskRemindConfirm {
 		return TaskSummary{}, ErrInvalidTaskType
 	}
 	return s.runner.RunAccountTask(ctx, strings.TrimSpace(accountID), taskType)

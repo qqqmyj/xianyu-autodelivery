@@ -150,6 +150,7 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
           : '暂无待评价订单：评价时机为「买家评价后」，买家写完评价后会自动回评；可在上方切换为「确认收货后」立即评价',
         auto_flower: '暂无待求花订单：请先在订单管理中同步订单，并检查求花时机',
         receive_flower: '暂无可收花的订单：批量收花仅处理本地已同步的已发货/已确认收货订单，且同一订单只处理一次',
+        remind_confirm: '暂无可提醒的订单：仅处理已发货且未确认收货、当天尚未提醒过的本地订单',
         auto_polish: '今日已擦亮或尚未到执行时间',
       };
       const toastText = result.summary.found === 0

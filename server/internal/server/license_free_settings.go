@@ -18,6 +18,7 @@ func applyFreePlanAccountTasks(settings automationapp.AccountTaskSettings) autom
 	// 感谢回复属于自动化任务能力，免费版同样按关闭展示。
 	settings.FlowerThanksEnabled = false
 	settings.RateThanksEnabled = false
+	settings.RemindConfirmEnabled = false
 	return settings
 }
 

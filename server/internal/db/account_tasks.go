@@ -71,11 +71,15 @@ type AccountTaskSettings struct {
 	// RateThanksText 是买家评价后的自定义感谢文案，空值使用默认文案。
 	RateThanksText string `json:"rate_thanks_text"`
 	RateContent    string `json:"rate_content"`
-	AutoPolishEnabled        bool   `json:"auto_polish_enabled"`
-	PolishTime               string `json:"polish_time"`
-	LastRateScanAt           int64  `json:"last_rate_scan_at"`
-	LastPolishDate           string `json:"last_polish_date"`
-	LastPolishAt             int64  `json:"last_polish_at"`
+	// RemindConfirmEnabled 表示是否在发货后自动调用官方「提醒收货」。
+	RemindConfirmEnabled bool `json:"remind_confirm_enabled"`
+	// RemindConfirmDelayHours 是发货后多少小时仍未确认收货才开始提醒，0 表示发货后立即提醒。
+	RemindConfirmDelayHours int    `json:"remind_confirm_delay_hours"`
+	AutoPolishEnabled       bool   `json:"auto_polish_enabled"`
+	PolishTime              string `json:"polish_time"`
+	LastRateScanAt          int64  `json:"last_rate_scan_at"`
+	LastPolishDate          string `json:"last_polish_date"`
+	LastPolishAt            int64  `json:"last_polish_at"`
 }
 
 // AccountTaskRun 用于本次流程后续判断的账号任务运行
@@ -105,7 +109,15 @@ type AccountTaskStore struct {
 
 // defaultAccountTaskSettings 封装default账号任务设置业务协调。
 func defaultAccountTaskSettings(cookieID string) AccountTaskSettings {
-	return AccountTaskSettings{CookieID: cookieID, RateTrigger: RateTriggerBuyerReviewed, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: false, AutoReceiveFlowerEnabled: false, RateContent: "不错的买家，交易愉快", PolishTime: "03:00"}
+	return AccountTaskSettings{CookieID: cookieID, RateTrigger: RateTriggerBuyerReviewed, AutoFlowerTrigger: AutoFlowerTriggerDelivery, AutoFlowerDeliveryHint: false, AutoReceiveFlowerEnabled: false, RateContent: "不错的买家，交易愉快", RemindConfirmDelayHours: 24, PolishTime: "03:00"}
+}
+
+// NormalizeRemindConfirmDelayHours 将异常延迟值收敛为默认 24 小时；0 表示发货后立即提醒，最大 168 小时。
+func NormalizeRemindConfirmDelayHours(hours int) int {
+	if hours < 0 || hours > 168 {
+		return 24
+	}
+	return hours
 }
 
 // Get 读取当前值。
@@ -114,13 +126,13 @@ func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTas
 	result := defaultAccountTaskSettings(cookieID)
 	// rateEnabled、flowerEnabled、flowerHintEnabled、receiveFlowerEnabled、polishEnabled 用于本次流程后续判断的启用状态
 	var rateEnabled, flowerEnabled, flowerHintEnabled, receiveFlowerEnabled, polishEnabled int
-	var flowerThanksEnabled, rateThanksEnabled int
+	var flowerThanksEnabled, rateThanksEnabled, remindEnabled int
 	// err 用于本次流程后续判断的err
-	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,auto_polish_enabled,polish_time,
+	err := s.DB.QueryRowContext(ctx, `SELECT auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,remind_confirm_enabled,remind_confirm_delay_hours,auto_polish_enabled,polish_time,
 		last_rate_scan_at,last_polish_date,last_polish_at FROM account_task_settings WHERE cookie_id=?`, cookieID).Scan(
 		&rateEnabled, &result.RateTrigger, &flowerEnabled, &result.AutoFlowerTrigger, &flowerHintEnabled, &receiveFlowerEnabled, &result.FlowerHintText,
 		&flowerThanksEnabled, &result.FlowerThanksText, &rateThanksEnabled, &result.RateThanksText,
-		&result.RateContent, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
+		&result.RateContent, &remindEnabled, &result.RemindConfirmDelayHours, &polishEnabled, &result.PolishTime, &result.LastRateScanAt,
 		&result.LastPolishDate, &result.LastPolishAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
@@ -133,6 +145,8 @@ func (s *AccountTaskStore) Get(ctx context.Context, cookieID string) (AccountTas
 	result.AutoReceiveFlowerEnabled = receiveFlowerEnabled != 0
 	result.FlowerThanksEnabled = flowerThanksEnabled != 0
 	result.RateThanksEnabled = rateThanksEnabled != 0
+	result.RemindConfirmEnabled = remindEnabled != 0
+	result.RemindConfirmDelayHours = NormalizeRemindConfirmDelayHours(result.RemindConfirmDelayHours)
 	result.AutoPolishEnabled = polishEnabled != 0
 	return result, err
 }
@@ -148,6 +162,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	settings.RateThanksText = strings.TrimSpace(settings.RateThanksText)
 	settings.RateTrigger = normalizeRateTrigger(settings.RateTrigger)
 	settings.AutoFlowerTrigger = normalizeAutoFlowerTrigger(settings.AutoFlowerTrigger)
+	settings.RemindConfirmDelayHours = NormalizeRemindConfirmDelayHours(settings.RemindConfirmDelayHours)
 	if settings.PolishTime == "" {
 		settings.PolishTime = "03:00"
 	}
@@ -155,16 +170,17 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 	now := time.Now().UTC().Unix()
 	// query 用于本次流程后续判断的查询
 	query := `INSERT INTO account_task_settings
-		(cookie_id,auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
+		(cookie_id,auto_rate_enabled,rate_trigger,auto_flower_enabled,auto_flower_trigger,auto_flower_delivery_hint,auto_receive_flower_enabled,flower_hint_text,flower_thanks_enabled,flower_thanks_text,rate_thanks_enabled,rate_thanks_text,rate_content,remind_confirm_enabled,remind_confirm_delay_hours,auto_polish_enabled,polish_time,last_rate_scan_at,last_polish_date,last_polish_at,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)` + dialectUpsert(s.Dialect, []string{"cookie_id"}, map[string]string{
 		"auto_rate_enabled": "EXCLUDED.auto_rate_enabled", "rate_trigger": "EXCLUDED.rate_trigger",
-		"auto_flower_enabled": "EXCLUDED.auto_flower_enabled",
+		"auto_flower_enabled":       "EXCLUDED.auto_flower_enabled",
 		"auto_flower_trigger":       "EXCLUDED.auto_flower_trigger",
 		"auto_flower_delivery_hint": "EXCLUDED.auto_flower_delivery_hint", "auto_receive_flower_enabled": "EXCLUDED.auto_receive_flower_enabled",
-		"flower_hint_text":    "EXCLUDED.flower_hint_text",
+		"flower_hint_text":      "EXCLUDED.flower_hint_text",
 		"flower_thanks_enabled": "EXCLUDED.flower_thanks_enabled", "flower_thanks_text": "EXCLUDED.flower_thanks_text",
 		"rate_thanks_enabled": "EXCLUDED.rate_thanks_enabled", "rate_thanks_text": "EXCLUDED.rate_thanks_text",
-		"rate_content":        "EXCLUDED.rate_content",
+		"rate_content":           "EXCLUDED.rate_content",
+		"remind_confirm_enabled": "EXCLUDED.remind_confirm_enabled", "remind_confirm_delay_hours": "EXCLUDED.remind_confirm_delay_hours",
 		"auto_polish_enabled": "EXCLUDED.auto_polish_enabled", "polish_time": "EXCLUDED.polish_time",
 		"updated_at": "EXCLUDED.updated_at",
 	})
@@ -174,6 +190,7 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 		settings.FlowerHintText, boolInt(settings.FlowerThanksEnabled), settings.FlowerThanksText,
 		boolInt(settings.RateThanksEnabled), settings.RateThanksText,
 		settings.RateContent,
+		boolInt(settings.RemindConfirmEnabled), settings.RemindConfirmDelayHours,
 		boolInt(settings.AutoPolishEnabled), settings.PolishTime, settings.LastRateScanAt, settings.LastPolishDate,
 		settings.LastPolishAt, now, now)
 	return err
@@ -182,10 +199,10 @@ func (s *AccountTaskStore) Upsert(ctx context.Context, settings AccountTaskSetti
 // Enabled 封装启用状态业务协调。
 func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, error) {
 	// rows、err 用于本次流程后续判断的rows、err
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_trigger,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.flower_thanks_enabled,s.flower_thanks_text,s.rate_thanks_enabled,s.rate_thanks_text,s.rate_content,s.auto_polish_enabled,s.polish_time,
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.cookie_id,s.auto_rate_enabled,s.rate_trigger,s.auto_flower_enabled,s.auto_flower_trigger,s.auto_flower_delivery_hint,s.auto_receive_flower_enabled,s.flower_hint_text,s.flower_thanks_enabled,s.flower_thanks_text,s.rate_thanks_enabled,s.rate_thanks_text,s.rate_content,s.remind_confirm_enabled,s.remind_confirm_delay_hours,s.auto_polish_enabled,s.polish_time,
 		s.last_rate_scan_at,s.last_polish_date,s.last_polish_at
 		FROM account_task_settings s JOIN cookies c ON c.id=s.cookie_id
-		WHERE s.auto_rate_enabled=1 OR s.auto_flower_enabled=1 OR s.auto_receive_flower_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
+		WHERE s.auto_rate_enabled=1 OR s.auto_flower_enabled=1 OR s.auto_receive_flower_enabled=1 OR s.remind_confirm_enabled=1 OR s.auto_polish_enabled=1 ORDER BY s.cookie_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -197,10 +214,10 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 		var row AccountTaskSettings
 		// rate、flower、flowerHint、receiveFlower、polish 用于本次流程后续判断的启用状态
 		var rate, flower, flowerHint, receiveFlower, polish int
-		var flowerThanks, rateThanks int
+		var flowerThanks, rateThanks, remindEnabled int
 		if // err 用于本次流程后续判断的err
 		err := rows.Scan(&row.CookieID, &rate, &row.RateTrigger, &flower, &row.AutoFlowerTrigger, &flowerHint, &receiveFlower, &row.FlowerHintText,
-			&flowerThanks, &row.FlowerThanksText, &rateThanks, &row.RateThanksText, &row.RateContent, &polish, &row.PolishTime,
+			&flowerThanks, &row.FlowerThanksText, &rateThanks, &row.RateThanksText, &row.RateContent, &remindEnabled, &row.RemindConfirmDelayHours, &polish, &row.PolishTime,
 			&row.LastRateScanAt, &row.LastPolishDate, &row.LastPolishAt); err != nil {
 			return nil, err
 		}
@@ -208,6 +225,8 @@ func (s *AccountTaskStore) Enabled(ctx context.Context) ([]AccountTaskSettings, 
 		row.AutoFlowerTrigger = normalizeAutoFlowerTrigger(row.AutoFlowerTrigger)
 		row.AutoRateEnabled, row.AutoFlowerEnabled, row.AutoFlowerDeliveryHint, row.AutoReceiveFlowerEnabled, row.AutoPolishEnabled = rate != 0, flower != 0, flowerHint != 0, receiveFlower != 0, polish != 0
 		row.FlowerThanksEnabled, row.RateThanksEnabled = flowerThanks != 0, rateThanks != 0
+		row.RemindConfirmEnabled = remindEnabled != 0
+		row.RemindConfirmDelayHours = NormalizeRemindConfirmDelayHours(row.RemindConfirmDelayHours)
 		result = append(result, row)
 	}
 	return result, rows.Err()
@@ -337,6 +356,43 @@ func (s *AccountTaskStore) dueOrderTaskIDs(ctx context.Context, cookieID, taskTy
 		orderIDs = append(orderIDs, orderID)
 	}
 	return orderIDs, rows.Err()
+}
+
+// RemindConfirmOrder 是自动提醒收货的本地候选订单及其发货时间。
+type RemindConfirmOrder struct {
+	// OrderID 是订单号。
+	OrderID string
+	// ShippedAt 是本地记录的发货时间（RFC3339 文本），用于判断是否已满延迟小时数。
+	ShippedAt string
+}
+
+// DueRemindConfirmOrders 返回已发货、尚未确认收货且当天还没有成功/待重试提醒记录的订单。
+// day 是北京时间业务日期（YYYY-MM-DD），同一订单同一天只允许一条提醒运行记录，与平台「每天最多提醒一次」一致。
+func (s *AccountTaskStore) DueRemindConfirmOrders(ctx context.Context, cookieID string, limit int, day string) ([]RemindConfirmOrder, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 200
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT o.order_id, COALESCE(o.shipped_at,'') FROM orders o
+		WHERE o.cookie_id=? AND o.deleted_at IS NULL AND o.order_status IN ('shipped','3')
+		AND COALESCE(o.shipped_at,'')<>'' AND COALESCE(o.completed_at,'')=''
+		AND NOT EXISTS (SELECT 1 FROM account_task_runs r
+			WHERE r.cookie_id=o.cookie_id AND r.task_type='remind_confirm' AND r.target_id=o.order_id AND r.run_date=?
+			AND (r.status<>'failed' OR r.attempt_count>=? OR r.error_message LIKE ? OR r.next_retry_at>?))
+		ORDER BY o.shipped_at, o.order_id LIMIT ?`,
+		cookieID, day, accountTaskMaxAttempts, NoRetryErrorPrefix+"%", time.Now().UTC().Unix(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]RemindConfirmOrder, 0)
+	for rows.Next() {
+		var item RemindConfirmOrder
+		if err := rows.Scan(&item.OrderID, &item.ShippedAt); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
 }
 
 // ClaimRun creates a run or atomically reclaims a due failed run.

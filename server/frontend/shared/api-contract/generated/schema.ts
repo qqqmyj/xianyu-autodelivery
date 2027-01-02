@@ -2967,6 +2967,10 @@ export interface components {
             /** @description 买家评价后的自定义感谢文案，空值使用默认 */
             rate_thanks_text?: string;
             rate_content: string;
+            /** @description 发货后是否自动调用官方提醒收货 */
+            remind_confirm_enabled?: boolean;
+            /** @description 发货后延迟多少小时仍未确认收货才开始提醒，0 表示立即 */
+            remind_confirm_delay_hours?: number;
             auto_polish_enabled: boolean;
             polish_time: string;
             last_rate_scan_at: number;
@@ -2991,6 +2995,10 @@ export interface components {
             /** @description 买家评价后的自定义感谢文案，空值使用默认 */
             rate_thanks_text?: string;
             rate_content: string;
+            /** @description 发货后是否自动调用官方提醒收货 */
+            remind_confirm_enabled?: boolean;
+            /** @description 发货后延迟多少小时仍未确认收货才开始提醒，0 表示立即 */
+            remind_confirm_delay_hours?: number;
             auto_polish_enabled: boolean;
             polish_time: string;
             last_rate_scan_at?: number;
@@ -2999,7 +3007,7 @@ export interface components {
         };
         AccountTaskRunRequest: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "remind_confirm" | "auto_polish";
         };
         AccountTaskRunResponse: {
             id: number;
@@ -3021,7 +3029,7 @@ export interface components {
         };
         AccountTaskSummaryResponse: {
             /** @enum {string} */
-            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "auto_polish";
+            task_type: "auto_rate" | "auto_flower" | "receive_flower" | "remind_confirm" | "auto_polish";
             found: number;
             success: number;
             failed: number;
@@ -3829,6 +3837,8 @@ export interface components {
             rate_thanks_enabled?: boolean;
             rate_thanks_text?: string;
             rate_content: string;
+            remind_confirm_enabled?: boolean;
+            remind_confirm_delay_hours?: number;
             auto_polish_enabled: boolean;
             polish_time: string;
             last_rate_scan_at: number;

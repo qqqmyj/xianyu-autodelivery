@@ -98,6 +98,53 @@ func TestRequireFlowerEndpointAndPermanentErrors(t *testing.T) {
 	}
 }
 
+// TestRemindConfirmEndpointAndPermanentErrors 验证官方提醒收货接口路径、请求体与失败分类。
+func TestRemindConfirmEndpointAndPermanentErrors(t *testing.T) {
+	var received map[string]any
+	var gotAPI string
+	respond := `{"ret":["SUCCESS::调用成功"],"data":{"module":{"totalNum":1,"successNum":1,"failOrderInfos":[]}}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(r.Form.Get("data")), &received); err != nil {
+			t.Fatalf("decode data: %v", err)
+		}
+		gotAPI = r.URL.Query().Get("api")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(respond))
+	}))
+	defer server.Close()
+	client := &ClientImpl{HTTPClient: server.Client(), RemindConfirmURL: server.URL}
+	result, err := client.RemindConfirm(context.Background(), "unb=123; _m_h5_tk=token_1", "order-998")
+	if err != nil || result == nil || !result.Success {
+		t.Fatalf("remind confirm=%+v err=%v", result, err)
+	}
+	if gotAPI != "mtop.taobao.idle.trade.merchant.batch.remind.confirm" {
+		t.Fatalf("api=%s", gotAPI)
+	}
+	if received["remindAllOrder"] != false {
+		t.Fatalf("remindAllOrder=%v", received["remindAllOrder"])
+	}
+	list, ok := received["orderIdList"].([]any)
+	if !ok || len(list) != 1 || list[0] != "order-998" {
+		t.Fatalf("orderIdList=%v", received["orderIdList"])
+	}
+	respond = `{"ret":["SUCCESS::调用成功"],"data":{"module":{"totalNum":1,"successNum":0,"failOrderInfos":[{"orderId":"order-998","errorMsg":"同一订单每天最多提醒一次"}]}}}`
+	if _, err := client.RemindConfirm(context.Background(), "unb=123; _m_h5_tk=token_1", "order-998"); err == nil || !strings.Contains(err.Error(), "每天最多") {
+		t.Fatalf("模块失败应返回具体原因: %v", err)
+	}
+	if !IsRemindConfirmPermanentErr(errors.New("提醒收货失败: 同一订单每天最多提醒一次")) {
+		t.Fatal("当天已提醒应识别为不可重试")
+	}
+	if IsRemindConfirmPermanentErr(&MTopResponseError{API: gotAPI, Kind: MTopErrorTokenExpired, Ret: []string{"FAIL_SYS_TOKEN_EXOIRED::令牌过期"}}) {
+		t.Fatal("令牌过期不应识别为永久失败")
+	}
+	if IsRemindConfirmPermanentErr(errors.New("提醒收货失败: 系统繁忙")) {
+		t.Fatal("普通失败不应识别为永久失败")
+	}
+}
+
 // TestIsRateOrderExpiredErrRecognizesPermanentPlatformFailure 验证超过评价期限的结构化及包装错误会被识别为永久失败，其他业务错误不会误判。
 func TestIsRateOrderExpiredErrRecognizesPermanentPlatformFailure(t *testing.T) {
 	// expiredErr 保存平台明确拒绝超期订单的 MTOP 错误。

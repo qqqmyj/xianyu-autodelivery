@@ -21,6 +21,7 @@ const (
 	TaskAutoFlower     = "auto_flower"
 	TaskReceiveFlower  = "receive_flower"
 	TaskAutoPolish     = "auto_polish"
+	TaskRemindConfirm  = "remind_confirm"
 	polishItemPageSize = 20
 	polishItemMaxPages = 20
 )
@@ -56,6 +57,16 @@ type flowerTaskClient interface {
 // receiveFlowerTaskClient 是收下买家赠送小红花的可选平台能力，与求花接口分离兼容既有测试替身。
 type receiveFlowerTaskClient interface {
 	ReceiveFlower(ctx context.Context, cookiesStr, orderID string) (*mtop.AccountTaskResult, error)
+}
+
+// remindConfirmTaskClient 是官方「提醒收货」的可选平台能力，避免扩大所有账号任务测试替身的基础契约。
+type remindConfirmTaskClient interface {
+	RemindConfirm(ctx context.Context, cookiesStr, orderID string) (*mtop.AccountTaskResult, error)
+}
+
+// remindConfirmRepository 是可选仓储能力：按天筛选可提醒收货的已发货订单。
+type remindConfirmRepository interface {
+	DueRemindConfirmOrders(ctx context.Context, cookieID string, limit int, day string) ([]db.RemindConfirmOrder, error)
 }
 
 // accountTaskCookieWriter 表示能够保留 Cookie 快照 metadata 的账号任务写回能力。
@@ -223,6 +234,8 @@ func (c *accountTaskCoordinator) runConfiguredAccountTask(ctx context.Context, s
 		summary, err = c.runReceiveFlower(ctx, settings, true)
 	case TaskAutoPolish:
 		summary, err = c.runAutoPolish(ctx, settings, beijingNow(), true)
+	case TaskRemindConfirm:
+		summary, err = c.runRemindConfirm(ctx, settings, true)
 	default:
 		return AccountTaskSummary{TaskType: taskType}, fmt.Errorf("不支持的账号任务: %s", taskType)
 	}
@@ -334,6 +347,29 @@ func (c *accountTaskCoordinator) scanAccountTasks(ctx context.Context) {
 			} else if receiveSummary.Success > 0 {
 				c.logger.Info("自动收下小红花完成", "account", setting.CookieID,
 					"found", receiveSummary.Found, "success", receiveSummary.Success, "failed", receiveSummary.Failed, "skipped", receiveSummary.Skipped)
+			}
+		}
+		if setting.RemindConfirmEnabled {
+			if blocked, _ := c.accountTaskSessionBlocked(ctx, setting.CookieID); blocked {
+				continue
+			}
+			if riskBlocked, _ := c.accountTaskRiskBlocked(ctx, setting.CookieID); riskBlocked {
+				continue
+			}
+			remindSummary, remindErr := c.runRemindConfirm(ctx, setting, false)
+			c.noteAccountTaskRisk(ctx, setting.CookieID, remindErr)
+			if remindErr != nil && mtop.IsSessionExpiredErr(remindErr) {
+				remindErr = c.recoverAccountTaskCredential(ctx, setting.CookieID, remindErr)
+			}
+			if remindErr != nil {
+				if errors.Is(remindErr, errAccountTaskCredentialRenewed) {
+					c.logger.Info("自动提醒收货因凭证续期暂停，下一轮自动重试", "account", setting.CookieID, "err", remindErr)
+				} else {
+					c.logger.Warn("自动提醒收货扫描失败", "account", setting.CookieID, "err", remindErr)
+				}
+			} else if remindSummary.Success > 0 {
+				c.logger.Info("自动提醒收货完成", "account", setting.CookieID,
+					"found", remindSummary.Found, "success", remindSummary.Success, "failed", remindSummary.Failed, "skipped", remindSummary.Skipped)
 			}
 		}
 		if setting.AutoPolishEnabled && polishDue(setting, now) {
@@ -751,6 +787,127 @@ func (c *accountTaskCoordinator) runAutoFlowerForOrder(ctx context.Context, sett
 		}
 		if mtop.IsSessionExpiredErr(flowerErr) || mtop.IsMTopTokenExpiredErr(flowerErr) || mtop.IsRiskVerificationErr(flowerErr) {
 			return "failed", flowerErr
+		}
+		return "failed", nil
+	}
+	updatedCookies, cookieErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, result.UpdatedCookies, credential)
+	if cookieErr != nil {
+		return "", c.quarantineAccountTaskRun(ctx, runKey, 1, 0, cookieErr)
+	}
+	*current = updatedCookies
+	if finishErr := c.finishAccountTaskRun(ctx, runKey, "success", 1, 0, "", 0); finishErr != nil {
+		return "", finishErr
+	}
+	return "success", nil
+}
+
+// parseOrderEventTime 解析本地订单事件时间文本，兼容 RFC3339Nano 与数据库常见空格格式。
+func parseOrderEventTime(value string) (time.Time, bool) {
+	trimmed := strings.TrimSpace(value)
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05"} {
+		if parsed, err := time.Parse(layout, trimmed); err == nil {
+			return parsed, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// runRemindConfirm 对已发货且未确认收货的订单调用官方「提醒收货」，每天每单最多一次。
+// manual=true 时忽略发货后延迟小时数并立即尝试，供弹窗「批量提醒收货」按钮使用；
+// manual=false 时仅提醒发货时间已满配置小时数的订单，供后台定时扫描使用。
+func (c *accountTaskCoordinator) runRemindConfirm(ctx context.Context, settings db.AccountTaskSettings, manual bool) (AccountTaskSummary, error) {
+	summary := AccountTaskSummary{TaskType: TaskRemindConfirm}
+	if !license.HasFeature(license.FeatureAutoTasks) {
+		return summary, errors.New(license.UpgradeMessage(license.FeatureAutoTasks))
+	}
+	if c.repository == nil {
+		return summary, fmt.Errorf("账号任务存储未初始化")
+	}
+	reminder, ok := c.client().(remindConfirmTaskClient)
+	if !ok || reminder == nil {
+		return summary, fmt.Errorf("提醒收货客户端未初始化")
+	}
+	repo, ok := c.repository.(remindConfirmRepository)
+	if !ok {
+		return summary, nil
+	}
+	now := beijingNow()
+	day := now.Format("2006-01-02")
+	orders, err := repo.DueRemindConfirmOrders(ctx, settings.CookieID, 200, day)
+	if err != nil {
+		return summary, fmt.Errorf("读取本地待提醒收货订单: %w", err)
+	}
+	delayHours := db.NormalizeRemindConfirmDelayHours(settings.RemindConfirmDelayHours)
+	orderIDs := make([]string, 0, len(orders))
+	for _, order := range orders {
+		if !manual && delayHours > 0 {
+			shippedAt, ok := parseOrderEventTime(order.ShippedAt)
+			if !ok || now.Sub(shippedAt) < time.Duration(delayHours)*time.Hour {
+				summary.Skipped++
+				continue
+			}
+		}
+		orderIDs = append(orderIDs, order.OrderID)
+	}
+	summary.Found = len(orderIDs)
+	if len(orderIDs) == 0 {
+		return summary, nil
+	}
+	credential, err := c.openAccountTaskCredentialSession(ctx, settings.CookieID)
+	if err != nil {
+		return summary, err
+	}
+	current := credential.cookieValue
+	for _, orderID := range orderIDs {
+		outcome, runErr := c.runRemindConfirmForOrder(ctx, settings, reminder, &current, &credential, orderID, day)
+		if runErr != nil {
+			return summary, runErr
+		}
+		switch outcome {
+		case "success":
+			summary.Success++
+		case "failed":
+			summary.Failed++
+		default:
+			summary.Skipped++
+		}
+	}
+	return summary, nil
+}
+
+// runRemindConfirmForOrder 对单个订单执行一次官方提醒收货，返回 success / failed / skipped。
+// 运行键带日期维度：同一订单当天只成功一次，第二天允许再次提醒，最多每天一次。
+func (c *accountTaskCoordinator) runRemindConfirmForOrder(ctx context.Context, settings db.AccountTaskSettings, reminder remindConfirmTaskClient, current *string, credential *accountTaskCredentialSession, orderID, day string) (string, error) {
+	runKey := "remind_confirm:" + settings.CookieID + ":" + orderID + ":" + day
+	claimed, err := c.repository.ClaimRun(ctx, db.AccountTaskRun{RunKey: runKey, CookieID: settings.CookieID,
+		TaskType: TaskRemindConfirm, TargetID: orderID, RunDate: day}, time.Now().UTC().Unix())
+	if err != nil {
+		return "", err
+	}
+	if !claimed {
+		return "skipped", nil
+	}
+	result, remindErr := reminder.RemindConfirm(credential.requestContext, *current, orderID)
+	if remindErr != nil || result == nil || !result.Success {
+		_, persistErr := c.persistTaskCookieSession(ctx, settings.CookieID, *current, "", credential)
+		message := errorString(remindErr)
+		if result != nil && result.Message != "" {
+			message = result.Message
+		}
+		retryAt := time.Now().UTC().Add(10 * time.Minute).Unix()
+		if mtop.IsRemindConfirmPermanentErr(remindErr) {
+			message = db.NoRetryErrorPrefix + ": " + message
+			retryAt = 0
+		}
+		finishErr := c.finishAccountTaskRun(ctx, runKey, "failed", 0, 1, message, retryAt)
+		if finishErr != nil {
+			return "", errors.Join(remindErr, persistErr, finishErr)
+		}
+		if persistErr != nil {
+			return "", errors.Join(remindErr, persistErr)
+		}
+		if mtop.IsSessionExpiredErr(remindErr) || mtop.IsMTopTokenExpiredErr(remindErr) || mtop.IsRiskVerificationErr(remindErr) {
+			return "failed", remindErr
 		}
 		return "failed", nil
 	}

@@ -128,6 +128,11 @@ func (r storeAccountTaskRepository) DueReceiveFlowerOrderIDs(ctx context.Context
 	return r.store.AccountTasks.DueReceiveFlowerOrderIDs(ctx, cookieID, limit, includeShipped)
 }
 
+// DueRemindConfirmOrders 委托读取已发货未确认收货且当天尚未提醒的候选订单。
+func (r storeAccountTaskRepository) DueRemindConfirmOrders(ctx context.Context, cookieID string, limit int, day string) ([]db.RemindConfirmOrder, error) {
+	return r.store.AccountTasks.DueRemindConfirmOrders(ctx, cookieID, limit, day)
+}
+
 // ClaimRun 委托任务运行抢占。
 func (r storeAccountTaskRepository) ClaimRun(ctx context.Context, run db.AccountTaskRun, now int64) (bool, error) {
 	return r.store.AccountTasks.ClaimRun(ctx, run, now)

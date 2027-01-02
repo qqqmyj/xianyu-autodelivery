@@ -1,4 +1,4 @@
-import { CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
+import { BellRing,CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
 import React,{ useEffect,useRef,useState } from 'react';
 import { showToast } from '../../../../shared/browser/toast';
 import { hasPaidFeature,refreshLicenseStatus,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
@@ -85,7 +85,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
   };
 
   /** handleRunTask 执行手动任务；免费版或未启用账号点击时给出明确原因而不是静默禁用。 */
-  const handleRunTask = (taskType: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'auto_polish', label: string): void => {
+  const handleRunTask = (taskType: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'remind_confirm' | 'auto_polish', label: string): void => {
     void (async () => {
       if (!(await ensureAutoTasksAllowed(label))) return;
       if (!account.enabled) {
@@ -309,6 +309,46 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                 {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
+              </button>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-50 text-info-600"><BellRing className="h-5 w-5" /></div>
+              <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动提醒收货</h4>
+              <Toggle checked={form.remind_confirm_enabled === true} onChange={() => setForm(current => ({ ...current, remind_confirm_enabled: !(current.remind_confirm_enabled === true) }))} label="自动提醒收货" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动提醒收货')} />
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              {form.remind_confirm_enabled === true
+                ? `发货满 ${form.remind_confirm_delay_hours ?? 24} 小时买家仍未确认收货时，自动调用官方「提醒收货」按钮发送系统提醒；同一订单每天最多一次，确认收货后自动停止。`
+                : '买家收到货后迟迟不点确认收货时，自动调用官方「提醒收货」给买家发一条系统提醒，帮你加快回款。'}
+            </p>
+            {form.remind_confirm_enabled === true && (
+              <div className="mt-3 border-t border-line/60 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-[11px] font-bold text-muted">提醒时机</span>
+                  <label className="flex items-center gap-1.5 text-xs text-muted">
+                    发货满
+                    <input type="number" min={0} max={168} step={1} aria-label="发货后提醒延迟小时数"
+                      value={form.remind_confirm_delay_hours ?? 24}
+                      onChange={event => {
+                        const parsed = Number.parseInt(event.target.value, 10);
+                        const hours = Number.isNaN(parsed) ? 0 : Math.min(168, Math.max(0, parsed));
+                        setForm(current => ({ ...current, remind_confirm_delay_hours: hours }));
+                      }}
+                      className="w-16 rounded-lg border border-line bg-surface-subtle px-2 py-1 text-center text-xs font-extrabold text-ink outline-none focus:border-info-400" />
+                    <span>小时后仍未确认收货开始提醒</span>
+                  </label>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-4 text-muted">可自由填写 0～168 小时；填 0 表示发货后立即提醒，之后每天最多提醒一次直到买家确认收货。</p>
+              </div>
+            )}
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">手动立即提醒所有已发货且未确认收货的本地订单，当天已提醒过的会自动跳过</span>
+              <button type="button" disabled={running !== ''} onClick={() => handleRunTask('remind_confirm', '批量提醒收货')}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-info-50 px-3 py-2 text-xs font-extrabold text-info-700 hover:bg-info-100 disabled:opacity-50">
+                {running === 'remind_confirm' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量提醒收货
               </button>
             </div>
           </section>

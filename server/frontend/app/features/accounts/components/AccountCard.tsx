@@ -1,4 +1,4 @@
-import { AlertCircle,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Gift,Globe,HandHeart,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
+import { AlertCircle,BellRing,Bot,CalendarClock,Check,ClipboardPaste,Clock,Edit2,Gift,Globe,HandHeart,Heart,Loader2,MessageCircle,Power,QrCode,RefreshCw,ShieldAlert,Sparkles,Trash2,User } from 'lucide-react';
 import React from 'react';
 import type { AccountDetail } from '../api';
 import { accountRuntimePresentation } from '../runtime';
@@ -88,6 +88,15 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
   }
   if (account.rate_thanks_enabled) {
     featureTags.push({ key: 'rate_thanks', icon: <HandHeart className="h-3 w-3" strokeWidth={2.2} />, label: '感谢·评价', tone: 'bg-surface text-accent-700 ring-accent-300', title: '买家完成评价后自动回复感谢，文案可在自动任务里自定义' });
+  }
+  if (account.remind_confirm_enabled) {
+    featureTags.push({
+      key: 'remind_confirm',
+      icon: <BellRing className="h-3 w-3" strokeWidth={2.2} />,
+      label: '提醒收货',
+      tone: 'bg-info-50 text-info-700 ring-info-200',
+      title: `发货满 ${account.remind_confirm_delay_hours ?? 24} 小时仍未确认收货自动调用官方「提醒收货」，同一订单每天最多一次`,
+    });
   }
   if (account.auto_polish_enabled) {
     featureTags.push({ key: 'polish', icon: <Sparkles className="h-3 w-3" strokeWidth={2.2} />, label: '每日擦亮', tone: 'bg-surface-subtle text-slate-700 ring-line' });

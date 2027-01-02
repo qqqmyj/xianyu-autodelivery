@@ -16,6 +16,8 @@ export const buildAccountTaskDefaults = (account: AccountDetail): AccountTaskSet
   rate_thanks_enabled: account.rate_thanks_enabled === true,
   rate_thanks_text: account.rate_thanks_text || '',
   rate_content: account.rate_content || '不错的买家，交易愉快',
+  remind_confirm_enabled: account.remind_confirm_enabled === true,
+  remind_confirm_delay_hours: typeof account.remind_confirm_delay_hours === 'number' && account.remind_confirm_delay_hours >= 0 && account.remind_confirm_delay_hours <= 168 ? account.remind_confirm_delay_hours : 24,
   auto_polish_enabled: account.auto_polish_enabled === true,
   polish_time: account.polish_time || '03:00',
   last_rate_scan_at: account.last_rate_scan_at,

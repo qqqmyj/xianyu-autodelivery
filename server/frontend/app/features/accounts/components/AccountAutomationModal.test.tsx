@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import AccountAutomationModal from './AccountAutomationModal';
 import { buildAccountTaskDefaults } from '../accountAutomationState';
 import type { AccountDetail } from '../models';
 
 // formStateRef 保存测试使用的账号任务设置草稿，供 mock 的 hook 在渲染时读取。
-const { formStateRef } = vi.hoisted(() => ({ formStateRef: { current: null as any } }));
+const { formStateRef, runMock } = vi.hoisted(() => ({ formStateRef: { current: null as any }, runMock: vi.fn(async () => undefined) }));
 
 vi.mock('../accountAutomationHooks', () => ({
   useAccountAutomation: () => ({
@@ -20,7 +20,7 @@ vi.mock('../accountAutomationHooks', () => ({
     retryAvailable: false,
     setForm: vi.fn(),
     save: vi.fn(async () => undefined),
-    run: vi.fn(async () => undefined),
+    run: runMock,
     retry: vi.fn(async () => undefined),
   }),
 }));
@@ -111,5 +111,25 @@ describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证�
     expect((screen.getByLabelText('统一好评文案') as HTMLTextAreaElement).value).toBe('不错的买家，交易愉快');
     fireEvent.click(toggle);
     expect(screen.queryByLabelText('统一好评文案')).toBeNull();
+  });
+
+  test('自动提醒收货默认关闭但可手动批量提醒，开启后展示可自由填写的延迟小时数', async () => {
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByText('自动提醒收货')).toBeTruthy();
+    expect(screen.queryByLabelText('发货后提醒延迟小时数')).toBeNull();
+    expect(screen.getByText('批量提醒收货')).toBeTruthy();
+    cleanup();
+    formStateRef.current = {
+      ...buildAccountTaskDefaults(accountFixture),
+      remind_confirm_enabled: true,
+      remind_confirm_delay_hours: 48,
+    };
+    runMock.mockClear();
+    render(<AccountAutomationModal account={{ ...accountFixture, enabled: true }} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const delay = screen.getByLabelText('发货后提醒延迟小时数') as HTMLInputElement;
+    expect(delay.value).toBe('48');
+    expect(screen.getByText(/发货满 48 小时买家仍未确认收货/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /批量提醒收货/ }));
+    await waitFor(() => expect(runMock).toHaveBeenCalledWith('remind_confirm'));
   });
 });
