@@ -118,7 +118,11 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
 
   /** 保存设置后立即执行指定账号任务并刷新结果。 */
   const run = useCallback(/* 当前回调封装可复用的交互处理逻辑。 */ async (taskType: AccountTaskType): Promise<void> => {
-    if (!canStartAccountTask(saving, running) || !account.enabled) return;
+    if (!canStartAccountTask(saving, running)) return;
+    if (!account.enabled) {
+      showToast('该账号当前未启用或已暂停，请先启用账号再执行任务', 'error', 2600);
+      return;
+    }
     // sequence 请求序号。
     const sequence = ++requestSequence.current;
     requestController.current?.abort();
@@ -140,10 +144,18 @@ export const useAccountAutomation = ({ account, onSaved }: AccountAutomationOpti
       setSummary(result.summary);
       setForm(stored);
       onSaved(stored);
-      showToast(result.summary.failed > 0
-        ? `任务完成：成功 ${result.summary.success}，失败 ${result.summary.failed}，跳过 ${result.summary.skipped}`
-        : `任务完成：发现 ${result.summary.found} 项，成功 ${result.summary.success}，跳过 ${result.summary.skipped}`,
-      result.summary.failed > 0 ? 'error' : 'success', 2400);
+      const emptyHint: Record<AccountTaskType, string> = {
+        auto_rate: '暂无待评价订单',
+        auto_flower: '暂无待求花订单：请先在订单管理中同步订单，并检查求花时机',
+        receive_flower: '暂无可收花的订单：批量收花仅处理本地已同步的已发货/已确认收货订单，且同一订单只处理一次',
+        auto_polish: '今日已擦亮或尚未到执行时间',
+      };
+      const toastText = result.summary.found === 0
+        ? emptyHint[taskType]
+        : result.summary.failed > 0
+          ? `任务完成：成功 ${result.summary.success}，失败 ${result.summary.failed}，跳过 ${result.summary.skipped}`
+          : `任务完成：发现 ${result.summary.found} 项，成功 ${result.summary.success}，跳过 ${result.summary.skipped}`;
+      showToast(toastText, result.summary.failed > 0 ? 'error' : 'success', result.summary.found === 0 ? 3200 : 2400);
     } catch (/* runError 表示执行错误。 */ runError) {
       if (isCurrentAccountTaskRequest(requestSequence.current, sequence, controller.signal) && !isAccountTaskAbortError(runError)) {
         const message = accountTaskErrorMessage(runError, '任务执行失败');

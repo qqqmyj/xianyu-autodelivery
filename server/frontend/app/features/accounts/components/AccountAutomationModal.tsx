@@ -1,7 +1,7 @@
 import { CalendarClock,ChevronDown,CheckCircle2,Gift,Heart,Loader2,MessageSquareQuote,Play,Save,Sparkles,X } from 'lucide-react';
 import React,{ useEffect,useRef,useState } from 'react';
 import { showToast } from '../../../../shared/browser/toast';
-import { hasPaidFeature,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
+import { hasPaidFeature,refreshLicenseStatus,showPaidFeatureHint,PAID_FEATURES,useLicense } from '../../../../shared/browser/licenseStatus';
 import { AccountDetail,AccountTaskSettings } from '../api';
 import { useAccountAutomation } from '../accountAutomationHooks';
 
@@ -11,9 +11,9 @@ interface Props {
   /** onSaved 表示保存完成后的回调。 */ onSaved: (settings: AccountTaskSettings) => void;
 }
 
-// Toggle 渲染可复用的开关控件；locked 表示收费功能未授权，点击时提示而不是直接开启。
-const Toggle: React.FC<{/** checked 表示开关当前是否选中。 */ checked: boolean; /** onChange 表示开关状态变化的回调。 */ onChange: () => void; /** label 表示控件的无障碍名称。 */ label: string; /** locked 表示收费功能未授权。 */ locked?: boolean}> = ({ checked, onChange, label, locked }) => (
-  <button type="button" aria-label={label} aria-pressed={checked} onClick={locked ? () => showPaidFeatureHint(label) : onChange}
+// Toggle 渲染可复用的开关控件；locked 表示收费功能未授权，点击时复核授权并提示而不是直接开启。
+const Toggle: React.FC<{/** checked 表示开关当前是否选中。 */ checked: boolean; /** onChange 表示开关状态变化的回调。 */ onChange: () => void; /** label 表示控件的无障碍名称。 */ label: string; /** locked 表示收费功能未授权。 */ locked?: boolean; /** onLocked 表示未授权时复核并提示的回调。 */ onLocked?: () => void}> = ({ checked, onChange, label, locked, onLocked }) => (
+  <button type="button" aria-label={label} aria-pressed={checked} onClick={locked ? () => onLocked?.() : onChange}
     className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${checked ? 'bg-emerald-500' : 'bg-slate-300'} ${locked ? 'cursor-not-allowed opacity-50' : ''}`}>
     <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-on-accent shadow-sm transition-transform ${checked ? 'translate-x-6' : ''}`} />
   </button>
@@ -46,28 +46,44 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
     return undefined;
   }, [saved]);
 
-  /** 保存时立即给出按下反馈，并在文案缺失时明确告知原因。 */
-  const handleSave = (): void => {
-    if (!autoTasksAllowed) {
-      showPaidFeatureHint('自动任务设置');
-      return;
+  /** ensureAutoTasksAllowed 在点击时实时复核授权，避免刚激活授权但缓存尚未刷新被误判为免费版。 */
+  const ensureAutoTasksAllowed = async (label: string): Promise<boolean> => {
+    if (autoTasksAllowed) return true;
+    try {
+      const latest = await refreshLicenseStatus();
+      if (hasPaidFeature(latest, PAID_FEATURES.autoTasks)) return true;
+      showPaidFeatureHint(label, latest.problem);
+      return false;
+    } catch {
+      showPaidFeatureHint(label);
+      return false;
     }
-    if (form.auto_rate_enabled && !form.rate_content.trim()) {
-      showToast('请先填写统一好评文案再保存', 'error', 2200);
-      return;
-    }
-    showToast('正在保存…', 'info', 700);
-    void save();
   };
 
-  /** handleRunTask 执行手动任务；免费版点击时明确提示升级而不是静默禁用。 */
+  /** 保存时立即给出按下反馈，并在文案缺失时明确告知原因。 */
+  const handleSave = (): void => {
+    void (async () => {
+      if (!(await ensureAutoTasksAllowed('自动任务设置'))) return;
+      if (form.auto_rate_enabled && !form.rate_content.trim()) {
+        showToast('请先填写统一好评文案再保存', 'error', 2200);
+        return;
+      }
+      showToast('正在保存…', 'info', 700);
+      await save();
+    })();
+  };
+
+  /** handleRunTask 执行手动任务；免费版或未启用账号点击时给出明确原因而不是静默禁用。 */
   const handleRunTask = (taskType: 'auto_rate' | 'auto_flower' | 'receive_flower' | 'auto_polish', label: string): void => {
-    if (!autoTasksAllowed) {
-      showPaidFeatureHint(label);
-      return;
-    }
-    showToast(`正在执行${label}…`, 'info', 1200);
-    void run(taskType);
+    void (async () => {
+      if (!(await ensureAutoTasksAllowed(label))) return;
+      if (!account.enabled) {
+        showToast('该账号当前未启用或已暂停，请先启用账号再执行任务', 'error', 2600);
+        return;
+      }
+      showToast(`正在执行${label}…`, 'info', 1200);
+      await run(taskType);
+    })();
   };
 
   return (
@@ -89,7 +105,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><MessageSquareQuote className="h-5 w-5" /></div>
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动评价</h4>
-              <Toggle checked={form.auto_rate_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_rate_enabled: !current.auto_rate_enabled }))} label="自动评价" locked={!autoTasksAllowed} />
+              <Toggle checked={form.auto_rate_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_rate_enabled: !current.auto_rate_enabled }))} label="自动评价" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动评价')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">持续扫描待评价订单，按订单执行；不是每日任务。</p>
             <label className="mt-3 block text-xs font-extrabold text-ink">统一好评文案</label>
@@ -97,7 +113,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               className="mt-1.5 h-20 w-full resize-none rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
             <div className="mt-2.5 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">最近扫描：{form.last_rate_scan_at ? new Date(form.last_rate_scan_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '自动评价')}
+              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_rate', '自动评价')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                 {running === 'auto_rate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即评价
               </button>
@@ -108,7 +124,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Heart className="h-5 w-5" /></div>
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动求小红花</h4>
-              <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" locked={!autoTasksAllowed} />
+              <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动求小红花')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">
               {form.auto_flower_trigger === 'confirmed'
@@ -167,7 +183,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
               </div>
             )}
             <div className="mt-3 flex items-center justify-end">
-              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_flower', '立即求花')}
+              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_flower', '立即求花')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-surface-subtle px-3 py-2 text-xs font-extrabold text-ink hover:bg-gray-200/60 disabled:opacity-50">
                 {running === 'auto_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}立即求花
               </button>
@@ -178,12 +194,12 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Gift className="h-5 w-5" /></div>
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动收下小红花</h4>
-              <Toggle checked={form.auto_receive_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" locked={!autoTasksAllowed} />
+              <Toggle checked={form.auto_receive_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_receive_flower_enabled: current.auto_receive_flower_enabled === false }))} label="自动收下小红花" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动收下小红花')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">买家送花后自动收下并开启对应红包，按订单去重不重复领取；定时补收已确认收货订单。</p>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">平台无批量接口，批量收花会逐笔尝试已发货和已确认收货订单</span>
-              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}
+              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('receive_flower', '批量收花')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
                 {running === 'receive_flower' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}批量收花
               </button>
@@ -194,7 +210,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><Sparkles className="h-5 w-5" /></div>
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">每日自动擦亮</h4>
-              <Toggle checked={form.auto_polish_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_polish_enabled: !current.auto_polish_enabled }))} label="每日自动擦亮" locked={!autoTasksAllowed} />
+              <Toggle checked={form.auto_polish_enabled} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_polish_enabled: !current.auto_polish_enabled }))} label="每日自动擦亮" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('每日自动擦亮')} />
             </div>
             <p className="mt-2 text-xs leading-5 text-muted">每个账号每天最多执行一次，按北京时间判断。</p>
             <label className="mt-3 block">
@@ -204,7 +220,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
             </label>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-muted">上次完成：{form.last_polish_at ? new Date(form.last_polish_at * 1000).toLocaleString('zh-CN') : '尚未执行'}</span>
-              <button type="button" disabled={running !== '' || !account.enabled} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_polish', '立即擦亮')}
+              <button type="button" disabled={running !== ''} onClick={/* 当前回调处理用户交互或异步状态变化。 */ () => handleRunTask('auto_polish', '立即擦亮')}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 hover:bg-amber-100 disabled:opacity-50">
                 {running === 'auto_polish' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}立即擦亮
               </button>

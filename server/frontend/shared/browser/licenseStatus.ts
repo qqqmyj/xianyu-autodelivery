@@ -57,6 +57,20 @@ export const clearLicense = async (signal?: AbortSignal): Promise<LicenseStatus>
 
 let cachedStatus: LicenseStatus | null = null;
 
+/** 激活或移除授权后立即同步缓存与原生壳徽章，避免打开收费功能弹窗时仍读到旧套餐。 */
+export const syncLicenseStatus = (status: LicenseStatus): void => {
+  cachedStatus = status;
+  notifyNativeLicenseChanged();
+  window.dispatchEvent(new Event('xianyu:license-changed'));
+};
+
+/** 实时读取并缓存本机授权状态，用于点击收费功能前的最终复核。 */
+export const refreshLicenseStatus = async (): Promise<LicenseStatus> => {
+  const next = await getLicenseStatus();
+  cachedStatus = next;
+  return next;
+};
+
 /** 读取并缓存本机授权状态；授权变化事件会刷新缓存。 */
 export const useLicense = (): LicenseStatus | null => {
   const [status, setStatus] = useState<LicenseStatus | null>(cachedStatus);
@@ -104,7 +118,10 @@ export const notifyNativeLicenseChanged = (): void => {
   bridge?.onLicenseChanged?.();
 };
 
-/** 免费版尝试开启收费功能时的统一提示；平时不主动打扰。 */
-export const showPaidFeatureHint = (featureName: string): void => {
-  showToast(`${featureName}属于 Pro / Max 商业版，请在「更多 → 授权与套餐」激活授权后使用`, 'info', 3200);
+/** 免费版尝试开启收费功能时的统一提示；若有授权异常原因则直接展示，便于定位设备码或有效期问题。 */
+export const showPaidFeatureHint = (featureName: string, problem?: string): void => {
+  showToast(problem
+    ? `授权未生效：${problem}（请在「更多 → 授权与套餐」核对授权码）`
+    : `${featureName}属于 Pro / Max 商业版，请在「更多 → 授权与套餐」激活授权后使用`,
+  problem ? 'error' : 'info', 3600);
 };

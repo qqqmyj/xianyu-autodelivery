@@ -249,7 +249,7 @@ func FeatureName(feature string) string {
 	case FeatureNotify:
 		return "飞书消息提醒"
 	case FeatureAutoTasks:
-		return "自动评价与每日擦亮"
+		return "自动评价 / 求花 / 收花 / 擦亮"
 	case FeatureBilling:
 		return "账单统计"
 	case FeatureBatch:
