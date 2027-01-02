@@ -12,10 +12,18 @@ import (
 
 	"xianyu-go/internal/db"
 	"xianyu-go/internal/llmclient"
+	"xianyu-go/internal/netguard"
 )
 
 // knowledgeLearningTranscriptLimit 是送入模型的聊天记录字数上限，避免上下文过长导致超时。
 const knowledgeLearningTranscriptLimit = 12000
+
+// 学习请求的等待上限：一次要读完整段聊天记录并生成最多 20 条问答，属于长耗时非流式调用，
+// 默认客户端 10 秒的响应头超时必然不够，因此单独放宽整次请求与首响应头的等待时间。
+const (
+	knowledgeLearningRequestTimeout = 180 * time.Second
+	knowledgeLearningHeaderTimeout  = 170 * time.Second
+)
 
 // knowledgeLearningSystemPrompt 约束模型只输出可复用的常见问答 JSON 数组。
 const knowledgeLearningSystemPrompt = `你是电商客服知识库整理助手。请从给定的店铺客服聊天记录中提炼可复用的常见问答。
@@ -81,16 +89,19 @@ func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, c
 	if transcript == "" {
 		return nil, errors.New("暂无可学习的聊天记录，需要先有买家提问和卖家回复的文字消息")
 	}
-	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	aiCtx, cancel := context.WithTimeout(ctx, knowledgeLearningRequestTimeout)
 	defer cancel()
 	temperature := 0.2
-	completion, completeErr := replier.completeWithFallback(aiCtx, endpoints, llmclient.Request{
+	completion, completeErr := replier.completeWithFallback(aiCtx, withLearningHTTPClient(endpoints), llmclient.Request{
 		System:      knowledgeLearningSystemPrompt,
 		UserText:    "以下是客服聊天记录，请按要求提炼常见问答：\n" + transcript,
 		MaxTokens:   3000,
 		Temperature: &temperature,
 	})
 	if completeErr != nil {
+		if errors.Is(completeErr, context.DeadlineExceeded) || isResponseHeaderTimeout(completeErr) {
+			return nil, fmt.Errorf("AI 响应超时（已等待 %s），请减少读取的会话数或每会话消息条数后重试", knowledgeLearningRequestTimeout)
+		}
 		return nil, fmt.Errorf("AI 学习调用失败: %w", completeErr)
 	}
 	candidates, parseErr := parseLearningCandidates(completion.Text)
@@ -101,6 +112,31 @@ func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, c
 		return nil, errors.New("AI 没有从聊天记录中提炼出可用的问答")
 	}
 	return candidates, nil
+}
+
+// withLearningHTTPClient 复制端点列表并把每个端点的客户端换成适合长耗时学习请求的客户端。
+// 端点地址已在 modelEndpoints 中通过出站策略校验，这里沿用同一套策略，只放宽响应头与整体等待时间。
+func withLearningHTTPClient(endpoints []llmclient.Endpoint) []llmclient.Endpoint {
+	out := make([]llmclient.Endpoint, len(endpoints))
+	copy(out, endpoints)
+	for i := range out {
+		out[i].HTTPClient = netguard.PolicyHTTPClientWithTimeouts(
+			netguard.DefaultPolicy(),
+			knowledgeLearningRequestTimeout,
+			knowledgeLearningHeaderTimeout,
+			10*time.Second,
+		)
+	}
+	return out
+}
+
+// isResponseHeaderTimeout 判断错误是否由等待上游响应头超时导致（Go 标准库的固定错误文案）。
+func isResponseHeaderTimeout(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "timeout awaiting response headers") || strings.Contains(msg, "Client.Timeout")
 }
 
 // buildLearningTranscript 把多会话聊天消息拼成带角色与商品上下文的文本块，超出字数上限时停止追加。

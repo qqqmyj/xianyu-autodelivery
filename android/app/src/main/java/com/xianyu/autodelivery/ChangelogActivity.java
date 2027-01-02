@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.2", "versionCode 130 · 2027-01-02",
+                    "· 修复 AI 智能学习提示「timeout awaiting response headers」的问题：学习请求需要等待模型较长时间，改用更长的响应与整体等待上限（最长约 3 分钟），不再在 10 秒时被网络层提前判超时\n"
+                    + "· 超时时的提示改为「AI 响应超时…请减少读取的会话数或每会话消息条数后重试」，便于直接缩小范围"},
             {"v1.6.1", "versionCode 129 · 2027-01-02",
                     "· 修复「检测更新」遇到 GitHub 接口 403（匿名访问限额）时直接失败的问题：接口不可用时自动改用 GitHub 发布页 / Atom 源获取最新版本、更新说明与安装包地址\n"
                     + "· 检测更新失败时提示更明确，仍可打开发布页手动查看"},
