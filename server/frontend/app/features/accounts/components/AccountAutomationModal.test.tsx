@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import AccountAutomationModal from './AccountAutomationModal';
 import { buildAccountTaskDefaults } from '../accountAutomationState';
@@ -79,5 +79,23 @@ describe('账号自动任务弹窗的感谢折叠区块', /* 当前回调验证�
     expect(screen.getAllByText('已开启感谢回复')).toHaveLength(2);
     expect(screen.getByLabelText('收花感谢文案')).toBeTruthy();
     expect(screen.getByLabelText('评价感谢文案')).toBeTruthy();
+  });
+
+  test('评价时机与求花时机的选中项使用柔和浅色描边', /* 当前回调验证时机分段控件与账号卡片标签配色一致。 */ () => {
+    formStateRef.current = buildAccountTaskDefaults({ ...accountFixture, auto_rate_enabled: true, auto_flower_enabled: true } as AccountDetail);
+    render(<AccountAutomationModal account={accountFixture} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const rateGroup = within(screen.getByRole('group', { name: '评价时机' }));
+    const rateBuyer = rateGroup.getByRole('button', { name: '买家评价后' });
+    const rateConfirmed = rateGroup.getByRole('button', { name: '确认收货后' });
+    expect(rateBuyer.getAttribute('aria-pressed')).toBe('true');
+    expect(rateBuyer.className).toContain('bg-accent-50');
+    expect(rateBuyer.className).toContain('ring-accent-200');
+    expect(rateBuyer.className).not.toContain('bg-accent-100');
+    expect(rateConfirmed.className).not.toContain('bg-warning-50');
+    const flowerGroup = within(screen.getByRole('group', { name: '求花时机' }));
+    const flowerDelivery = flowerGroup.getByRole('button', { name: '发货后' });
+    expect(flowerDelivery.getAttribute('aria-pressed')).toBe('true');
+    expect(flowerDelivery.className).toContain('bg-info-50');
+    expect(flowerDelivery.className).toContain('ring-info-200');
   });
 });

@@ -127,14 +127,14 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                   <span className="shrink-0 text-[11px] font-bold text-muted">评价时机</span>
                   <div role="group" aria-label="评价时机" className="grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-line/70 bg-surface-subtle p-1">
                     {([
-                      // activeClass 与账号卡片标签配色保持一致：买家评后=紫、确认收货后=橙。
-                      { value: 'buyer_reviewed', label: '买家评价后', activeClass: 'bg-accent-100 text-accent-700 ring-1 ring-accent-300' },
-                      { value: 'confirmed', label: '确认收货后', activeClass: 'bg-warning-100 text-warning-800 ring-1 ring-warning-300' },
+                      // activeClass 与账号卡片标签的柔和配色保持一致：买家评后=浅紫描边、确认收货后=浅橙描边。
+                      { value: 'buyer_reviewed', label: '买家评价后', activeClass: 'bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-200' },
+                      { value: 'confirmed', label: '确认收货后', activeClass: 'bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-200' },
                     ] as const).map(option => (
                       <button key={option.value} type="button" aria-pressed={(form.rate_trigger || 'buyer_reviewed') === option.value}
                         onClick={() => setForm(current => ({ ...current, rate_trigger: option.value }))}
                         title={option.value === 'confirmed' ? '买家确认收货后即自动回评，不等待买家先评价' : '买家写完评价后才自动回评，未评价订单不会提前评价'}
-                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.rate_trigger || 'buyer_reviewed') === option.value ? `${option.activeClass} shadow-xs` : 'text-muted hover:text-ink'}`}>
+                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.rate_trigger || 'buyer_reviewed') === option.value ? option.activeClass : 'text-muted hover:text-ink'}`}>
                         {option.label}
                       </button>
                     ))}
@@ -186,7 +186,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
 
           <section className="rounded-xl border border-line bg-surface p-3.5 sm:p-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Heart className="h-5 w-5" /></div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-danger-50 text-danger-600"><Heart className="h-5 w-5" /></div>
               <h4 className="min-w-0 flex-1 text-[15px] font-extrabold text-ink">自动求小红花</h4>
               <Toggle checked={form.auto_flower_enabled === true} onChange={/* 当前回调处理用户交互或异步状态变化。 */ () => setForm(/* 当前回调处理用户交互或异步状态变化。 */ current => ({ ...current, auto_flower_enabled: !(current.auto_flower_enabled === true) }))} label="自动求小红花" locked={!autoTasksAllowed} onLocked={() => void ensureAutoTasksAllowed('自动求小红花')} />
             </div>
@@ -206,7 +206,7 @@ const AccountAutomationModal: React.FC<Props> = ({ account, onClose, onSaved }) 
                     ] as const).map(option => (
                       <button key={option.value} type="button" aria-pressed={(form.auto_flower_trigger || 'delivery') === option.value}
                         onClick={() => setForm(current => ({ ...current, auto_flower_trigger: option.value }))}
-                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.auto_flower_trigger || 'delivery') === option.value ? 'bg-brand text-on-contrast shadow-xs' : 'text-muted hover:text-ink'}`}>
+                        className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${(form.auto_flower_trigger || 'delivery') === option.value ? 'bg-info-50 text-info-700 ring-1 ring-inset ring-info-200' : 'text-muted hover:text-ink'}`}>
                         {option.label}
                       </button>
                     ))}
