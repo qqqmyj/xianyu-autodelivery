@@ -16,6 +16,8 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.7.1", "versionCode 139 · 2027-01-02",
+                    "· 修复「AI 大模型接入」点「保存并启用」后没有任何反馈的问题：保存成功现在会弹出「已保存，并为 X 个账号开启全能 AI」提示，失败也会明确提示原因\\n"},
             {"v1.7.0", "versionCode 138 · 2027-01-02",
                     "· 顶部标题旁新增套餐专属身份徽章：免费版低调浅灰、Pro 蓝紫渐变「✦ PRO」、Max 鎏金渐变「♛ MAX」，按当前授权自动切换，点击徽章可直接打开「授权与套餐」\\n"
                     + "· 激活或移除授权后徽章即时刷新，深浅主题与主题切换同步适配"},

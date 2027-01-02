@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { contractClient, runContractRequest } from '../../../../shared/api-contract/client';
 import { normalizeSystemSettingsUpdate } from '../../../../shared/api-contract/settings';
+import { showToast } from '../../../../shared/browser/toast';
 import { getAllAISettings, getAccountDetails, updateAccountAISettings } from '../api';
 import type { AIReplySettings } from '../models';
 
@@ -211,11 +212,13 @@ export const AIModelSettingsModal: React.FC<AIModelSettingsModalProps> = ({ onCl
       setFallbackKey('');
       setFallbackClearKey(false);
       if (fallbackKey.trim() || fallbackClearKey) setFallbackKeyConfigured(!fallbackClearKey);
-      setFeedback({ ok: true, text: enableFullService ? `已保存，并为 ${updatedAccounts} 个账号开启全能 AI` : '已保存模型配置' });
+      // 保存成功后弹窗随即关闭，反馈必须走全局 toast，否则用户看不到任何提示。
+      showToast(enableFullService ? `已保存，并为 ${updatedAccounts} 个账号开启全能 AI` : '已保存模型配置', 'success');
       onSaved?.();
       onClose();
     } catch (err) {
       setFeedback({ ok: false, text: `保存失败：${errorMessage(err)}` });
+      showToast(`保存失败：${errorMessage(err)}`, 'error');
     } finally {
       setSaving(false);
     }
