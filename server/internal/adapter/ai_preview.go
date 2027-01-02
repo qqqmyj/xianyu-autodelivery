@@ -40,11 +40,12 @@ func (p *AIPreview) Preview(ctx context.Context, cookieID, question string) (str
 }
 
 // LearnKnowledge 读取账号历史聊天记录并调用模型提炼待确认的常见问答，不写入数据库。
-func (p *AIPreview) LearnKnowledge(ctx context.Context, cookieID string) ([]db.AIKnowledgeCandidate, error) {
+// chatLimit 与 perChatLimit 控制读取的会话数与每会话最近消息条数，传 0 时使用默认值。
+func (p *AIPreview) LearnKnowledge(ctx context.Context, cookieID string, chatLimit, perChatLimit int) ([]db.AIKnowledgeCandidate, error) {
 	if p == nil || p.store == nil {
 		return nil, errors.New("AI 学习服务未初始化")
 	}
-	return engine.LearnChatKnowledge(ctx, p.store, cookieID, p.logger)
+	return engine.LearnChatKnowledge(ctx, p.store, cookieID, chatLimit, perChatLimit, p.logger)
 }
 
 // PreviewStream 在设置页试问时逐段回调模型输出，返回完整回复文本。

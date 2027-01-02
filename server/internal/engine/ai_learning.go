@@ -27,8 +27,26 @@ const knowledgeLearningSystemPrompt = `你是电商客服知识库整理助手�
 4. 合并重复或相近的问题，最多输出 20 条。
 5. 只输出 JSON 数组，不要 Markdown 代码块、不要解释。格式：[{"question":"...","answer":"..."}]`
 
+// NormalizeLearningScope 把读取范围收敛到默认值与上下限之间，非法值回落到默认值。
+func NormalizeLearningScope(chatLimit, perChatLimit int) (int, int) {
+	if chatLimit <= 0 {
+		chatLimit = db.DefaultLearningChatLimit
+	}
+	if chatLimit > db.MaxLearningChatLimit {
+		chatLimit = db.MaxLearningChatLimit
+	}
+	if perChatLimit <= 0 {
+		perChatLimit = db.DefaultLearningPerChatLimit
+	}
+	if perChatLimit > db.MaxLearningPerChatLimit {
+		perChatLimit = db.MaxLearningPerChatLimit
+	}
+	return chatLimit, perChatLimit
+}
+
 // LearnChatKnowledge 读取账号最近聊天记录并调用模型提炼待确认问答，不直接写入知识库。
-func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, logger *slog.Logger) ([]db.AIKnowledgeCandidate, error) {
+// chatLimit 与 perChatLimit 控制读取的会话数与每会话最近消息条数，传 0 时使用默认值。
+func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, chatLimit, perChatLimit int, logger *slog.Logger) ([]db.AIKnowledgeCandidate, error) {
 	cookieID = strings.TrimSpace(cookieID)
 	if cookieID == "" {
 		return nil, errors.New("缺少账号标识")
@@ -54,7 +72,8 @@ func LearnChatKnowledge(ctx context.Context, store *db.Store, cookieID string, l
 	if len(endpoints) == 0 {
 		return nil, errors.New("尚未配置 AI 模型密钥，请先在 AI 设置中完成模型配置")
 	}
-	turns, transcriptErr := store.AIReply.LearningTranscript(ctx, cookieID, 30, 12)
+	chatLimit, perChatLimit = NormalizeLearningScope(chatLimit, perChatLimit)
+	turns, transcriptErr := store.AIReply.LearningTranscript(ctx, cookieID, chatLimit, perChatLimit)
 	if transcriptErr != nil {
 		return nil, fmt.Errorf("读取聊天记录失败: %w", transcriptErr)
 	}

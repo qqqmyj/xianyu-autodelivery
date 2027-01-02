@@ -424,13 +424,25 @@ export interface AIKnowledgeCandidate {
   answer: string;
 }
 
+/** AIKnowledgeLearnScope 控制 AI 学习读取聊天记录的范围。 */
+export interface AIKnowledgeLearnScope {
+  // chatLimit 是读取最近多少个会话。
+  chatLimit?: number;
+  // perChatLimit 是每个会话读取最近多少条文字消息。
+  perChatLimit?: number;
+}
+
 // learnKnowledgeFromChats 让 AI 读取账号历史聊天记录并提炼待确认的常见问答，不直接写入知识库。
-export const learnKnowledgeFromChats = async (cookieId: string): Promise<AIKnowledgeCandidate[]> => {
+export const learnKnowledgeFromChats = async (cookieId: string, scope?: AIKnowledgeLearnScope): Promise<AIKnowledgeCandidate[]> => {
   const response = await fetch('/api/v1/ai-knowledge-learn/scan', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cookie_id: cookieId }),
+    body: JSON.stringify({
+      cookie_id: cookieId,
+      ...(scope?.chatLimit !== undefined ? { chat_limit: scope.chatLimit } : {}),
+      ...(scope?.perChatLimit !== undefined ? { per_chat_limit: scope.perChatLimit } : {}),
+    }),
   });
   const data = await response.json().catch(() => ({})) as { rows?: AIKnowledgeCandidate[]; message?: string; error?: string };
   if (!response.ok) {

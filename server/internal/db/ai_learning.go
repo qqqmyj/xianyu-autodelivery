@@ -24,13 +24,30 @@ type AIChatLearningTurn struct {
 	SentAt int64
 }
 
+const (
+	// DefaultLearningChatLimit 是默认读取的最近会话数量。
+	DefaultLearningChatLimit = 30
+	// MaxLearningChatLimit 是允许读取的最大会话数量。
+	MaxLearningChatLimit = 60
+	// DefaultLearningPerChatLimit 是默认每个会话读取的最近消息条数。
+	DefaultLearningPerChatLimit = 12
+	// MaxLearningPerChatLimit 是允许每个会话读取的最大消息条数。
+	MaxLearningPerChatLimit = 30
+)
+
 // LearningTranscript 读取账号最近多个会话中的文字消息，会话按最近活跃倒序、会话内按时间正序返回。
 func (a *AIReply) LearningTranscript(ctx context.Context, cookieID string, chatLimit, perChatLimit int) ([]AIChatLearningTurn, error) {
-	if chatLimit <= 0 || chatLimit > 60 {
-		chatLimit = 30
+	if chatLimit <= 0 {
+		chatLimit = DefaultLearningChatLimit
 	}
-	if perChatLimit <= 0 || perChatLimit > 30 {
-		perChatLimit = 12
+	if chatLimit > MaxLearningChatLimit {
+		chatLimit = MaxLearningChatLimit
+	}
+	if perChatLimit <= 0 {
+		perChatLimit = DefaultLearningPerChatLimit
+	}
+	if perChatLimit > MaxLearningPerChatLimit {
+		perChatLimit = MaxLearningPerChatLimit
 	}
 	// rows 先读取最近会话清单并立即关闭，避免持有游标时再发起嵌套查询占用同一连接。
 	type learningSession struct {

@@ -13,12 +13,17 @@ import (
 // AIKnowledgeLearnPort 是 AI 从聊天记录学习常见问答的可选能力接口。
 type AIKnowledgeLearnPort interface {
 	// LearnKnowledge 读取账号历史聊天记录并返回提炼后的待确认问答候选。
-	LearnKnowledge(ctx context.Context, cookieID string) ([]db.AIKnowledgeCandidate, error)
+	// chatLimit 与 perChatLimit 控制读取的会话数与每会话最近消息条数，传 0 时使用默认值。
+	LearnKnowledge(ctx context.Context, cookieID string, chatLimit, perChatLimit int) ([]db.AIKnowledgeCandidate, error)
 }
 
 // aiKnowledgeLearnRequest 是触发 AI 聊天知识学习的 HTTP 请求 DTO。
 type aiKnowledgeLearnRequest struct {
 	CookieID string `json:"cookie_id"`
+	// ChatLimit 是要读取的最近会话数量，缺省或 0 使用默认值，最大 60。
+	ChatLimit int `json:"chat_limit"`
+	// PerChatLimit 是每个会话读取的最近消息条数，缺省或 0 使用默认值，最大 30。
+	PerChatLimit int `json:"per_chat_limit"`
 }
 
 // scanAIKnowledgeLearning 读取账号历史聊天记录，调用模型提炼常见问答并返回待确认列表。
@@ -55,7 +60,7 @@ func (s *Server) scanAIKnowledgeLearning(w http.ResponseWriter, r *http.Request)
 		writeInternalErr(w, r, http.StatusInternalServerError, "校验账号失败", err)
 		return
 	}
-	rows, err := learnPort.LearnKnowledge(r.Context(), cookieID)
+	rows, err := learnPort.LearnKnowledge(r.Context(), cookieID, req.ChatLimit, req.PerChatLimit)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
