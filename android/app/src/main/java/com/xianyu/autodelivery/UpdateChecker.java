@@ -14,18 +14,23 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Html;
+import android.util.Xml;
 import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -190,9 +195,25 @@ public final class UpdateChecker {
         String apkUrl;
         String htmlUrl;
         String error;
+        int httpCode;
     }
 
+    private static final String UA = "XianyuAutoDelivery-Android";
+
     private static Result fetch(String repo) {
+        // 首选 GitHub API；接口限流或网络受限时改用网页来源，避免匿名 403 导致检测更新失败。
+        Result api = fetchFromApi(repo);
+        if (api.error == null || api.httpCode == 404) return api;
+        Result web = fetchFromWeb(repo);
+        if (web.error == null) return web;
+        if (api.httpCode == 403 || api.httpCode == 429) {
+            api.error = "GitHub 接口访问受限（" + api.httpCode + "），请稍后重试或打开发布页查看";
+        }
+        return api;
+    }
+
+    /** fetchFromApi 直接读取 GitHub Releases API；匿名请求受每小时限额约束。 */
+    private static Result fetchFromApi(String repo) {
         Result r = new Result();
         HttpURLConnection conn = null;
         try {
@@ -202,8 +223,9 @@ public final class UpdateChecker {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setRequestProperty("Accept", "application/vnd.github+json");
-            conn.setRequestProperty("User-Agent", "XianyuAutoDelivery-Android");
+            conn.setRequestProperty("User-Agent", UA);
             int code = conn.getResponseCode();
+            r.httpCode = code;
             if (code != 200) {
                 r.error = code == 404 ? "仓库还没有发布版本" : "GitHub 返回 " + code;
                 return r;
@@ -215,18 +237,233 @@ public final class UpdateChecker {
             r.version = obj.optString("tag_name", "");
             r.notes = obj.optString("body", "");
             r.htmlUrl = obj.optString("html_url", "https://github.com/" + repo + "/releases");
-            JSONArray assets = obj.optJSONArray("assets");
-            if (assets != null) {
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject a = assets.optJSONObject(i);
-                    if (a == null) continue;
-                    String name = a.optString("name", "");
-                    if (name.toLowerCase().endsWith(".apk")) {
-                        r.apkUrl = a.optString("browser_download_url", "");
-                        break;
-                    }
-                }
+            r.apkUrl = pickApkFromApi(obj);
+        } catch (Exception e) {
+            r.error = "连接 GitHub 失败，请检查网络";
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return r;
+    }
+
+    /** pickApkFromApi 从 API 附件数组中取第一个 APK 的下载地址。 */
+    private static String pickApkFromApi(JSONObject obj) {
+        JSONArray assets = obj.optJSONArray("assets");
+        if (assets == null) return "";
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.optJSONObject(i);
+            if (a == null) continue;
+            String name = a.optString("name", "");
+            if (name.toLowerCase().endsWith(".apk")) {
+                return a.optString("browser_download_url", "");
             }
+        }
+        return "";
+    }
+
+    /** fetchFromWeb 走 github.com 网页来源：先 Atom 订阅源，再退回 releases/latest 重定向解析。 */
+    private static Result fetchFromWeb(String repo) {
+        Result atom = fetchFromAtom(repo);
+        if (atom.error == null) {
+            atom.apkUrl = findApkUrl(repo, atom.version);
+            if (atom.apkUrl == null || atom.apkUrl.isEmpty()) atom.apkUrl = guessApkUrl(repo, atom.version);
+            return atom;
+        }
+        Result redirect = fetchFromLatestRedirect(repo);
+        if (redirect.error == null) {
+            redirect.apkUrl = findApkUrl(repo, redirect.version);
+            if (redirect.apkUrl == null || redirect.apkUrl.isEmpty()) redirect.apkUrl = guessApkUrl(repo, redirect.version);
+            return redirect;
+        }
+        if (atom.error == null || atom.error.isEmpty()) atom.error = redirect.error;
+        return atom;
+    }
+
+    /** fetchFromAtom 读取仓库 Releases 的 Atom 订阅源，取最新一条的版本号、说明与链接。 */
+    private static Result fetchFromAtom(String repo) {
+        Result r = new Result();
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://github.com/" + repo + "/releases.atom");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("Accept", "application/atom+xml,application/xml;q=0.9,*/*;q=0.8");
+            conn.setRequestProperty("User-Agent", UA);
+            int code = conn.getResponseCode();
+            r.httpCode = code;
+            if (code != 200) {
+                r.error = "GitHub 发布页返回 " + code;
+                return r;
+            }
+            String xml;
+            try (InputStream in = conn.getInputStream()) {
+                xml = readAll(in);
+            }
+            parseAtomLatest(xml, r);
+            if (r.version == null || r.version.trim().isEmpty()) {
+                r.error = "解析 GitHub 发布页失败";
+            }
+        } catch (Exception e) {
+            r.error = "连接 GitHub 失败，请检查网络";
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return r;
+    }
+
+    /** parseAtomLatest 解析 Atom XML 中第一条 release，提取版本号、正文纯文本与发布页链接。 */
+    private static void parseAtomLatest(String xml, Result r) throws Exception {
+        XmlPullParser parser = Xml.newPullParser();
+        parser.setInput(new StringReader(xml));
+        boolean inEntry = false;
+        String link = "";
+        String entryID = "";
+        String contentHtml = "";
+        int event = parser.getEventType();
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG) {
+                String name = parser.getName();
+                if ("entry".equals(name)) {
+                    inEntry = true;
+                    link = "";
+                    entryID = "";
+                    contentHtml = "";
+                } else if (inEntry && "link".equals(name)) {
+                    String href = parser.getAttributeValue(null, "href");
+                    String rel = parser.getAttributeValue(null, "rel");
+                    if (href != null && (rel == null || "alternate".equals(rel))) link = href;
+                } else if (inEntry && "id".equals(name)) {
+                    entryID = parser.nextText();
+                } else if (inEntry && "content".equals(name)) {
+                    contentHtml = parser.nextText();
+                }
+            } else if (event == XmlPullParser.END_TAG && "entry".equals(parser.getName()) && inEntry) {
+                break;
+            }
+            event = parser.next();
+        }
+        String tag = tagFromUrl(link);
+        if (tag.isEmpty()) tag = tagFromId(entryID);
+        if (tag.isEmpty()) return;
+        r.version = tag;
+        if (link.startsWith("https://github.com/")) r.htmlUrl = link;
+        r.notes = htmlToText(contentHtml);
+    }
+
+    /** tagFromUrl 从 releases/tag 链接中解出版本标签。 */
+    private static String tagFromUrl(String url) {
+        if (url == null) return "";
+        int i = url.indexOf("/releases/tag/");
+        if (i < 0) return "";
+        String tag = url.substring(i + "/releases/tag/".length());
+        int q = tag.indexOf('?');
+        if (q >= 0) tag = tag.substring(0, q);
+        int h = tag.indexOf('#');
+        if (h >= 0) tag = tag.substring(0, h);
+        return decodeTag(tag);
+    }
+
+    /** tagFromId 从 Atom 条目的 id 末段解出版本标签。 */
+    private static String tagFromId(String id) {
+        if (id == null) return "";
+        String t = id.trim();
+        int slash = t.lastIndexOf('/');
+        if (slash >= 0 && slash + 1 < t.length()) return decodeTag(t.substring(slash + 1));
+        return "";
+    }
+
+    private static String decodeTag(String tag) {
+        try {
+            return URLDecoder.decode(tag, "UTF-8");
+        } catch (Exception e) {
+            return tag;
+        }
+    }
+
+    /** htmlToText 把 Atom 正文 HTML 转成弹窗可读的纯文本列表。 */
+    @SuppressWarnings("deprecation")
+    private static String htmlToText(String html) {
+        if (html == null || html.trim().isEmpty()) return "";
+        CharSequence chars = Build.VERSION.SDK_INT >= 24
+                ? Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
+                : Html.fromHtml(html);
+        StringBuilder sb = new StringBuilder();
+        for (String line : chars.toString().replace("\r", "").split("\n")) {
+            String t = line.trim();
+            if (t.isEmpty()) continue;
+            if (t.startsWith("- ") || t.startsWith("* ")) t = "• " + t.substring(2);
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(t);
+        }
+        return sb.toString();
+    }
+
+    /** findApkUrl 在 GitHub 发布页的附件列表片段里找到第一个 APK 下载地址。 */
+    private static String findApkUrl(String repo, String tag) {
+        if (tag == null || tag.trim().isEmpty()) return "";
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://github.com/" + repo + "/releases/expanded_assets/" + Uri.encode(tag.trim()));
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("User-Agent", UA);
+            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+            if (conn.getResponseCode() != 200) return "";
+            String html;
+            try (InputStream in = conn.getInputStream()) {
+                html = readAll(in);
+            }
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("href=\"([^\"]*/releases/download/[^\"]+\\.apk)\"")
+                    .matcher(html);
+            if (m.find()) {
+                String href = m.group(1).replace("&amp;", "&");
+                if (href.startsWith("/")) href = "https://github.com" + href;
+                return href;
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return "";
+    }
+
+    /** guessApkUrl 在附件列表不可用时按发布命名规则拼接 APK 地址。 */
+    private static String guessApkUrl(String repo, String tag) {
+        if (tag == null || tag.trim().isEmpty()) return "";
+        String t = tag.trim();
+        return "https://github.com/" + repo + "/releases/download/" + Uri.encode(t)
+                + "/xianyu-autodelivery-" + t + ".apk";
+    }
+
+    /** fetchFromLatestRedirect 请求 releases/latest 并解析 302 Location 中的版本标签。 */
+    private static Result fetchFromLatestRedirect(String repo) {
+        Result r = new Result();
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://github.com/" + repo + "/releases/latest");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("User-Agent", UA);
+            conn.setRequestProperty("Accept", "text/html");
+            int code = conn.getResponseCode();
+            r.httpCode = code;
+            String loc = conn.getHeaderField("Location");
+            String tag = tagFromUrl(loc);
+            if (tag.isEmpty()) {
+                r.error = "GitHub 发布页返回 " + code;
+                return r;
+            }
+            r.version = tag;
+            r.htmlUrl = (loc != null && loc.startsWith("https://")) ? loc : "https://github.com" + (loc == null ? "" : loc);
+            r.notes = "";
         } catch (Exception e) {
             r.error = "连接 GitHub 失败，请检查网络";
         } finally {

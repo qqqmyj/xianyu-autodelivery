@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.6.1", "versionCode 129 · 2027-01-02",
+                    "· 修复「检测更新」遇到 GitHub 接口 403（匿名访问限额）时直接失败的问题：接口不可用时自动改用 GitHub 发布页 / Atom 源获取最新版本、更新说明与安装包地址\n"
+                    + "· 检测更新失败时提示更明确，仍可打开发布页手动查看"},
             {"v1.6.0", "versionCode 128 · 2027-01-02",
                     "· 更新通知条采用 iOS 分组灰底（浅 #F2F2F7 / 深 #2C2C2E）+ 实心绿圆白勾，与页面卡片风格统一\n"
                     + "· 「刷新」提示改为同款底部通知条：正在刷新…（转圈）→ 已刷新（实心绿勾），失败为橙色感叹，不再居中弹窗\n"
