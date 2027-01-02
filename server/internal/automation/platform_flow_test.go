@@ -781,6 +781,73 @@ func TestPlatformFlowAutoRateWaitsForBuyerReview(t *testing.T) {
 	}
 }
 
+// TestPlatformFlowAutoRateBuyerReviewIsSoleTrigger 验证买家评价是唯一回评触发条件：
+// 确认收货后反复多轮扫描、手动立即评价都不得回评；只有 BUYER_RATE_SELLER 事件到达才回评一次。
+func TestPlatformFlowAutoRateBuyerReviewIsSoleTrigger(t *testing.T) {
+	// flow 是独立的平台流程环境。
+	flow := newPlatformFlow(t)
+	// itemID 是单规格商品。
+	itemID := flow.addItem("视频会员年卡", false)
+	if settingsErr := flow.store.AccountTasks.Upsert(flow.ctx, db.AccountTaskSettings{CookieID: platformAccountID, AutoRateEnabled: true, RateTrigger: db.RateTriggerBuyerReviewed, RateContent: "谢谢评价"}); settingsErr != nil {
+		t.Fatal(settingsErr)
+	}
+	// orderID 是买家确认收货后长期不写评价的订单号。
+	orderID := flow.placePaidOrder(mtopsim.OrderInput{ItemID: itemID})
+	flow.mustDeliver(flow.gateway.PaidEvent(orderID), TriggerOrderPaid)
+	flow.gateway.ConfirmReceipt(orderID)
+	flow.mustDeliver(flow.gateway.CompletedEvent(orderID), TriggerOrderCompleted)
+
+	// 连续 3 轮扫描 + 手动立即评价交替执行，等待期内平台评价接口调用数必须始终为 0。
+	for round := 1; round <= 3; round++ {
+		flow.gateway.ResetCalls()
+		if summary, taskErr := flow.center.RunAccountTask(flow.ctx, platformAccountID, TaskAutoRate); taskErr != nil || summary.Found != 0 || flow.gateway.CallCount() != 0 {
+			t.Fatalf("第 %d 轮等待期不得回评: %+v err=%v calls=%v", round, summary, taskErr, flow.gateway.CallSequence())
+		}
+	}
+	// rated 是平台侧订单事实：等待期内卖家始终未评价。
+	if rated := flow.gateway.Order(orderID); rated.SellerRated {
+		t.Fatalf("买家未评价时卖家不得提前评价: %+v", rated)
+	}
+
+	// 买家评价事件是唯一触发条件：事件到达后立即回评且只评一次。
+	flow.gateway.BuyerRate(orderID)
+	flow.gateway.ResetCalls()
+	flow.mustDeliver(flow.gateway.BuyerReviewedEvent(orderID), TriggerBuyerReviewed)
+	if rated := flow.gateway.Order(orderID); !rated.SellerRated || rated.SellerFeedback != "谢谢评价" {
+		t.Fatalf("买家评价后应立即回评: %+v calls=%v", rated, flow.gateway.CallSequence())
+	}
+	if sequence := strings.Join(flow.gateway.CallSequence(), ","); sequence != mtopsim.APIRateCreate {
+		t.Fatalf("只应请求一次评价接口，实际 %s", sequence)
+	}
+}
+
+// TestPlatformFlowAutoRateConfirmedTriggerKeepsLegacyBehavior 验证「确认收货后」时机保留旧行为：
+// 同一订单在该时机下确认收货即回评，不等买家评价。
+func TestPlatformFlowAutoRateConfirmedTriggerKeepsLegacyBehavior(t *testing.T) {
+	// flow 是独立的平台流程环境。
+	flow := newPlatformFlow(t)
+	// itemID 是单规格商品。
+	itemID := flow.addItem("视频会员季卡", false)
+	if settingsErr := flow.store.AccountTasks.Upsert(flow.ctx, db.AccountTaskSettings{CookieID: platformAccountID, AutoRateEnabled: true, RateTrigger: db.RateTriggerConfirmed, RateContent: "交易愉快"}); settingsErr != nil {
+		t.Fatal(settingsErr)
+	}
+	// orderID 是买家已确认收货、尚未评价的订单号。
+	orderID := flow.placePaidOrder(mtopsim.OrderInput{ItemID: itemID})
+	flow.mustDeliver(flow.gateway.PaidEvent(orderID), TriggerOrderPaid)
+	flow.gateway.ConfirmReceipt(orderID)
+	flow.mustDeliver(flow.gateway.CompletedEvent(orderID), TriggerOrderCompleted)
+
+	// summary、taskErr 是确认收货触发时机下的扫描结果：应立即回评，不等买家评价。
+	summary, taskErr := flow.center.RunAccountTask(flow.ctx, platformAccountID, TaskAutoRate)
+	if taskErr != nil || summary.Success != 1 {
+		t.Fatalf("确认收货时机应立即回评: %+v err=%v", summary, taskErr)
+	}
+	// rated 是平台侧订单事实。
+	if rated := flow.gateway.Order(orderID); !rated.SellerRated || rated.SellerFeedback != "交易愉快" {
+		t.Fatalf("确认收货时机应已回评: %+v calls=%v", rated, flow.gateway.CallSequence())
+	}
+}
+
 // TestPlatformFlowAutoPolish 验证每日擦亮账号任务：先分页取得在售商品，再逐件擦亮；遇到风控立即终止本批次，不再请求其余商品。
 func TestPlatformFlowAutoPolish(t *testing.T) {
 	t.Run("全部擦亮", func(t *testing.T) {
