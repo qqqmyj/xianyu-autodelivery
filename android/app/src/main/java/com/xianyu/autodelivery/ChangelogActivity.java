@@ -16,6 +16,9 @@ import android.widget.TextView;
 public class ChangelogActivity extends Activity {
 
     private static final String[][] VERSIONS = {
+            {"v1.7.7", "versionCode 145 · 2027-01-02",
+                    "· 账号卡片自动评价标签升级：开启后显示「自动评价·买家评后」或「自动评价·即评」，两种时机配色不同一眼可辨，长按可看说明\\n"
+                    + "· 标签仅在开启自动评价后显示，关闭即消失"},
             {"v1.7.6", "versionCode 144 · 2027-01-02",
                     "· 新增「买家评价提醒」：买家写完评价立即通过飞书 / Bark / Webhook / 邮件 / Telegram / PushPlus 推送提醒，按订单去重，同一订单只提醒一次；与是否开启自动回评无关\\n"
                     + "· 推送设置新增「买家评价」开关（默认开启），可独立于其他提醒单独控制\\n"

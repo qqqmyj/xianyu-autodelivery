@@ -91,7 +91,14 @@ export const AccountCard = React.memo(/* AccountCard 负责渲染单个账号卡
             )}
             {account.auto_flower_enabled && <span className="tag-pill bg-danger-50 text-danger-700"><Heart className="h-3 w-3" strokeWidth={2.1} />求小红花</span>}
             {receiveFlowerOn && <span className="tag-pill bg-success-100 text-success-800"><Heart className="h-3 w-3" strokeWidth={2.1} />自动收花</span>}
-            {account.auto_rate_enabled && <span className="tag-pill bg-neutral-100 text-neutral-700"><MessageCircle className="h-3 w-3" strokeWidth={2.1} />自动评价</span>}
+            {account.auto_rate_enabled && (
+              <span
+                className={`tag-pill ${account.rate_trigger === 'confirmed' ? 'bg-info-50 text-info-800' : 'bg-success-100 text-success-800'}`}
+                title={account.rate_trigger === 'confirmed' ? '已开启自动评价：买家确认收货后即自动回评' : '已开启自动评价：等买家写完评价后自动回评'}
+              >
+                <MessageCircle className="h-3 w-3" strokeWidth={2.1} />{account.rate_trigger === 'confirmed' ? '自动评价·即评' : '自动评价·买家评后'}
+              </span>
+            )}
             {account.auto_polish_enabled && <span className="tag-pill bg-warning-100 text-warning-800"><Sparkles className="h-3 w-3" strokeWidth={2.1} />每日擦亮</span>}
             {account.proxy_id ? (
               account.proxy_summary?.kill_switched ? (

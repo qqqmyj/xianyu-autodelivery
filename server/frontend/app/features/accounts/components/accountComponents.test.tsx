@@ -79,6 +79,18 @@ describe('账号 feature 展示组件', /* 当前回调覆盖账号页面子模�
     expect(screen.queryByText('AI·全能')).toBeNull();
   });
 
+  test('开启自动评价后账号卡片展示带时机的标签，两种时机样式可区分', () => {
+    // view 是「买家评价后」时机的卡片渲染。
+    const view = render(<AccountCard account={{ ...accountFixture, auto_rate_enabled: true, rate_trigger: 'buyer_reviewed' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('自动评价·买家评后').className).toContain('bg-success-100');
+    view.rerender(<AccountCard account={{ ...accountFixture, auto_rate_enabled: true, rate_trigger: 'confirmed' }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.getByText('自动评价·即评').className).toContain('bg-info-50');
+    // 关闭自动评价后标签消失。
+    view.rerender(<AccountCard account={{ ...accountFixture, auto_rate_enabled: false }} refreshing={false} deleting={false} onRefreshProfile={noopAccountAction} onReauthorize={noopAccountAction} onVerify={noopAccountAction} onEdit={noopAccountAction} onAI={noopAccountAction} onTasks={noopAccountAction} onToggle={noopAccountAction} onDelete={noopAccountAction} />);
+    expect(screen.queryByText('自动评价·买家评后')).toBeNull();
+    expect(screen.queryByText('自动评价·即评')).toBeNull();
+  });
+
   test('在线聊天入口在账号启用时转发账号标识，停用时不可点击', /* 当前回调验证聊天入口的启用条件和账号标识交接。 */ () => {
     // onOpenChat 是账号→聊天跳转测试替身。
     const onOpenChat = vi.fn();
